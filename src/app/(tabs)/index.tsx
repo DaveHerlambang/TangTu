@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Keyboard, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +28,7 @@ import { useTransactionSearch } from '@/hooks/useTransactionSearch';
 import { useWallets } from '@/hooks/useWallets';
 import { MoveRow } from '@/components/MoveRow';
 import { WalletSwitcher } from '@/components/WalletSwitcher';
+import { BRAND } from '@/constants/brand';
 import { listMoves } from '@/db/walletsRepository';
 import { useAppStore } from '@/store/useAppStore';
 import { useWideLayout } from '@/hooks/useWideLayout';
@@ -128,7 +129,7 @@ function PhoneHome() {
   const header = (
     <View style={{ gap: spacing.lg, marginBottom: spacing.xs }}>
       <PeriodHeader
-        caption={<WalletSwitcher wallets={wallets} />}
+        caption={BRAND.name}
         right={
           <>
             <NotificationBell />
@@ -190,6 +191,7 @@ function PhoneHome() {
                   : null
             }
             canMove={wallets.wallets.length > 1}
+            switcher={<WalletSwitcher wallets={wallets} stretch />}
             caption={isCurrent ? t(periodKind === 'month' ? 'home.this.month' : 'home.this.period') : formatPeriodName(key, translator.lang)}
             onCountPress={scrollToList}
           />
@@ -325,6 +327,7 @@ function SummaryCard({
   balance,
   moveLine,
   canMove,
+  switcher,
   caption,
   onCountPress,
 }: {
@@ -334,6 +337,9 @@ function SummaryCard({
   /** Moves this period: in/out of one wallet, or between wallets in "All wallets"; null = none to show. */
   moveLine: { in: number; out: number } | { between: number } | null;
   canMove: boolean;
+  /** The wallet pill (0.7.1): first in the card, next to the balance it owns. */
+  switcher: ReactNode;
+  /** "This month" / "This period" / the period's name: now the label over Spent and Income. */
   caption: string;
   onCountPress: () => void;
 }) {
@@ -352,9 +358,7 @@ function SummaryCard({
   return (
     <Card style={{ gap: spacing.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <AppText variant="label" tone="muted" style={{ flex: 1 }} numberOfLines={1}>
-          {caption}
-        </AppText>
+        {switcher}
         <AmountsToggle variant="pill" />
         <Touchable
           onPress={() => router.navigate('/charts')}
@@ -390,6 +394,9 @@ function SummaryCard({
           .join('. ')}
         style={{ gap: spacing.sm }}
       >
+        <AppText variant="label" tone="muted" numberOfLines={1}>
+          {caption}
+        </AppText>
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
           <View style={styles.total}>
             <AppText variant="caption" tone="muted">

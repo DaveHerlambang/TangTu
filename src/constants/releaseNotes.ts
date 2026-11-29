@@ -25,6 +25,32 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.7.1',
+    date: '2026-11-29',
+    en: {
+      summary: 'Switching wallets is easier to find.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'Your wallet now sits at the top of the summary card on Home, right above its balance, and under the month on Charts. Tap it to switch.',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Ganti dompet sekarang lebih gampang ditemukan.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'Dompetmu sekarang ada di bagian atas kartu ringkasan di Beranda, tepat di atas saldonya, dan di bawah bulan di Grafik. Ketuk untuk ganti.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.7.0',
     date: '2026-11-29',
     en: {

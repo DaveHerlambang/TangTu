@@ -343,9 +343,12 @@ screen looked stretched).
 ### Wallets (0.7.0, owner 2026-11-29)
 - An account can have several **wallets** (a bank account, savings, cash, an e-wallet). The name is **Wallet /
   Dompet**; "Account / Akun" stays the sign-in.
-- **The app opens on the main wallet.** The period header's caption on Home and Charts is the **wallet switcher**
-  (badge · name · chevron): it opens a sheet with a **vertical list** (no sideways chips) — each wallet with its
-  balance, the shown one ticked, **All wallets** at the bottom, then Add wallet and Manage wallets. The choice
+- **The app opens on the main wallet.** The **wallet switcher** is a pill (badge · name · chevron, 44 px high): on
+  Home it is the first thing in the summary card, next to the balance it owns; on Charts it sits under the period
+  header (0.7.1, owner's option B: in 0.7.0 it was a small line above the period, too small to notice, and making
+  it bigger there would have pushed the period aside). The period header stays as before 0.7.0 ("TangTu" /
+  "Charts" over the period). The pill opens a sheet with a **vertical list** (no sideways chips) — each wallet with
+  its balance, the shown one ticked, **All wallets** at the bottom, then Add wallet and Manage wallets. The choice
   lasts while the app is open; Home, Charts, a category, a day and search follow it.
 - **All wallets** adds them up; its rows name their wallet; a move shows as "A → B" (muted, no sign).
 - A wallet whose starting balance isn't set yet shows a calm card on Home: "Set your starting balance"
@@ -353,7 +356,8 @@ screen looked stretched).
 
 ### Home
 - **Balance** (since 0.7.0): the shown wallet's balance (or all wallets') sits at the top of the summary card,
-  hidden with the other amounts. Under the stats: "Moved in Rp X · out Rp Y" when moves aren't counted (or
+  under the wallet pill, hidden with the other amounts. Since 0.7.1 the card's first row is the wallet pill, the
+  eye and Details; "This month" (or the period's name) labels Spent | Income instead. Under the stats: "Moved in Rp X · out Rp Y" when moves aren't counted (or
   "Moved between wallets: Rp Z" on All wallets), and a **Move money** button once there are two wallets.
 - **Summary card** (since 0.3.0, owner): caption = "This month" / "This period" (or the period's name when
   another one is shown) + eye pill + "Details" pill → **Spent | Income side by side at the same size**
@@ -1499,3 +1503,11 @@ Still open:
 - Backup `schemaVersion` 5 (§11); `countMoves` is a preference (§5).
 - The pure rules (move totals, Count moves, names, order, moves on the list's days) are unit-tested
   (`__tests__/wallets.test.ts`).
+
+**2026-11-29 — release 0.7.1 (PATCH): the wallet switcher in the summary card**
+- Owner, from the 0.7.0 phone screen: the wallet above the period was too small, and a bigger one there would have
+  squeezed the period. Three options were drawn on the wallets canvas (a wallet bar above, the wallet in the
+  summary card, two equal pickers); the owner chose **B**. The switcher is a 44 px pill (32 px badge, name in
+  `heading`); Home's header caption is "TangTu" again and "This month" labels Spent | Income; Charts keeps "Charts"
+  over the period and shows the pill under it. The wide web layout is unchanged (its wallets are in the left panel).
+- Checked in Chrome at 390 px on the web export with test account A: Home, the wallet sheet from the pill, Charts.

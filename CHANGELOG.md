@@ -5,6 +5,15 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.7.1 — 2026-11-29
+
+**CHANGED**
+- The wallet switcher is a larger pill at the top of Home's summary card, next to the balance; on Charts it sits
+  under the month. The month header is back to "TangTu" / "Charts" over the month, and "This month" labels Spent
+  and Income.
+
+---
+
 ## 0.7.0 — 2026-11-29
 
 Wallets. MINOR: a new capability that changes what Home's numbers mean.

@@ -59,7 +59,8 @@ export default function ChartsScreen() {
       style={styles.screen}
       contentContainerStyle={{ padding: spacing.lg, paddingTop: insets.top + spacing.md, paddingBottom: spacing.xl, gap: spacing.lg }}
     >
-      <PeriodHeader caption={<WalletSwitcher wallets={wallets} />} />
+      <PeriodHeader caption={t('tabs.charts')} />
+      <WalletSwitcher wallets={wallets} />
 
       {error ? <LoadError onRetry={() => void reload()} /> : null}
 

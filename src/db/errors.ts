@@ -20,7 +20,10 @@ export type DomainErrorCode =
   // Since 0.5.0 (online, §5): the data couldn't be reached; the session is gone; sign-in refused.
   | 'connection'
   | 'auth.signedOut'
-  | 'auth.invalid';
+  | 'auth.invalid'
+  // Since 0.6.6: why a sign-in was refused, when Supabase says.
+  | 'auth.notConfirmed'
+  | 'auth.tooMany';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;
@@ -33,3 +36,14 @@ export class DomainError extends Error {
     this.params = params;
   }
 }
+
+/**
+ * For an Undo that removes what was just added: the row being gone already is fine (nothing to undo), anything
+ * else — no connection above all — must reach the user, since an Undo that fails says so (§5; 0.6.6).
+ * `await deleteTransaction(db, id).catch(unlessGone('transaction.notFound'))`.
+ */
+export const unlessGone =
+  (code: DomainErrorCode) =>
+  (e: unknown): void => {
+    if (!(e instanceof DomainError && e.code === code)) throw e;
+  };

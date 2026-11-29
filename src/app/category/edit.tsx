@@ -39,6 +39,7 @@ import { categoryName, iconLabelKey, shownNames, storedName, templateLabelKey } 
 import { errorAlert } from '@/utils/errorMessage';
 import { hapticSuccess, hapticTick } from '@/utils/haptics';
 import { showAlert } from '@/store/useDialogStore';
+import { unlessGone } from '@/db/errors';
 
 interface Draft {
   template: TemplateKey | null;
@@ -146,7 +147,7 @@ export default function CategoryEditorScreen() {
           message: t('toast.category.added', { name: categoryName({ name, template_key: draft.template }, lang) }),
           actionLabel: t('common.undo'),
           onAction: async () => {
-            await deleteCategory(db, id).catch(() => {});
+            await deleteCategory(db, id).catch(unlessGone('category.notFound'));
             invalidate();
           },
         });
@@ -182,7 +183,14 @@ export default function CategoryEditorScreen() {
 
   const remove = async (category: Category) => {
     const name = categoryName(category, lang);
-    const uses = await categoryUsage(db, category.id);
+    let uses: number;
+    try {
+      uses = await categoryUsage(db, category.id);
+    } catch (e) {
+      // Offline: say so (0.6.6: it did nothing at all).
+      fail(e);
+      return;
+    }
     if (uses > 0) {
       // A used category is never deleted (§3): offer to archive it instead.
       showAlert(t('dialog.categoryInUse.title'), translator.tp('dialog.categoryInUse.body', uses, { name }), [

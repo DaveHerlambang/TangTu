@@ -9,6 +9,8 @@ interface QueryState<T> {
   data: T | undefined;
   error: Error | undefined;
   loading: boolean;
+  /** The query `data` and `error` belong to. */
+  of: unknown;
 }
 
 /** The data handle for screens behind sign-in (every screen but `sign-in`). */
@@ -22,7 +24,7 @@ export const useDb = (): Db => requireSupabase();
  */
 export function useDbQuery<T>(query: (db: Db) => Promise<T>) {
   const db = useDb();
-  const [state, setState] = useState<QueryState<T>>({ data: undefined, error: undefined, loading: true });
+  const [state, setState] = useState<QueryState<T>>({ data: undefined, error: undefined, loading: true, of: undefined });
   // Drop responses from superseded requests so a slow read can't overwrite a newer one.
   const requestId = useRef(0);
 
@@ -30,10 +32,13 @@ export function useDbQuery<T>(query: (db: Db) => Promise<T>) {
     const id = ++requestId.current;
     try {
       const data = await query(db);
-      if (id === requestId.current) setState({ data, error: undefined, loading: false });
+      if (id === requestId.current) setState({ data, error: undefined, loading: false, of: query });
     } catch (e) {
       if (id === requestId.current) {
-        setState((s) => ({ ...s, error: e instanceof Error ? e : new Error(String(e)), loading: false }));
+        const error = e instanceof Error ? e : new Error(String(e));
+        // The same query failing again keeps what it showed (§5). A NEW query (another month, the other kind, new
+        // search text) failing must not leave the old one's data under the new label (0.6.6): it shows nothing.
+        setState((s) => (s.of === query ? { ...s, error, loading: false } : { data: undefined, error, loading: false, of: query }));
       }
     }
   }, [db, query]);
@@ -53,5 +58,6 @@ export function useDbQuery<T>(query: (db: Db) => Promise<T>) {
     void reload();
   }, [dataVersion, reload]);
 
-  return { ...state, reload, db };
+  const { of: _of, ...shown } = state;
+  return { ...shown, reload, db };
 }

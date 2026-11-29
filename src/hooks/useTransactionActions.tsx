@@ -20,6 +20,7 @@ import { categoryName } from '@/utils/categoryNames';
 import { errorAlert } from '@/utils/errorMessage';
 import { formatMoney } from '@/utils/money';
 import { showAlert } from '@/store/useDialogStore';
+import { unlessGone } from '@/db/errors';
 
 const invalidate = () => useAppStore.getState().invalidateData();
 
@@ -60,7 +61,7 @@ export function useTransactionActions() {
         message: t('toast.tx.added', label(r)),
         actionLabel: t('common.undo'),
         onAction: async () => {
-          await deleteTransaction(db, id).catch(() => {});
+          await deleteTransaction(db, id).catch(unlessGone('transaction.notFound'));
           invalidate();
         },
       });

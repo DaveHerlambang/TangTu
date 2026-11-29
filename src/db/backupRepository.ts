@@ -127,7 +127,11 @@ export async function hasAnyData(db: Db): Promise<boolean> {
 function restoreError(error: { message: string; code?: string }, status?: number): Error {
   if (isConnectionFailure(error, status)) return new DomainError('connection');
   if (isSignedOutFailure(error, status)) return new DomainError('auth.signedOut');
-  return new DomainError('backup.damaged');
+  // Only a row the database refused (a bad value 22…, a broken rule 23…) means the file is damaged. A timeout, a
+  // missing function (the migration not applied) or a permission problem is not the file's fault (0.6.6: they
+  // all read "damaged", which could make someone throw a good backup away): those are unexpected failures.
+  if (error.code && /^2[23]/.test(error.code)) return new DomainError('backup.damaged');
+  return Object.assign(new Error(error.message), { code: error.code });
 }
 
 /**

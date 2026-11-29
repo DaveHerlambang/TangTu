@@ -64,6 +64,13 @@ describe('number pad', () => {
     assert.equal(formatEntry(type(['0', '0', '7'], 'IDR'), 'IDR'), 'Rp 7');
     assert.deepEqual(type(['0', '000'], 'IDR'), { whole: '0', frac: null });
   });
+  test('000 near the digit limit changes nothing, never multiplies by less than 1000 (0.6.6)', () => {
+    // Rupiah takes 12 digits: 9 digits + 000 fits, 10 digits + 000 would be 13.
+    const nine = type(['1', '2', '3', '4', '5', '6', '7', '8', '9'], 'IDR');
+    assert.equal(entryToMinor(type(['000'], 'IDR', nine), 'IDR'), 123_456_789_000);
+    const ten = type(['0'], 'IDR', nine);
+    assert.deepEqual(type(['000'], 'IDR', ten), ten);
+  });
   test('dollars: decimals as typed, at most two', () => {
     const e = type(['1', '2', 'decimal', '5'], 'USD');
     assert.equal(formatEntry(e, 'USD'), '$12.5');

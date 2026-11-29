@@ -69,6 +69,16 @@ export default function CategoryScreen() {
   const others = own.others.filter((o) => (isIncome ? o.income : o.spent) > 0).map((o) => formatMoney(isIncome ? o.income : o.spent, o.currency));
   const name = category ? categoryName(category, lang) : '';
 
+  // The first read failed: nothing to show but the way to try again (0.6.6: it was a blank screen).
+  if (!data && error) {
+    return (
+      <View style={[styles.screen, { padding: spacing.lg }]}>
+        <Stack.Screen options={{ title: '' }} />
+        <LoadError onRetry={() => void reload()} />
+      </View>
+    );
+  }
+
   if (data && !category) {
     return (
       <View style={[styles.screen, { padding: spacing.lg }]}>

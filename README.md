@@ -27,7 +27,8 @@ You need a computer with Node.js, a free [Supabase](https://supabase.com) accoun
    npx supabase db push       # creates the tables from supabase/migrations
    ```
    The CLI's own files (`supabase/config.toml`, `supabase/.temp/`) stay on your computer; git ignores them.
-   Never change the tables in the dashboard's SQL or table editor: later updates would fail.
+   Never change the tables in the dashboard's SQL or table editor: later updates would fail. Leave Project
+   Settings → Data API → "Max rows" at 1000 or more: the app reads long lists in pages of 1000.
 3. **Close the door.** In the dashboard: Authentication → Sign In / Providers → turn **off** "Allow new users to
    sign up". Then Authentication → Users → **Add user → Create new user** for each person who may sign in
    (email + password, with **Auto Confirm User** ticked, or the sign-in is refused until the email is

@@ -1370,3 +1370,40 @@ Still open:
   Tanggal Tua" in Indonesian — capitalised as the owner wrote it, so the Indonesian line changed from "Selamat
   datang di tanggal tua". "Tanggal Tua" stays untranslated. The lines stay in `src/constants/brand.ts` (not the
   dictionaries) so they can't be reworded as UI copy; AGENTS.md's brand-line rule says so now. A test pins both.
+
+**2026-11-29 — release 0.6.6 (PATCH): bug sweep, Expo 58.1**
+- Expo `58.0.26` → `58.1.0` with `expo-dev-client`, `expo-file-system`, `expo-router`, `expo-sharing` and
+  `expo-splash-screen` patches (`npx expo install --fix`, lockfile re-synced with npm 10); `expo-doctor` 20/20
+  again. Their changelogs were read first: the one breaking change (expo-router: an external URL as
+  `Stack.Protected`'s `redirectTo` now throws) doesn't touch TangTu, which has no `redirectTo`; expo-file-system's
+  `copy`/`move` change and expo/fetch's body handling aren't used.
+- Two independent code reviews (data layer; screens and hooks) besides the known list. Fixed:
+  - **Account data on the device is forgotten whenever the session ends**, not only on Sign out (a session revoked
+    in the dashboard or expired left the "Undo restore" copy and the device markers for the next account).
+    Pending toasts and dialogs go too.
+  - **An Undo that fails says so** (§5): ToastHost swallowed it; the "undo an add" paths also swallowed every
+    error. Now only "already gone" is ignored (`unlessGone`); the rest shows a dialog and every screen re-reads.
+  - **Sign-in says why it was refused**: not confirmed (`email_not_confirmed`), too many tries (429), or no match.
+  - **A new query that fails shows the error, not the previous query's data** (`useDbQuery`): offline, switching
+    the month used to leave the old month's figures under the new name for good. Measured in Chrome offline: the
+    error shows once supabase-js stops retrying (about 7 s); until then, and for one round trip online, the
+    previous figures stay (kept on purpose: blanking would flash Rp 0 on every month switch and keystroke).
+  - Search failures show "Can't reach your data" (they failed silently, results unchanged).
+  - The editor opened offline or for a transaction that's gone, and a category whose first read failed, say so
+    instead of a blank screen; the bell's list shows the error instead of "Nothing here yet", and is only marked
+    seen once read; deleting a category offline says so.
+  - A restore whose answer was lost (connection) keeps its safety copy; only rows the database refused (codes 22…,
+    23…) read "backup damaged" — a timeout or a missing function no longer blames the file.
+  - Bell markers (recap, What's new, year recap) are written after the message, so an offline launch tries again.
+  - The number pad's "000" near the digit limit changes nothing (it multiplied by 100 or 10).
+  - Wide quick entry: the day is today unless picked (it stayed on the day the page opened); spoken labels say
+    "+" for income and include Left.
+  - `clearActivity` filtered a UUID column numerically (unused, would always fail).
+- Noted, not changed: reordering categories is one update per category (a connection lost mid-way leaves a mixed
+  order); an edit doesn't check the row still exists; `fetchAll` assumes Supabase's default 1000-row page (the
+  README now says not to lower "Max rows"); the 409 the browser logs for the bell's dedupe insert (harmless; a
+  change would need the live check, which empties the two test accounts).
+- Checked: typecheck, 177 tests, lint, expo-doctor 20/20, the npm 10 lockfile, web and Android exports; in Chrome
+  on the export: quick entry, Undo of an add, Delete and its Undo (0.2 s), offline month switch (error after
+  ~7 s, old rows gone). Not checked: a device, the session-revoked path (needs revoking a session in the
+  dashboard), the sign-in messages against Supabase (the mapping is unit-tested on Supabase's codes).

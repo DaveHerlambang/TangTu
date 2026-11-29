@@ -77,10 +77,11 @@ function findLiterals(name: string, text: string): string[] {
             if (!isOption) found.push(`${at(n)} ${fn}("${n.text}")`);
           }
           // Don't descend into t('key') / tp('key', n) calls (also translator.t / translator.tp): their argument is a key.
+          // Nor into unlessGone('transaction.notFound') (0.6.6): its argument is an error code, never shown.
           if (ts.isCallExpression(n)) {
             const callee = n.expression;
             const fnName = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : '';
-            if (fnName === 't' || fnName === 'tp') return;
+            if (fnName === 't' || fnName === 'tp' || fnName === 'unlessGone') return;
           }
           ts.forEachChild(n, scan);
         };

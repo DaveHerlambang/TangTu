@@ -5,6 +5,32 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.6.6 — 2026-11-29
+
+Bug sweep (two code reviews) and Expo 58.1. PATCH.
+
+**FIXED**
+- Signing out by itself (session revoked or expired) now forgets this device's account data too — the "Undo
+  restore" copy, device markers, a pending toast and dialog — so the next account never sees the previous one's.
+- An Undo that fails says so, and screens re-read (it failed silently).
+- Sign-in says why it was refused: account not confirmed, too many tries, or email and password don't match.
+- Switching month (or kind, or search text) while offline no longer leaves the old figures under the new name.
+- Search, the editor, a category, the bell's list and deleting a category say "Can't reach your data" (or that
+  the item is gone) instead of failing silently or showing a blank / "empty" screen; the bell isn't marked seen
+  when its list couldn't be read.
+- A restore whose answer was lost keeps its safety copy; only refused rows read "backup damaged".
+- Bell messages (recap, What's new, year recap) are retried after an offline launch instead of lost.
+- The number pad's 000 near the digit limit changes nothing (it multiplied by 100 or 10).
+- Wide quick entry: today stays today after midnight; screen-reader labels include "+" for income and Left.
+
+**UNDER THE HOOD**
+- Expo 58.1.0 and patch updates (expo-dev-client, expo-file-system, expo-router, expo-sharing,
+  expo-splash-screen); `expo-doctor` 20/20.
+- `unlessGone`, `signInError`, `useDbQuery` tracks which query its data belongs to; README: keep "Max rows" ≥ 1000.
+- Tests: 177.
+
+---
+
 ## 0.6.5 — 2026-11-29
 
 **CHANGED**

@@ -17,6 +17,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
 import { describeActivity, formatActivityTime } from '@/utils/activityText';
 import { formatAgo } from '@/utils/format';
+import { LoadError } from '@/components/LoadError';
 
 const ICONS: Record<ActivityKind, IconName> = {
   recap: 'stats-chart-outline',
@@ -41,13 +42,14 @@ export default function NotificationsScreen() {
 
   // What counted as "new" when the bell was pressed (the store is updated right below).
   const [seenBefore] = useState(() => useAppStore.getState().notificationsSeenAt);
+  const { data, loading, error, reload } = useDbQuery(listActivity);
+  const items = useMemo(() => data ?? [], [data]);
+  // Seen once the list was actually read (0.6.6: a failed read used to clear the red dot too).
   useFocusEffect(
     useCallback(() => {
-      useAppStore.getState().markNotificationsSeen();
-    }, []),
+      if (data) useAppStore.getState().markNotificationsSeen();
+    }, [data]),
   );
-
-  const { data: items = [], loading } = useDbQuery(listActivity);
   const [selected, setSelected] = useState<Activity | null>(null);
   const isNew = useCallback((a: Activity) => seenBefore === null || a.created_at > seenBefore, [seenBefore]);
 
@@ -112,7 +114,9 @@ export default function NotificationsScreen() {
         stickySectionHeadersEnabled={false}
         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
         ListEmptyComponent={
-          loading ? undefined : (
+          loading ? undefined : error ? (
+            <LoadError onRetry={() => void reload()} />
+          ) : (
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
               <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: c.track }}>
                 <Icon name="notifications-outline" size={22} color={c.primaryText} />

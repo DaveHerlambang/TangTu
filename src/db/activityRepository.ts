@@ -148,7 +148,8 @@ export async function countUnreadActivity(db: Db, seenAt: string | null): Promis
 }
 
 export async function clearActivity(db: Db): Promise<void> {
-  must(await db.from('activity').delete().gte('id', 0));
+  // Every row of this account (RLS); ids are UUIDs since 0.5.0, so no numeric range (0.6.6).
+  must(await db.from('activity').delete().not('id', 'is', null));
 }
 
 const DAY_MS = 86_400_000;

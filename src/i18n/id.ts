@@ -494,6 +494,8 @@ export const id = {
   'common.tryAgain': 'Coba lagi',
   'error.connection': 'Data kamu belum bisa dijangkau. Cek koneksi internet, lalu coba lagi.',
   'error.auth.signedOut': 'Kamu sudah keluar dari akun. Masuk lagi untuk lanjut.',
+  'error.auth.notConfirmed': 'Akun ini belum dikonfirmasi. Konfirmasi dulu di dashboard Supabase (Authentication → Users), lalu masuk lagi.',
+  'error.auth.tooMany': 'Terlalu banyak percobaan berturut-turut. Tunggu beberapa menit, lalu coba lagi.',
   'error.auth.invalid': 'Email dan password itu nggak cocok dengan akun mana pun.',
   'signIn.title': 'Masuk',
   'signIn.body': 'Pakai akun yang sudah dibuat untukmu di project Supabase TangTu.',

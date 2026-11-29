@@ -59,6 +59,9 @@ import {
   type Currency,
 } from '@/utils/money';
 import { showAlert } from '@/store/useDialogStore';
+import { unlessGone } from '@/db/errors';
+import { Card } from '@/components/Card';
+import { LoadError } from '@/components/LoadError';
 
 interface Form {
   kind: CategoryKind;
@@ -254,7 +257,27 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
     }, [padOpen]),
   );
 
-  if (!f) return <View style={{ flex: 1, backgroundColor: c.background }} />;
+  if (!f) {
+    // Editing: the read failed, or the transaction is gone (deleted elsewhere, an old web address) — say so
+    // instead of a blank screen (0.6.6). Otherwise it is still loading.
+    if (editId !== null && existingQuery.error) {
+      return (
+        <View style={{ flex: 1, backgroundColor: c.background, padding: spacing.lg }}>
+          <LoadError onRetry={() => void existingQuery.reload()} />
+        </View>
+      );
+    }
+    if (editId !== null && !existingQuery.loading && existingQuery.data === null) {
+      return (
+        <View style={{ flex: 1, backgroundColor: c.background, padding: spacing.lg }}>
+          <Card>
+            <AppText tone="muted">{t('error.transaction.notFound')}</AppText>
+          </Card>
+        </View>
+      );
+    }
+    return <View style={{ flex: 1, backgroundColor: c.background }} />;
+  }
 
   const amount = entryToMinor(f.entry, f.currency);
   const category = categories.find((cat) => cat.id === categoryId) ?? null;
@@ -334,7 +357,7 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
           message: t('toast.tx.added', label),
           actionLabel: t('common.undo'),
           onAction: async () => {
-            await deleteTransaction(db, id).catch(() => {});
+            await deleteTransaction(db, id).catch(unlessGone('transaction.notFound'));
             invalidate();
           },
         });

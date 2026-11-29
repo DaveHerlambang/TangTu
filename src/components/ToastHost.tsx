@@ -5,8 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { Touchable } from '@/components/Touchable';
+import { useT } from '@/i18n';
+import { useAppStore } from '@/store/useAppStore';
+import { showAlert } from '@/store/useDialogStore';
 import { useToastStore } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
+import { errorAlert } from '@/utils/errorMessage';
 import { radius, spacing } from '@/theme/themes';
 
 const DEFAULT_DURATION = 5000;
@@ -20,6 +24,7 @@ export function ToastHost() {
   const dismiss = useToastStore((s) => s.dismiss);
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
+  const translator = useT();
   const c = theme.colors;
 
   useEffect(() => {
@@ -66,7 +71,17 @@ export function ToastHost() {
           <Touchable
             onPress={() => {
               dismiss(toast.id, true);
-              void toast.onAction?.();
+              const action = toast.onAction;
+              if (!action) return;
+              // An Undo that fails says so (§5; 0.6.6 — it used to fail silently), and every screen re-reads so
+              // nothing shows what didn't happen.
+              Promise.resolve()
+                .then(action)
+                .catch((e: unknown) => {
+                  const { title, message } = errorAlert(e, translator);
+                  showAlert(title, message);
+                  useAppStore.getState().invalidateData();
+                });
             }}
             accessibilityRole="button"
             hitSlop={8}

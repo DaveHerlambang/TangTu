@@ -2,11 +2,13 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { signInError } from '@/auth/signInError';
 import { DomainError } from '@/db/errors';
-import { isConnectionFailure } from '@/db/db';
 import { supabase } from '@/db/supabase';
 import { forgetSafetyCopy } from '@/services/backup';
 import { useAppStore } from '@/store/useAppStore';
+import { useDialogStore } from '@/store/useDialogStore';
+import { useToastStore } from '@/store/useToastStore';
 
 /**
  * Who is signed in (§4 `sign-in`, §5). `unconfigured`: the build has no Supabase settings. Accounts are made in
@@ -24,6 +26,20 @@ interface AuthValue {
 
 const AuthContext = createContext<AuthValue | null>(null);
 
+/**
+ * Everything on this device that belongs to the account that was signed in: the safety copy for "Undo restore",
+ * the device markers, a pending toast's Undo and an open dialog. Runs on Sign out AND whenever the session ends by
+ * itself (revoked in the dashboard, expired, signed out elsewhere) — 0.6.6: before, only Sign out cleared it, so
+ * the next account on the device could be offered "Undo restore" with the previous account's data.
+ */
+async function forgetAccount() {
+  useToastStore.setState({ toast: null });
+  useDialogStore.setState({ dialog: null });
+  await forgetSafetyCopy();
+  useAppStore.getState().clearAccountMarkers();
+  useAppStore.getState().invalidateData();
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [status, setStatus] = useState<AuthStatus>(supabase ? 'loading' : 'unconfigured');
@@ -39,7 +55,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     // The saved session is read from the device; no network needed to open the app signed in.
     void client.auth.getSession().then(({ data }) => apply(data.session));
-    const { data } = client.auth.onAuthStateChange((_event, next) => apply(next));
+    const { data } = client.auth.onAuthStateChange((event, next) => {
+      if (event === 'SIGNED_OUT') void forgetAccount();
+      apply(next);
+    });
     // Tokens refresh only while the app is in front (as Supabase advises for React Native).
     const refresh = (state: string) => (state === 'active' ? client.auth.startAutoRefresh() : client.auth.stopAutoRefresh());
     refresh(AppState.currentState ?? 'active');
@@ -58,17 +77,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       useAppStore.getState().setLastEmail(email.trim());
       return;
     }
-    if (isConnectionFailure(error, error.status)) throw new DomainError('connection');
-    throw new DomainError('auth.invalid');
+    throw signInError(error);
   }, []);
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
     // Local scope: this device only; other devices stay signed in.
     await supabase.auth.signOut({ scope: 'local' });
-    await forgetSafetyCopy();
-    useAppStore.getState().clearAccountMarkers();
-    useAppStore.getState().invalidateData();
+    // The SIGNED_OUT event runs it too; awaited here so it is done before the sign-in screen shows.
+    await forgetAccount();
   }, []);
 
   const value = useMemo<AuthValue>(() => ({ status, email: session?.user.email ?? null, signIn, signOut }), [status, session, signIn, signOut]);

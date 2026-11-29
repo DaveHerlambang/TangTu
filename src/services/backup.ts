@@ -106,8 +106,10 @@ export async function restoreBackup(db: Db, backup: BackupFile, options: { annou
   try {
     await applyBackup(db, backup);
   } catch (e) {
-    // Nothing was replaced (the restore is atomic), so there is nothing to undo either.
-    await safetyCopy.remove();
+    // Refused (a bad row, the account's rules): nothing was replaced (the restore is atomic), so nothing to undo.
+    // Lost on the way back (no connection): the database may have finished it, so the copy stays for Undo
+    // restore (0.6.6) — undoing a restore that didn't happen only puts the same data back.
+    if (!(e instanceof DomainError && e.code === 'connection')) await safetyCopy.remove();
     throw e;
   }
   if (options.announce === false) {

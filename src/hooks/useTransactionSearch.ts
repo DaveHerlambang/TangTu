@@ -36,7 +36,7 @@ export function useTransactionSearch(shownKey: string, startDay: number, { panel
       running ? searchTransactions(db, { text: query, nameMatchIds, categoryIds: picked, range: dateRange }) : Promise.resolve(null),
     [running, query, nameMatchIds, picked, dateRange],
   );
-  const { data, reload } = useDbQuery(load);
+  const { data, error, reload } = useDbQuery(load);
 
   const toggleCategory = useCallback((id: Id) => setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])), []);
   const pickDays = useCallback((next: PickedDays) => {
@@ -74,6 +74,8 @@ export function useTransactionSearch(shownKey: string, startDay: number, { panel
     pickDays,
     /** Null until the first results arrive (or while search is off). */
     results: running ? (data ?? null) : null,
+    /** The search couldn't be read (0.6.6: it failed silently, leaving the last results on screen). */
+    error: running ? error : undefined,
     reload,
   };
 }

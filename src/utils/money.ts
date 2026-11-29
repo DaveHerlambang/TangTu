@@ -98,8 +98,9 @@ export function pressKey(entry: AmountEntry, key: PadKey, currency: Currency): A
       return { whole: entry.whole || '0', frac: '' };
     case '000': {
       if (entry.frac !== null || !entry.whole || entry.whole === '0') return entry;
-      const whole = (entry.whole + '000').slice(0, s.maxWhole);
-      return { whole, frac: null };
+      // Too many digits change nothing (0.6.6: it used to cut the zeros off, multiplying by 100 or 10, not 1000).
+      if (entry.whole.length + 3 > s.maxWhole) return entry;
+      return { whole: entry.whole + '000', frac: null };
     }
     default: {
       if (entry.frac !== null) {

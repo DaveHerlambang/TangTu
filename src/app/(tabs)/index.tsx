@@ -115,8 +115,8 @@ function PhoneHome() {
         }
       />
       <LegacyOffer />
-      {error ? (
-        <LoadError onRetry={() => void reload()} />
+      {error || search.error ? (
+        <LoadError onRetry={() => void Promise.all([reload(), search.reload()])} />
       ) : null}
       {search.active ? (
         <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)}>

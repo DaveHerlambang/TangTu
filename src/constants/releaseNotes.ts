@@ -25,6 +25,48 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.6.6',
+    date: '2026-11-29',
+    en: {
+      summary: 'A round of fixes: TangTu now tells you when something didn’t work.',
+      sections: [
+        {
+          heading: 'fixed',
+          items: [
+            'If Undo can’t reach your data, TangTu says so instead of doing nothing.',
+            'Signing in tells you why it didn’t work: the account isn’t confirmed yet, too many tries, or the email and password don’t match.',
+            'Without a connection, switching months no longer shows the previous month’s numbers.',
+            'Screens that can’t load say so, with Try again, instead of looking empty.',
+            'Monthly recaps in the bell are no longer lost when TangTu opens without a connection.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: ['Under the hood: updated to the latest Expo.'],
+        },
+      ],
+    },
+    id: {
+      summary: 'Sederet perbaikan: TangTu sekarang memberi tahu kalau ada yang gagal.',
+      sections: [
+        {
+          heading: 'fixed',
+          items: [
+            'Kalau Urungkan nggak bisa menjangkau datamu, TangTu bilang, bukan diam saja.',
+            'Saat masuk, kamu diberi tahu alasannya kalau gagal: akun belum dikonfirmasi, terlalu banyak percobaan, atau email dan password nggak cocok.',
+            'Tanpa koneksi, pindah bulan tidak lagi menampilkan angka bulan sebelumnya.',
+            'Layar yang gagal dimuat bilang begitu, lengkap dengan Coba lagi, bukan terlihat kosong.',
+            'Ringkasan bulanan di lonceng tidak lagi hilang kalau TangTu dibuka tanpa koneksi.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: ['Di balik layar: diperbarui ke Expo terbaru.'],
+        },
+      ],
+    },
+  },
+  {
     version: '0.6.5',
     date: '2026-11-29',
     en: {

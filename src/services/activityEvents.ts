@@ -31,11 +31,12 @@ export async function logPeriodRecapIfDue(db: Db, now: Date = new Date()): Promi
   const store = useAppStore.getState();
   const previous = shiftPeriodKey(periodKey(now, store.periodStartDay), -1);
   if (store.lastRecapPeriod !== null && store.lastRecapPeriod >= previous) return false;
-  // Mark it handled first: whatever happens below, the same period isn't evaluated again.
-  store.setLastRecapPeriod(previous);
+  // Marked handled only once it is done (0.6.6): a launch without a connection used to mark it first and lose the
+  // recap for good. Running twice can't add it twice: the dedupe key does that.
   const recap = await buildRecap(rowsIn(db), previous, store.periodStartDay, DEFAULT_CURRENCY);
-  if (!recap) return false;
-  return addActivity(db, 'recap', recap, { dedupeKey: recapDedupeKey(store.periodStartDay, previous), now });
+  const added = recap ? await addActivity(db, 'recap', recap, { dedupeKey: recapDedupeKey(store.periodStartDay, previous), now }) : false;
+  store.setLastRecapPeriod(previous);
+  return added;
 }
 
 /**
@@ -46,9 +47,10 @@ export async function announceNewVersionIfNeeded(db: Db, version: string = appVe
   const store = useAppStore.getState();
   if (!version || store.lastAnnouncedVersion === version) return false;
   const fresh = store.lastAnnouncedVersion === null && !(await hasAnyTransactions(db));
+  const added = fresh || !findRelease(version) ? false : await addActivity(db, 'whats_new', { version }, { dedupeKey: `whatsnew:${version}` });
+  // After the write (0.6.6), so a failed one is tried again on the next launch.
   store.setLastAnnouncedVersion(version);
-  if (fresh || !findRelease(version)) return false;
-  return addActivity(db, 'whats_new', { version }, { dedupeKey: `whatsnew:${version}` });
+  return added;
 }
 
 /**
@@ -75,8 +77,9 @@ export async function logYearRecapIfDue(db: Db, now: Date = new Date()): Promise
   if (year === null) return false;
   const params = await buildYearRecap(rowsIn(db), year, store.periodStartDay, DEFAULT_CURRENCY);
   if (!params) return false;
+  const added = await addActivity(db, 'year_recap', params, { dedupeKey: `year:${year}`, now });
   store.setLastYearRecap(year);
-  return addActivity(db, 'year_recap', params, { dedupeKey: `year:${year}`, now });
+  return added;
 }
 
 /** Runs every "something is due" check. Resolves whether anything was added. */

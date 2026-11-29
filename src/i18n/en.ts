@@ -516,6 +516,8 @@ export const en = {
   'error.connection': "Can't reach your data right now. Check your connection and try again.",
   'error.auth.signedOut': 'You were signed out. Sign in again to carry on.',
   'error.auth.invalid': "That email and password don't match an account.",
+  'error.auth.notConfirmed': "This account isn't confirmed yet. Confirm it in your Supabase dashboard (Authentication → Users), then sign in again.",
+  'error.auth.tooMany': 'Too many tries in a row. Wait a few minutes, then try again.',
   'signIn.title': 'Sign in',
   'signIn.body': 'Use the account made for you in your TangTu Supabase project.',
   'signIn.email': 'Email',

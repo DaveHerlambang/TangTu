@@ -40,6 +40,7 @@ import { formatDayLabel, formatPeriodName, localDayKey, parseDayKey, periodLastD
 import { DEFAULT_CURRENCY, currencySymbol, formatMoney, formatQuickAmount } from '@/utils/money';
 import { SEARCH_RANGE_CHOICES } from '@/utils/searchRange';
 import { groupByDay, summarize, totalsByCurrency, type PeriodSummary } from '@/utils/summary';
+import { unlessGone } from '@/db/errors';
 
 const currency = DEFAULT_CURRENCY;
 const invalidate = () => useAppStore.getState().invalidateData();
@@ -104,7 +105,7 @@ export function WideHome() {
             }
           />
 
-          {error ? <LoadError onRetry={() => void reload()} /> : null}
+          {error || search.error ? <LoadError onRetry={() => void Promise.all([reload(), search.reload()])} /> : null}
 
           {search.filtered ? (
             <ResultsCard count={results?.length ?? null} spent={resultsSpent} />
@@ -208,8 +209,15 @@ function SummaryCard({ summary: s, caption }: { summary: PeriodSummary; caption:
           caption,
           `${t('home.summary.spent')}: ${spoken(s.spent, s.currency)}`,
           `${t('home.summary.income')}: ${spoken(s.income, s.currency)}`,
+          s.income > 0
+            ? s.left >= 0
+              ? t('home.summary.left', { amount: spoken(s.left, s.currency) })
+              : t('home.summary.over', { amount: spoken(-s.left, s.currency) })
+            : null,
           tp('count.transactions', s.count),
-        ].join('. ')}
+        ]
+          .filter(Boolean)
+          .join('. ')}
         style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: spacing.xl, rowGap: spacing.md }}
       >
         <Stat label={t('home.summary.spent')} big>
@@ -312,7 +320,10 @@ function QuickEntry({ amountRef }: { amountRef: React.RefObject<TextInputInstanc
   const [digits, setDigits] = useState('');
   const [categoryId, setCategoryId] = useState<Id | null>(null);
   const [note, setNote] = useState('');
-  const [day, setDay] = useState(() => startOfDay(new Date()));
+  // Today unless a day was picked (0.6.6: the day was fixed when the page opened, so after midnight entries went
+  // to yesterday).
+  const [pickedDay, setDay] = useState<Date | null>(null);
+  const day = pickedDay ?? startOfDay(new Date());
   const [busy, setBusy] = useState(false);
   const [missing, setMissing] = useState<'amount' | 'category' | null>(null);
   const [focus, setFocus] = useState<'category' | 'day' | null>(null);
@@ -365,7 +376,7 @@ function QuickEntry({ amountRef }: { amountRef: React.RefObject<TextInputInstanc
         message: t('toast.tx.added', { amount: formatMoney(amount, currency), category: categoryName(category, lang) }),
         actionLabel: t('common.undo'),
         onAction: async () => {
-          await deleteTransaction(db, id).catch(() => {});
+          await deleteTransaction(db, id).catch(unlessGone('transaction.notFound'));
           invalidate();
         },
       });
@@ -594,7 +605,7 @@ function Row({ item, actions }: { item: TransactionWithCategory; actions: Return
       <Touchable
         onPress={() => actions.edit(item)}
         accessibilityRole="button"
-        accessibilityLabel={`${name}, ${item.note ? `${item.note}, ` : ''}${formatMoney(item.amount, item.currency)}`}
+        accessibilityLabel={`${name}, ${item.note ? `${item.note}, ` : ''}${income ? '+' : ''}${formatMoney(item.amount, item.currency)}`}
         style={({ pressed }) => ({
           flex: 1,
           flexDirection: 'row',

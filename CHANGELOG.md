@@ -5,6 +5,15 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.6.7 — 2026-11-29
+
+**CHANGED**
+- Dark is the default theme (it was Cherry Blossom), for a first start; a theme already chosen stays. The splash,
+  the loading screen and the web app's colours follow it (`#1A1B26`), and the iPhone Home Screen status bar is
+  black.
+
+---
+
 ## 0.6.6 — 2026-11-29
 
 Bug sweep (two code reviews) and Expo 58.1. PATCH.

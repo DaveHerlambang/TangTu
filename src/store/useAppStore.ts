@@ -48,7 +48,8 @@ export interface DeviceMarkers {
 type PersistedState = PersistedPrefs & DeviceMarkers;
 
 export const DEFAULT_PREFS: PersistedPrefs = {
-  defaultTheme: 'sakura',
+  // Dark since 0.6.7 (owner; Cherry Blossom before). A saved choice is kept: this is only for a first start.
+  defaultTheme: 'dark',
   language: 'system',
   periodStartDay: DEFAULT_PERIOD_START_DAY,
   devToolsHidden: false,

@@ -2,7 +2,7 @@
   "expo": {
     "name": "TangTu",
     "slug": "tangtu",
-    "version": "0.6.6",
+    "version": "0.6.7",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "tangtu",
@@ -35,8 +35,8 @@
       "name": "TangTu",
       "shortName": "TangTu",
       "lang": "en",
-      "backgroundColor": "#FCF6F9",
-      "themeColor": "#FCF6F9"
+      "backgroundColor": "#1A1B26",
+      "themeColor": "#1A1B26"
     },
     "plugins": [
       "expo-router",
@@ -48,7 +48,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FCF6F9",
+          "backgroundColor": "#1A1B26",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76,
           "resizeMode": "contain"

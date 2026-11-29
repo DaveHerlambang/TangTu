@@ -25,6 +25,28 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.6.7',
+    date: '2026-11-29',
+    en: {
+      summary: 'TangTu now starts in the Dark theme.',
+      sections: [
+        {
+          heading: 'improved',
+          items: ['A fresh start opens in Dark. Already picked a theme? It stays; change it any time in Settings → Theme.'],
+        },
+      ],
+    },
+    id: {
+      summary: 'TangTu sekarang dibuka dengan tema Gelap.',
+      sections: [
+        {
+          heading: 'improved',
+          items: ['Pertama kali dibuka, TangTu memakai tema Gelap. Sudah pilih tema sendiri? Tetap dipakai; ganti kapan saja di Pengaturan → Tema.'],
+        },
+      ],
+    },
+  },
+  {
     version: '0.6.6',
     date: '2026-11-29',
     en: {

@@ -426,7 +426,7 @@ but not childish; calm, not corporate. **UI in English and Bahasa Indonesia (§6
 ### 6.1 Themes (six, chosen in Settings only)
 TracKar's three:
 
-| Token | Cherry Blossom `sakura` (default) | Light `light` | Dark `dark` |
+| Token | Cherry Blossom `sakura` | Light `light` | Dark `dark` (default since 0.6.7) |
 |---|---|---|---|
 | `background` | `#FCF6F9` | `#F6F7F9` | `#1A1B26` |
 | `surface` | `#FFFFFF` | `#FFFFFF` | `#24283B` |
@@ -469,7 +469,9 @@ TangTu's own (0.4.0, owner-approved; light themes use the light tints, Pitch Bla
 | card `shadow` | `0px 4px 14px rgba(38,50,26,0.08)` | `0px 4px 14px rgba(59,47,39,0.08)` | `0px 6px 18px rgba(0,0,0,0.5)` |
 
 - The first three are TracKar's values — copying `themes.ts` (§0 step 4) brought them in; the tables are the check.
-- Order in Settings (owner, 0.4.0): Light, Dark, Cherry Blossom, Pitch Black, Matcha, Iced Latte. The default stays Cherry Blossom.
+- Order in Settings (owner, 0.4.0): Light, Dark, Cherry Blossom, Pitch Black, Matcha, Iced Latte. **The default is Dark since
+  0.6.7** (owner, 2026-11-29; Cherry Blossom before): a first start, or a device that never saved a choice. A saved
+  choice is kept — Cherry Blossom included, since an old default and a deliberate pick look the same.
 - **Contrast (WCAG AA), checked by a test for every theme:** meaningful text/icons ≥ 4.5:1 on `surface`,
   `background` and `track`; `onPrimary` on `primary`; outlines of pressable controls ≥ 3:1; the 8 tints. The
   new themes pass with **no** accepted exceptions (§14.8's list is for TracKar's values only). `primary` is a
@@ -511,7 +513,8 @@ font size up to **1.3×**; text boxes use `minHeight`, never `height`; big numbe
   (with the sizes and safe zones); a simplified version below 48 px. Android: adaptive foreground inside the
   66 dp safe circle, background `#1F1F1F`, monochrome for themed icons. Web: rounded "any" icons, a maskable
   one, the Apple touch icon, the favicon. The native splash shows the icon on `#FCF6F9` before the themed
-  splash takes over (the app's default theme is still Cherry Blossom).
+  splash takes over; since 0.6.7 the native splash, the loading screen and the web app's colours are Dark's
+  `#1A1B26`, the default theme's background.
 - **Splash (TracKar's `ThemedSplash`, re-worded):** the wordmark **TangTu** (display size, `primaryText`),
   under it **Tanggal Tua** (caption, `textMuted`, letter-spaced), then the tagline in the app's language —
   **"Selamat Datang di Tanggal Tua"** / **"Welcome to Tanggal Tua"** (body; English since 0.6.5). Same motion as TracKar: the wordmark springs in, the two lines follow, hold
@@ -1407,3 +1410,13 @@ Still open:
   on the export: quick entry, Undo of an add, Delete and its Undo (0.2 s), offline month switch (error after
   ~7 s, old rows gone). Not checked: a device, the session-revoked path (needs revoking a session in the
   dashboard), the sign-in messages against Supabase (the mapping is unit-tested on Supabase's codes).
+
+**2026-11-29 — release 0.6.7 (PATCH): Dark is the default theme**
+- Owner: the app starts in Dark instead of Cherry Blossom. `DEFAULT_PREFS.defaultTheme` and the fallback for an
+  unknown theme are `dark`; the native splash background, the loading screen behind it, the web page's colour
+  until the app draws, the manifest's `background_color` / `theme_color` and `theme-color` are `#1A1B26` (no pink
+  flash before a dark app); the iPhone Home Screen status bar is `black` (it was `default`, a white bar).
+- Saved choices are left alone (no migration): an install that saved Cherry Blossom keeps it, since the old
+  default and a deliberate pick can't be told apart. The owner switches once in Settings → Theme.
+- Not checked on a device: the native splash colour needs an APK build; the PWA status bar needs adding it to the
+  Home Screen again.

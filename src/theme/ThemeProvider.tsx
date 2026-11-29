@@ -13,7 +13,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // The theme is chosen in Settings only; there is no per-session override.
   const themeName = useAppStore((s) => s.defaultTheme);
 
-  const value = useMemo<ThemeContextValue>(() => ({ theme: themes[themeName] ?? themes.sakura }), [themeName]);
+  const value = useMemo<ThemeContextValue>(() => ({ theme: themes[themeName] ?? themes.dark }), [themeName]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

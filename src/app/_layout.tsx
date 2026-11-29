@@ -47,7 +47,7 @@ const hideNativeSplash = () => void SplashScreen.hideAsync().catch(() => {});
 
 /** Shown underneath the native splash while loading; matches its color. */
 function Loading() {
-  return <View style={{ flex: 1, backgroundColor: '#FCF6F9' }} />;
+  return <View style={{ flex: 1, backgroundColor: '#1A1B26' }} />;
 }
 
 /** What runs only while someone is signed in: the bell's checks need the account's data. */

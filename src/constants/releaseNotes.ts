@@ -25,6 +25,28 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.7.2',
+    date: '2026-11-29',
+    en: {
+      summary: 'Nothing new on your screen this time.',
+      sections: [
+        {
+          heading: 'improved',
+          items: ['This update only refreshes TangTu’s project page; the app works exactly as before.'],
+        },
+      ],
+    },
+    id: {
+      summary: 'Kali ini nggak ada yang berubah di layarmu.',
+      sections: [
+        {
+          heading: 'improved',
+          items: ['Pembaruan ini cuma menyegarkan halaman proyek TangTu; aplikasinya tetap sama seperti sebelumnya.'],
+        },
+      ],
+    },
+  },
+  {
     version: '0.7.1',
     date: '2026-11-29',
     en: {

@@ -1511,3 +1511,18 @@ Still open:
   `heading`); Home's header caption is "TangTu" again and "This month" labels Spent | Income; Charts keeps "Charts"
   over the period and shows the pill under it. The wide web layout is unchanged (its wallets are in the left panel).
 - Checked in Chrome at 390 px on the web export with test account A: Home, the wallet sheet from the pill, Charts.
+
+**2026-11-29 — release 0.7.2 (PATCH): the README as a public project page**
+- Owner: the GitHub repository becomes public, as a portfolio piece. The README now explains the app and its
+  features with screenshots (phone and wide web, the six themes, Bahasa Indonesia), each with a short explanation,
+  plus how it's built; the self-hosting steps are unchanged.
+- The screenshots come from the web export (the phone ones at 390 px, the same React Native screens the Android app
+  shows), signed in to test account A after the owner agreed to replace its data with the mock data; every email on
+  screen was replaced with `dewi@example.com` before capture. WebP, 600 px wide (phone) and 1600 px (web).
+- `src/dev/mockData.ts` makes wallets and moves (dev only, §12): starting balances counted from the current
+  period's first day, so every balance stays above zero (a test checks it with `wallet_balances()`'s formula).
+- `LICENSE` (owner, same day): **MIT, copyright David Putra Herlambang**, replacing the Expo template's file
+  (MIT, copyright Expo), which named only Expo. A "Portions copyright 650 Industries (Expo)" line stays for the
+  template the project started from. MIT fits the README's invitation to run your own TangTu; code copied from
+  TracKar (same owner) is covered too. `package.json` has `"license": "MIT"` (still `"private": true`, so it is never
+  published to npm). Not changed: the app.

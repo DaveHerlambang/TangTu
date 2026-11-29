@@ -1,6 +1,6 @@
 {
   "name": "tangtu",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/nunito": "^0.4.2",
@@ -55,5 +55,6 @@
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./__tests__/support/register.mjs --test \"__tests__/*.test.ts\"",
     "test:live": "node --env-file-if-exists=.env.test.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./__tests__/support/register.mjs --test \"__tests__/live/*.live.ts\""
   },
-  "private": true
+  "private": true,
+  "license": "MIT"
 }

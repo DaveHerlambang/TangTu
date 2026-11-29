@@ -15,16 +15,26 @@ import { DEFAULT_CURRENCY } from '@/utils/money';
  * it's deterministic: the same call on the same day gives the same data. Realistic spending per category,
  * a couple of big months (holidays) and quiet ones, salary on the period's start day, a raise three
  * periods ago, and a few transactions in other currencies (so "not in totals" shows up).
+ *
+ * Since 0.7.2 it has wallets too (§4): the main one, Savings and Cash, each with a starting balance counted from
+ * the current period's first day; the salary goes to the main wallet, money is moved to Savings after payday and
+ * to Cash every other week, and the morning coffee and the commute are paid in cash.
  */
 
 export interface MockSummary {
   periods: number;
   categories: number;
   transactions: number;
+  wallets: number;
+  moves: number;
 }
 
 const EXPENSE_TEMPLATES: readonly TemplateKey[] = ['food', 'groceries', 'transport', 'bills', 'shopping', 'health', 'fun', 'gifts'];
 const INCOME_TEMPLATES: readonly TemplateKey[] = ['salary', 'side_income'];
+
+/** The mock wallets (ids local to the file; the restore gives them real ones). Names are the user's own words. */
+const WALLET = { main: 1, savings: 2, cash: 3 } as const;
+type WalletKey = keyof typeof WALLET;
 
 /** Small deterministic generator (mulberry32) so a run is repeatable. */
 function rng(seed: number) {
@@ -63,10 +73,52 @@ export function buildMockBackup(months: 6 | 12, startDay: number, now: Date = ne
   const pick = <T>(list: readonly T[]): T => list[Math.floor(rand() * list.length)];
   /** Rupiah amounts end in 500 or 000, like real prices. */
   const rp = (min: number, max: number, mult = 1) => Math.max(500, Math.round((int(min, max) * mult) / 500) * 500);
-  const summary: MockSummary = { periods: months, categories: 0, transactions: 0 };
+  const summary: MockSummary = { periods: months, categories: 0, transactions: 0, wallets: 0, moves: 0 };
   const created = now.toISOString();
   const categories: BackupRow[] = [];
   const transactions: BackupRow[] = [];
+  const moves: BackupRow[] = [];
+  // Starting balances as of the current period's first day (what was in each wallet then).
+  const since = periodStart(periodKey(now, startDay), startDay).toISOString();
+  const wallets: BackupRow[] = [
+    {
+      id: WALLET.main,
+      name: null,
+      is_main: 1,
+      icon: 'wallet',
+      tint: 'sky',
+      position: 0,
+      start_balance: 4_500_000,
+      balance_since: since,
+      archived_at: null,
+      created_at: created,
+    },
+    {
+      id: WALLET.savings,
+      name: 'Savings',
+      is_main: 0,
+      icon: 'trending-up',
+      tint: 'amber',
+      position: 1,
+      start_balance: 15_000_000,
+      balance_since: since,
+      archived_at: null,
+      created_at: created,
+    },
+    {
+      id: WALLET.cash,
+      name: 'Cash',
+      is_main: 0,
+      icon: 'cash',
+      tint: 'mint',
+      position: 2,
+      start_balance: 250_000,
+      balance_since: since,
+      archived_at: null,
+      created_at: created,
+    },
+  ];
+  summary.wallets = wallets.length;
 
   {
     const ids = {} as Record<TemplateKey, number>;
@@ -88,7 +140,7 @@ export function buildMockBackup(months: 6 | 12, startDay: number, now: Date = ne
       summary.categories++;
     }
 
-    const add = (kind: CategoryKind, key: TemplateKey, amount: number, at: Date, note = '') => {
+    const add = (kind: CategoryKind, key: TemplateKey, amount: number, at: Date, note = '', wallet: WalletKey = 'main') => {
       if (at.getTime() > now.getTime()) return; // nothing in the future
       const when = at.toISOString();
       transactions.push({
@@ -97,6 +149,7 @@ export function buildMockBackup(months: 6 | 12, startDay: number, now: Date = ne
         amount,
         currency: DEFAULT_CURRENCY,
         category_id: ids[key],
+        wallet_id: WALLET[wallet],
         note,
         occurred_at: when,
         created_at: when,
@@ -104,7 +157,23 @@ export function buildMockBackup(months: 6 | 12, startDay: number, now: Date = ne
       });
       summary.transactions++;
     };
-    const spend = (key: TemplateKey, amount: number, at: Date) => add('EXPENSE', key, amount, at, pick(NOTES[key] ?? ['']));
+    const spend = (key: TemplateKey, amount: number, at: Date, wallet: WalletKey = 'main') =>
+      add('EXPENSE', key, amount, at, pick(NOTES[key] ?? ['']), wallet);
+    const move = (from: WalletKey, to: WalletKey, amount: number, at: Date, note: string) => {
+      if (at.getTime() > now.getTime()) return;
+      const when = at.toISOString();
+      moves.push({
+        id: moves.length + 1,
+        from_wallet_id: WALLET[from],
+        to_wallet_id: WALLET[to],
+        amount,
+        note,
+        occurred_at: when,
+        created_at: when,
+        updated_at: when,
+      });
+      summary.moves++;
+    };
 
     const current = periodKey(now, startDay);
     for (let back = months - 1; back >= 0; back--) {
@@ -120,17 +189,21 @@ export function buildMockBackup(months: 6 | 12, startDay: number, now: Date = ne
       // Income: salary on the start day (a raise three periods ago), side income sometimes.
       add('INCOME', 'salary', back >= 3 ? 8_000_000 : 8_500_000, day(first, 9, 0));
       if (rand() < 0.35) add('INCOME', 'side_income', rp(500_000, 1_500_000), day(first, 20));
+      // Payday: a part goes to Savings straight away.
+      move('main', 'savings', 1_500_000, day(first, 9, 30), 'Nabung bulanan');
 
       let index = 0;
       for (let d = first; d <= last; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), index++) {
         const weekday = d.getDay(); // 0 = Sunday
         const weekend = weekday === 0 || weekday === 6;
         // Food, most days: coffee, lunch, sometimes dinner out.
-        if (rand() < 0.6) spend('food', rp(18_000, 35_000), day(d, 8));
+        if (rand() < 0.6) spend('food', rp(18_000, 35_000), day(d, 8), 'cash');
         if (rand() < 0.85) spend('food', rp(25_000, 55_000, mood), day(d, 12));
         if (rand() < (weekend ? 0.6 : 0.3)) spend('food', rp(30_000, 90_000, mood), day(d, 19));
         // Transport on workdays.
-        if (!weekend && rand() < 0.75) spend('transport', rp(12_000, 35_000), day(d, 7));
+        if (!weekend && rand() < 0.75) spend('transport', rp(12_000, 35_000), day(d, 7), 'cash');
+        // Cash from the ATM every other week.
+        if (index % 14 === 2) move('main', 'cash', 500_000, day(d, 18, 15), 'Tarik tunai');
         // Groceries on Saturdays.
         if (weekday === 6) spend('groceries', rp(150_000, 450_000, mood), day(d, 10));
         // Bills a few days into the period.
@@ -150,5 +223,5 @@ export function buildMockBackup(months: 6 | 12, startDay: number, now: Date = ne
       if (back % 3 === 0) add('EXPENSE', 'bills', 54_990, day(randomDay(), 21), 'App subscription');
     }
   }
-  return { backup: makeBackup({ Categories: categories, Transactions: transactions }, {}, now), summary };
+  return { backup: makeBackup({ Wallets: wallets, Categories: categories, Transactions: transactions, Moves: moves }, {}, now), summary };
 }

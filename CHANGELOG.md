@@ -5,6 +5,23 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.7.2 — 2026-11-29
+
+The README becomes a public project page. PATCH: nothing changes in the app.
+
+**UNDER THE HOOD**
+- README: what TangTu is, its features, a tour of 23 screenshots (phone and wide web, six themes, Bahasa
+  Indonesia) with an explanation for each, and how it's built; the self-hosting and developing sections stay.
+- Screenshots in `docs/screenshots/` (WebP, 1.1 MB), taken from the web export on a test account filled with mock
+  data.
+- `LICENSE`: MIT, copyright David Putra Herlambang (it was the Expo template's file, copyright Expo; Expo keeps a
+  "portions" line for the template the project started from); `package.json` says `"license": "MIT"`; the README
+  has a License section.
+- Dev mock data has wallets: the main one, Savings and Cash with starting balances, the salary into the main
+  wallet, moves to Savings on payday and to Cash every other week, coffee and the commute paid in cash. Tests: 200.
+
+---
+
 ## 0.7.1 — 2026-11-29
 
 **CHANGED**

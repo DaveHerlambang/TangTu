@@ -36,7 +36,19 @@ function rowsOf(backup: BackupFile): TransactionWithCategory[] {
 describe('the file', () => {
   test('the same format 1 as the offline version, with the preferences and a summary', () => {
     const tables = {
-      Categories: [{ id: 1, name: 'Kopi', template_key: null, kind: 'EXPENSE', icon: 'cafe', tint: 'amber', position: 0, archived_at: null, created_at: at(2026, 1, 1) }],
+      Categories: [
+        {
+          id: 1,
+          name: 'Kopi',
+          template_key: null,
+          kind: 'EXPENSE',
+          icon: 'cafe',
+          tint: 'amber',
+          position: 0,
+          archived_at: null,
+          created_at: at(2026, 1, 1),
+        },
+      ],
       Transactions: [] as BackupRow[],
     };
     const backup = makeBackup(tables, prefs, new Date(2026, 10, 19, 10));
@@ -63,7 +75,22 @@ describe('validation: backup files are untrusted', () => {
     schemaVersion: 2,
     exportedAt: new Date(2026, 10, 1).toISOString(),
     prefs: {},
-    tables: { Categories: [{ id: 1, name: 'Kopi', template_key: null, kind: 'EXPENSE', icon: 'cafe', tint: 'amber', position: 0, archived_at: null, created_at: at(2026, 1, 1) }], Transactions: [] },
+    tables: {
+      Categories: [
+        {
+          id: 1,
+          name: 'Kopi',
+          template_key: null,
+          kind: 'EXPENSE',
+          icon: 'cafe',
+          tint: 'amber',
+          position: 0,
+          archived_at: null,
+          created_at: at(2026, 1, 1),
+        },
+      ],
+      Transactions: [],
+    },
   });
 
   test('a sound backup passes: one written by the offline version (whole-number ids) or by 0.5.0 (UUIDs)', () => {
@@ -94,12 +121,32 @@ describe('validation: backup files are untrusted', () => {
     for (const bad of cases) throwsCode(() => validateBackup(bad), 'backup.damaged');
   });
   test('a transaction breaking the money or date rules makes the file damaged (0.4.1)', () => {
-    const tx = { id: 1, kind: 'EXPENSE', amount: 18_000, currency: 'IDR', category_id: 1, note: '', occurred_at: at(2026, 10, 1), created_at: at(2026, 10, 1), updated_at: at(2026, 10, 1) };
+    const tx = {
+      id: 1,
+      kind: 'EXPENSE',
+      amount: 18_000,
+      currency: 'IDR',
+      category_id: 1,
+      note: '',
+      occurred_at: at(2026, 10, 1),
+      created_at: at(2026, 10, 1),
+      updated_at: at(2026, 10, 1),
+    };
     const withTx = (row: Record<string, unknown>) => ({ ...good(), tables: { ...good().tables, Transactions: [row] } });
     assert.equal(validateBackup(withTx(tx)).tables.Transactions?.length, 1);
     // A 0.1.x row in another currency is fine: only what is surely broken is refused.
     assert.equal(validateBackup(withTx({ ...tx, amount: 450, currency: 'USD' })).tables.Transactions?.length, 1);
-    for (const bad of [{ amount: 12.5 }, { amount: 0 }, { amount: -500 }, { amount: '18000' }, { amount: null }, { occurred_at: 'garbage' }, { occurred_at: '2026-11-01' }, { occurred_at: '2026-13-45T10:00:00.000Z' }, { occurred_at: null }]) {
+    for (const bad of [
+      { amount: 12.5 },
+      { amount: 0 },
+      { amount: -500 },
+      { amount: '18000' },
+      { amount: null },
+      { occurred_at: 'garbage' },
+      { occurred_at: '2026-11-01' },
+      { occurred_at: '2026-13-45T10:00:00.000Z' },
+      { occurred_at: null },
+    ]) {
       throwsCode(() => validateBackup(withTx({ ...tx, ...bad })), 'backup.damaged');
     }
   });
@@ -125,9 +172,39 @@ describe('mock data (dev tool)', () => {
     assert.ok(first.summary.transactions > 300, `only ${first.summary.transactions} transactions`);
     const rows = rowsOf(first.backup);
     assert.ok(rows.every((t) => t.occurred_at <= now.toISOString()));
-    assert.ok(rows.every((t) => t.kind === t.category.kind), 'every transaction is in a category of its kind');
+    assert.ok(
+      rows.every((t) => t.kind === t.category.kind),
+      'every transaction is in a category of its kind',
+    );
     // A year of mock data is a backup the app would accept (every backup the app writes must pass).
     assert.ok(validateBackup(roundTrip(buildMockBackup(12, 25, now).backup)).tables.Transactions!.length > 0);
+  });
+
+  test('wallets (0.7.2): three, every transaction and move points at one of them, and no balance goes below zero', () => {
+    const { backup, summary } = buildMockBackup(6, 1, now);
+    const wallets = backup.tables.Wallets ?? [];
+    const moves = backup.tables.Moves ?? [];
+    assert.equal(summary.wallets, 3);
+    assert.equal(wallets.filter((w) => w.is_main === 1).length, 1);
+    assert.ok(summary.moves > 0 && moves.length === summary.moves);
+    const ids = new Set(wallets.map((w) => w.id));
+    assert.ok((backup.tables.Transactions ?? []).every((t) => ids.has(t.wallet_id ?? -1)));
+    assert.ok(moves.every((m) => ids.has(m.from_wallet_id ?? -1) && ids.has(m.to_wallet_id ?? -1) && m.from_wallet_id !== m.to_wallet_id));
+    // The balance as wallet_balances() computes it: start + income − expenses − moves out + moves in, from balance_since.
+    for (const w of wallets) {
+      const since = String(w.balance_since);
+      let balance = Number(w.start_balance);
+      for (const t of backup.tables.Transactions ?? []) {
+        if (t.wallet_id === w.id && String(t.occurred_at) >= since) balance += t.kind === 'INCOME' ? Number(t.amount) : -Number(t.amount);
+      }
+      for (const m of moves) {
+        if (String(m.occurred_at) < since) continue;
+        if (m.from_wallet_id === w.id) balance -= Number(m.amount);
+        if (m.to_wallet_id === w.id) balance += Number(m.amount);
+      }
+      assert.ok(balance >= 0, `wallet ${String(w.name ?? 'main')} ends at ${balance}`);
+    }
+    assert.ok(validateBackup(roundTrip(backup)).tables.Moves!.length === moves.length);
   });
 
   test('salary on the start day of each period; big and quiet months differ', () => {
@@ -142,7 +219,10 @@ describe('mock data (dev tool)', () => {
       assert.equal(salary.length, 1, key);
       assert.equal(new Date(salary[0].occurred_at).getDate(), 25, key);
       spent.push(summarize(inPeriod, 'IDR', { key, startDay: 25 }).spent);
-      assert.ok(inPeriod.every((r) => r.currency === 'IDR'), `rupiah only: ${key}`);
+      assert.ok(
+        inPeriod.every((r) => r.currency === 'IDR'),
+        `rupiah only: ${key}`,
+      );
     }
     const past = spent.slice(0, -1); // the current period is partial
     assert.ok(Math.max(...past) > Math.min(...past) * 1.5, `too flat: ${past.join(', ')}`);
@@ -158,12 +238,70 @@ describe('wallets in the file (0.7.0, schemaVersion 5)', () => {
     prefs: {},
     tables: {
       Wallets: [
-        { id: 'w1', name: null, is_main: 1, icon: 'wallet', tint: 'sky', position: 0, start_balance: 1_200_000, balance_since: at(2026, 11, 1), archived_at: null, created_at: at(2026, 11, 1) },
-        { id: 'w2', name: 'Tabungan', is_main: 0, icon: 'shield-checkmark', tint: 'mint', position: 1, start_balance: 0, balance_since: at(2026, 11, 1), archived_at: null, created_at: at(2026, 11, 1) },
+        {
+          id: 'w1',
+          name: null,
+          is_main: 1,
+          icon: 'wallet',
+          tint: 'sky',
+          position: 0,
+          start_balance: 1_200_000,
+          balance_since: at(2026, 11, 1),
+          archived_at: null,
+          created_at: at(2026, 11, 1),
+        },
+        {
+          id: 'w2',
+          name: 'Tabungan',
+          is_main: 0,
+          icon: 'shield-checkmark',
+          tint: 'mint',
+          position: 1,
+          start_balance: 0,
+          balance_since: at(2026, 11, 1),
+          archived_at: null,
+          created_at: at(2026, 11, 1),
+        },
       ],
-      Categories: [{ id: 'c1', name: 'Gaji', template_key: null, kind: 'INCOME', icon: 'cash', tint: 'mint', position: 0, archived_at: null, created_at: at(2026, 1, 1) }],
-      Transactions: [{ id: 't1', kind: 'INCOME', amount: 8_500_000, currency: 'IDR', category_id: 'c1', wallet_id: 'w1', note: '', occurred_at: at(2026, 11, 25), created_at: at(2026, 11, 25), updated_at: at(2026, 11, 25) }],
-      Moves: [{ id: 'm1', from_wallet_id: 'w1', to_wallet_id: 'w2', amount: 3_000_000, note: 'Nabung', occurred_at: at(2026, 11, 25), created_at: at(2026, 11, 25), updated_at: at(2026, 11, 25) }],
+      Categories: [
+        {
+          id: 'c1',
+          name: 'Gaji',
+          template_key: null,
+          kind: 'INCOME',
+          icon: 'cash',
+          tint: 'mint',
+          position: 0,
+          archived_at: null,
+          created_at: at(2026, 1, 1),
+        },
+      ],
+      Transactions: [
+        {
+          id: 't1',
+          kind: 'INCOME',
+          amount: 8_500_000,
+          currency: 'IDR',
+          category_id: 'c1',
+          wallet_id: 'w1',
+          note: '',
+          occurred_at: at(2026, 11, 25),
+          created_at: at(2026, 11, 25),
+          updated_at: at(2026, 11, 25),
+        },
+      ],
+      Moves: [
+        {
+          id: 'm1',
+          from_wallet_id: 'w1',
+          to_wallet_id: 'w2',
+          amount: 3_000_000,
+          note: 'Nabung',
+          occurred_at: at(2026, 11, 25),
+          created_at: at(2026, 11, 25),
+          updated_at: at(2026, 11, 25),
+        },
+      ],
     },
   });
   test('a sound file with wallets and moves passes; an older version would call it newer', () => {

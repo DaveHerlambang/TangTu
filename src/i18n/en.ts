@@ -5,7 +5,8 @@
  * - `{name}` placeholders are filled by `t(key, { name })`.
  * - Keys ending in `.one` / `.other` are plurals, read with `tp(base, count)`. Indonesian has no
  *   plural forms, so its two entries are the same.
- * - Brand lines (TangTu, Tanggal Tua, the tagline) are not here: they never change with the language.
+ * - Brand lines (TangTu, Tanggal Tua, the tagline) are not here but in `src/constants/brand.ts`; only the tagline
+ *   has a version per language (0.6.5), and "Tanggal Tua" stays untranslated in it.
  */
 export const en = {
   // Common actions (glossary §6.5)

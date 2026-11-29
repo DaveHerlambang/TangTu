@@ -27,7 +27,7 @@ living spec. Decisions made since are written into the sections they affect and 
 |---|---|
 | App name (shown on the phone) | **TangTu** |
 | Full name (shown under the name: splash, About, store listing) | **Tanggal Tua** |
-| Tagline (splash) | **"Selamat datang di tanggal tua"** |
+| Tagline (splash) | **"Selamat Datang di Tanggal Tua"** (Indonesian) · **"Welcome to Tanggal Tua"** (English) — since 0.6.5 |
 | Project folder | `E:\Development\TangTu` |
 | Expo `slug` / URL `scheme` | `tangtu` / `tangtu` |
 | Android package | `com.tangtu.app` |
@@ -39,7 +39,8 @@ thin. Playful and self-aware, aimed at a young (Gen Z) audience. Name availabili
 trademark has **not** been checked — the owner does that before the first public release.
 
 **Languages:** the app speaks **English and Bahasa Indonesia** from the first version (§6.5). The name,
-full name and tagline are Indonesian **brand lines** and stay Indonesian in both languages.
+full name are Indonesian **brand lines** and stay the same in both languages; the tagline has an English version
+since 0.6.5 (owner, 2026-11-29), with "Tanggal Tua" never translated in it.
 
 ### 0.2 Where things are
 - **This brief:** `E:\Development\` (the owner's main development folder).
@@ -502,12 +503,18 @@ font size up to **1.3×**; text boxes use `minHeight`, never `height`; big numbe
   (`key` + `entering` flickers on Android) — keep both states mounted and cross-fade (TracKar's `AmountText`).
 
 ### 6.4 Brand
-- **App icon: later.** The owner will provide artwork; until then keep the template placeholder. When it
-  comes: TracKar's family (glossy 3D clay object with a small cat face on a soft pink background) but a
-  different object, generated into adaptive foreground + monochrome like TracKar.
+- **App icon (since 0.6.5): "the last day on the calendar", in Pitch Black** (owner, 2026-11-29, chosen from
+  five directions on a Claude canvas — lettermark, calendar, crescent coin, coin mascot, wallet T — and recoloured
+  from Cherry Blossom to Pitch Black at the owner's request; it replaces the earlier plan of TracKar-style clay
+  artwork). A calendar page on a `#1F1F1F` tile: card `#2E2E2E`, gold header `#C9A35E`, rings `#E6E6E6`, days
+  `#4A4A4A`, and the last day — the one before payday — lit in gold `#E8C27A`. Masters in `assets/brand/`
+  (with the sizes and safe zones); a simplified version below 48 px. Android: adaptive foreground inside the
+  66 dp safe circle, background `#1F1F1F`, monochrome for themed icons. Web: rounded "any" icons, a maskable
+  one, the Apple touch icon, the favicon. The native splash shows the icon on `#FCF6F9` before the themed
+  splash takes over (the app's default theme is still Cherry Blossom).
 - **Splash (TracKar's `ThemedSplash`, re-worded):** the wordmark **TangTu** (display size, `primaryText`),
-  under it **Tanggal Tua** (caption, `textMuted`, letter-spaced), then the tagline **"Selamat datang di
-  tanggal tua"** (body). Same motion as TracKar: the wordmark springs in, the two lines follow, hold
+  under it **Tanggal Tua** (caption, `textMuted`, letter-spaced), then the tagline in the app's language —
+  **"Selamat Datang di Tanggal Tua"** / **"Welcome to Tanggal Tua"** (body; English since 0.6.5). Same motion as TracKar: the wordmark springs in, the two lines follow, hold
   1.1 s, fade 320 ms. These three lines are fixed brand copy (see §0.1).
 
 ### 6.5 Languages — English | Bahasa Indonesia
@@ -516,7 +523,8 @@ font size up to **1.3×**; text boxes use `minHeight`, never `height`; big numbe
 - Settings → **Language**: **System default** (default) · English · Bahasa Indonesia. "System default" picks
   Indonesian when the phone's first language is Indonesian, English otherwise. Switching applies at once,
   no restart, and the choice travels in backups (`language` preference, validated by `sanitizePrefs`).
-- **Brand lines never change:** TangTu, Tanggal Tua, "Selamat datang di tanggal tua".
+- **Brand lines never change:** TangTu and Tanggal Tua, in both languages; the tagline "Selamat Datang di Tanggal
+  Tua" in Indonesian and "Welcome to Tanggal Tua" in English (0.6.5) — "Tanggal Tua" is never translated.
 - **Tone:** Indonesian is casual and warm — **"kamu"**, never "Anda" — with a light Gen Z touch that never
   hides the meaning ("Catat", "Sisa", "Hari ini kamu belum jajan"). English is friendly and plain. Same
   meaning in both; neither is a word-for-word copy of the other.
@@ -874,7 +882,7 @@ language and announced in the bell. `CHANGELOG.md` is the developer-facing recor
 4. **Charts:** ranked bars, trend (hint when < 2 periods), daily; category and day screens.
 5. **Safety:** backup/restore, safety copy + undo restore, last backup; mock-data dev tool.
 6. **Polish:** eye, search + filters, period start day, bell + period recap, What's new, release APK.
-7. *(Owner decides)* app icon, budgets per category (calm ring like TracKar's content goal), recurring
+7. *(Owner decides)* ~~app icon~~ (done in 0.6.5, §6.4), budgets per category (calm ring like TracKar's content goal), recurring
    transactions, wallets (Cash / Bank / E-wallet) with transfers, app lock.
 8. **Go online (0.5.0):** Supabase schema + row level security migrations, client and config, sign-in /
    sign-out, repositories over Supabase, restore through one database function (new ids, `format: 1`), moving
@@ -943,7 +951,7 @@ Answered 2026-11-26 (going online):
     preferences and the session, and the session must not land in a Google Drive backup.
 
 Still open:
-7. *(Later)* app icon artwork; final name check before any public release.
+7. ~~App icon artwork~~ (0.6.5, §6.4); *(later)* final name check before any public release.
 
 ---
 
@@ -1346,3 +1354,19 @@ Still open:
   15 px, measured); the phone app keeps 49 and the wide rail is unchanged. 0.6.3's `100dvh` stays: it is the right
   height in Safari, it just wasn't the cause.
 - Lesson kept: measure before fixing. The first fix was reasoned from the screenshot alone.
+
+**2026-11-29 — release 0.6.5 (PATCH): the app icon**
+- The owner asked for five clean logo directions with different design approaches (a Claude design canvas): A
+  lettermark (two joined t's), B calendar (the last day lit), C crescent coin, D coin mascot, E wallet T; first in
+  Cherry Blossom, then recoloured to Pitch Black on request. Chosen: **B in Pitch Black**. Built as §6.4 now says;
+  it replaces the template icon everywhere (Expo `icon`, Android adaptive icon, web icons, favicon, splash image).
+- Rendered from SVG with Chrome (transparent background) into the template's file names, so `app.json` only
+  changed the adaptive icon's `backgroundColor` (`#FCF6F9` → `#1F1F1F`). Checked by eye: the full icon, the
+  adaptive icon under a circle mask, the monochrome on a dark ground (one overlapping day removed), the favicon
+  at 48 px (rings added so it reads as a calendar, not a wallet).
+- Not checked: the icon on a real Android launcher (needs an APK build) and on the iPhone Home Screen (the PWA
+  picks up the new `apple-touch-icon.png` only when it is added again; iOS caches the old one).
+- The tagline follows the language (owner, same release): "Welcome to Tanggal Tua" in English, "Selamat Datang di
+  Tanggal Tua" in Indonesian — capitalised as the owner wrote it, so the Indonesian line changed from "Selamat
+  datang di tanggal tua". "Tanggal Tua" stays untranslated. The lines stay in `src/constants/brand.ts` (not the
+  dictionaries) so they can't be reworded as UI copy; AGENTS.md's brand-line rule says so now. A test pins both.

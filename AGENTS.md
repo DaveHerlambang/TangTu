@@ -56,8 +56,9 @@ Non-negotiables (details in the spec):
 - **Two languages, English and Bahasa Indonesia.** Every user-visible string (including screen-reader labels,
   toasts, dialogs) goes through `t()`; `src/i18n/en.ts` is the source, `id.ts` must match it (type-checked),
   and `__tests__/no-literals.test.ts` fails on text written straight into a component. Indonesian uses
-  "kamu", never "Anda". The brand lines (TangTu, Tanggal Tua, the tagline — `src/constants/brand.ts`)
-  never change. No emoji in the UI.
+  "kamu", never "Anda". The brand lines (`src/constants/brand.ts`) never change: TangTu and Tanggal Tua are the
+  same in both languages; the tagline is "Welcome to Tanggal Tua" / "Selamat Datang di Tanggal Tua" (since 0.6.5,
+  owner), with "Tanggal Tua" never translated. No emoji in the UI.
 - **Money is integer, dates are ISO UTC.** Periods start on the user's start day (default 1) and are keyed by
   the month they end in. One function computes spent / income / left for every screen.
 - **Versioning is semantic and you must enforce it.** PATCH = fixes/polish/dependency bumps; MINOR = new

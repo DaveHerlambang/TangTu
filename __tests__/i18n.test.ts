@@ -11,6 +11,7 @@ import {
   formatTime,
   formatWeekdayDayMonth,
 } from '@/i18n/dates';
+import { BRAND } from '@/constants/brand';
 import { en } from '@/i18n/en';
 import { id } from '@/i18n/id';
 import { formatAgo, formatBackupAge } from '@/utils/format';
@@ -106,5 +107,18 @@ describe('relative dates', () => {
     assert.equal(formatBackupAge(new Date(2026, 10, 18, 1, 0).toISOString(), id_, now), 'hari ini');
     assert.equal(formatBackupAge(new Date(2026, 10, 6, 1, 0).toISOString(), en_, now), '12 days ago');
     assert.equal(formatBackupAge(new Date(2026, 4, 6, 1, 0).toISOString(), en_, now), 'on 6 May 2026');
+  });
+});
+
+describe('brand lines', () => {
+  // Owner, 0.6.5: the tagline follows the language; "Tanggal Tua" is a name and is never translated.
+  test('the tagline has both languages and keeps "Tanggal Tua"', () => {
+    assert.equal(BRAND.tagline.en, 'Welcome to Tanggal Tua');
+    assert.equal(BRAND.tagline.id, 'Selamat Datang di Tanggal Tua');
+    for (const line of Object.values(BRAND.tagline)) assert.ok(line.endsWith(BRAND.fullName), line);
+  });
+  test('the name and the full name are one string for both languages', () => {
+    assert.equal(BRAND.name, 'TangTu');
+    assert.equal(BRAND.fullName, 'Tanggal Tua');
   });
 });

@@ -5,6 +5,20 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.6.5 — 2026-11-29
+
+**CHANGED**
+- The app icon: "the last day on the calendar" in the Pitch Black palette (owner's choice from five directions),
+  replacing Expo's template icon on Android (adaptive, with a monochrome themed icon), the web app (rounded,
+  maskable, Apple touch icon, favicon) and the splash image. SVG masters and sizes in `assets/brand/`.
+- The splash tagline follows the app's language: "Welcome to Tanggal Tua" in English, "Selamat Datang di Tanggal
+  Tua" in Indonesian ("Tanggal Tua" is never translated). It was Indonesian in both before.
+
+**UNDER THE HOOD**
+- `android.adaptiveIcon.backgroundColor` is `#1F1F1F`. Expo 58.1 still waits for a phone-tested release.
+
+---
+
 ## 0.6.4 — 2026-11-27
 
 **FIXED**

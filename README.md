@@ -1,6 +1,6 @@
 # TangTu — Tanggal Tua
 
-*Selamat datang di tanggal tua.* A private money tracker: log where your money goes in categories you define,
+*Selamat Datang di Tanggal Tua* (Welcome to Tanggal Tua). A private money tracker: log where your money goes in categories you define,
 and see the month at a glance. English | Bahasa Indonesia.
 
 Since 0.5.0 your data lives in **your own Supabase project**. There is no shared server: whoever builds the app

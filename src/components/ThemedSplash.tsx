@@ -14,6 +14,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { AppText } from '@/components/AppText';
 import { BRAND } from '@/constants/brand';
+import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, spacing } from '@/theme/themes';
 
@@ -31,10 +32,13 @@ interface ThemedSplashProps {
  * Launch greeting drawn in the *selected* theme. The native splash can't know the theme (it
  * shows before any JS runs), so this takes over as soon as the app is ready: the "TangTu" wordmark
  * springs in, "Tanggal Tua" and the tagline follow, it holds a beat, and the whole layer fades
- * away to reveal Home underneath. The three lines are brand copy (Indonesian in both languages).
+ * away to reveal Home underneath. The three lines are brand copy: the name and "Tanggal Tua" in both languages,
+ * the tagline in the app's language ("Tanggal Tua" untranslated in it).
  */
 export function ThemedSplash({ onDone, onShown }: ThemedSplashProps) {
   const { theme } = useTheme();
+  // The tagline follows the app's language (0.6.5); the name and the full name don't.
+  const { lang } = useT();
   const c = theme.colors;
   const reduceMotion = useReducedMotion();
 
@@ -69,7 +73,7 @@ export function ThemedSplash({ onDone, onShown }: ThemedSplashProps) {
     <Animated.View
       onLayout={onShown}
       accessibilityRole="header"
-      accessibilityLabel={`${BRAND.name}, ${BRAND.fullName}. ${BRAND.tagline}`}
+      accessibilityLabel={`${BRAND.name}, ${BRAND.fullName}. ${BRAND.tagline[lang]}`}
       style={[StyleSheet.absoluteFill, { backgroundColor: c.background, zIndex: 2000 }, layerStyle]}
     >
       {/* Soft theme-tinted blobs keep it playful without competing with the greeting. */}
@@ -94,7 +98,7 @@ export function ThemedSplash({ onDone, onShown }: ThemedSplashProps) {
         </Animated.View>
         <Animated.View style={[taglineStyle, { marginTop: spacing.lg }]}>
           <AppText variant="body" style={{ textAlign: 'center' }}>
-            {BRAND.tagline}
+            {BRAND.tagline[lang]}
           </AppText>
         </Animated.View>
         <Animated.View style={[taglineStyle, styles.dotRow]}>

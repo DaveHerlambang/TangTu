@@ -25,6 +25,34 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.6.5',
+    date: '2026-11-29',
+    en: {
+      summary: 'TangTu has its own icon now.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'A new icon: a calendar with the last day before payday lit in gold. On iPhone, add TangTu to the Home Screen again to see it.',
+            'The welcome on opening now speaks your language: "Welcome to Tanggal Tua".',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'TangTu sekarang punya ikon sendiri.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'Ikon baru: kalender dengan hari terakhir sebelum gajian yang menyala emas. Di iPhone, tambahkan lagi TangTu ke Layar Utama supaya ikonnya berganti.',
+            'Sambutan saat membuka aplikasi sekarang mengikuti bahasamu: "Selamat Datang di Tanggal Tua".',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.6.4',
     date: '2026-11-27',
     en: {

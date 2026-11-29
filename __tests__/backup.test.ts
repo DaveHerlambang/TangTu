@@ -43,7 +43,7 @@ describe('the file', () => {
     assert.equal(backup.app, 'TangTu');
     assert.equal(backup.format, 1);
     assert.equal(backup.schemaVersion, BACKUP_SCHEMA_VERSION);
-    assert.equal(BACKUP_SCHEMA_VERSION, 4, 'UUID ids since 0.5.0: the offline version refuses such a file as newer');
+    assert.equal(BACKUP_SCHEMA_VERSION, 5, 'wallets since 0.7.0: 0.5.x-0.6.x (and the offline version) refuse such a file as newer');
     assert.deepEqual(backupSummary(backup), { exportedAt: new Date(2026, 10, 19, 10), categories: 1, transactions: 0 });
     assert.ok(!('Activity' in backup.tables), 'the bell is never backed up');
   });
@@ -146,5 +146,44 @@ describe('mock data (dev tool)', () => {
     }
     const past = spent.slice(0, -1); // the current period is partial
     assert.ok(Math.max(...past) > Math.min(...past) * 1.5, `too flat: ${past.join(', ')}`);
+  });
+});
+
+describe('wallets in the file (0.7.0, schemaVersion 5)', () => {
+  const v5 = (): BackupFile => ({
+    app: 'TangTu',
+    format: 1,
+    schemaVersion: 5,
+    exportedAt: at(2026, 11, 29),
+    prefs: {},
+    tables: {
+      Wallets: [
+        { id: 'w1', name: null, is_main: 1, icon: 'wallet', tint: 'sky', position: 0, start_balance: 1_200_000, balance_since: at(2026, 11, 1), archived_at: null, created_at: at(2026, 11, 1) },
+        { id: 'w2', name: 'Tabungan', is_main: 0, icon: 'shield-checkmark', tint: 'mint', position: 1, start_balance: 0, balance_since: at(2026, 11, 1), archived_at: null, created_at: at(2026, 11, 1) },
+      ],
+      Categories: [{ id: 'c1', name: 'Gaji', template_key: null, kind: 'INCOME', icon: 'cash', tint: 'mint', position: 0, archived_at: null, created_at: at(2026, 1, 1) }],
+      Transactions: [{ id: 't1', kind: 'INCOME', amount: 8_500_000, currency: 'IDR', category_id: 'c1', wallet_id: 'w1', note: '', occurred_at: at(2026, 11, 25), created_at: at(2026, 11, 25), updated_at: at(2026, 11, 25) }],
+      Moves: [{ id: 'm1', from_wallet_id: 'w1', to_wallet_id: 'w2', amount: 3_000_000, note: 'Nabung', occurred_at: at(2026, 11, 25), created_at: at(2026, 11, 25), updated_at: at(2026, 11, 25) }],
+    },
+  });
+  test('a sound file with wallets and moves passes; an older version would call it newer', () => {
+    assert.equal(validateBackup(v5()).tables.Moves?.length, 1);
+    throwsCode(() => validateBackup(v5(), 4), 'backup.newer');
+  });
+  test('a move or a starting balance breaking the money or date rules makes the file damaged', () => {
+    const b1 = v5();
+    b1.tables.Moves![0] = { ...b1.tables.Moves![0], amount: 0 };
+    throwsCode(() => validateBackup(b1), 'backup.damaged');
+    const b2 = v5();
+    b2.tables.Wallets![1] = { ...b2.tables.Wallets![1], start_balance: -5 };
+    throwsCode(() => validateBackup(b2), 'backup.damaged');
+    const b3 = v5();
+    b3.tables.Wallets![1] = { ...b3.tables.Wallets![1], balance_since: 'yesterday' };
+    throwsCode(() => validateBackup(b3), 'backup.damaged');
+  });
+  test('wallets alone are an empty backup (every account has its main wallet)', () => {
+    const b = v5();
+    b.tables = { Wallets: b.tables.Wallets };
+    throwsCode(() => validateBackup(b), 'backup.empty');
   });
 });

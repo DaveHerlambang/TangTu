@@ -99,7 +99,8 @@ export function useTransactionActions() {
 
   const edit = (r: TransactionWithCategory) => router.push({ pathname: '/transaction/[id]', params: { id: String(r.id) } });
 
-  const renderItem = (item: TransactionWithCategory) => (
+  /** `walletLabel`: the wallet's name, for lists of every wallet (0.7.0). */
+  const renderItem = (item: TransactionWithCategory, walletLabel?: string) => (
     <View style={{ marginBottom: spacing.sm }}>
       <SwipeActions
         actions={[
@@ -116,7 +117,7 @@ export function useTransactionActions() {
           },
         ]}
       >
-        <TransactionRow item={item} onPress={() => edit(item)} onLongPress={() => setActionsFor(item)} />
+        <TransactionRow item={item} onPress={() => edit(item)} onLongPress={() => setActionsFor(item)} walletLabel={walletLabel} />
       </SwipeActions>
     </View>
   );

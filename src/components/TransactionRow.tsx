@@ -15,17 +15,19 @@ interface TransactionRowProps {
   item: TransactionWithCategory;
   onPress: () => void;
   onLongPress: () => void;
+  /** The wallet's name, shown in "All wallets" (0.7.0). */
+  walletLabel?: string;
 }
 
 /** One transaction (§4): badge · headline (the note if there is one — "subject first" — else the category) · time · amount. */
-export function TransactionRow({ item, onPress, onLongPress }: TransactionRowProps) {
+export function TransactionRow({ item, onPress, onLongPress, walletLabel }: TransactionRowProps) {
   const styles = useThemedStyles(makeStyles);
   const { t, lang } = useT();
   const name = categoryName(item.category, lang);
   const time = formatTime(new Date(item.occurred_at));
   const amount = item.kind === 'INCOME' ? `+${formatMoney(item.amount, item.currency)}` : formatMoney(item.amount, item.currency);
   const headline = item.note || name;
-  const sub = item.note ? `${name} · ${time}` : time;
+  const sub = [item.note ? name : null, walletLabel ?? null, time].filter(Boolean).join(' · ');
   return (
     <Touchable
       onPress={onPress}

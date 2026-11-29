@@ -20,5 +20,6 @@ export function sanitizePrefs(raw: unknown): Partial<PersistedPrefs> {
   if (isLanguage(p.language)) out.language = p.language;
   if (isStartDay(p.periodStartDay)) out.periodStartDay = p.periodStartDay;
   if (typeof p.devToolsHidden === 'boolean') out.devToolsHidden = p.devToolsHidden;
+  if (typeof p.countMoves === 'boolean') out.countMoves = p.countMoves;
   return out;
 }

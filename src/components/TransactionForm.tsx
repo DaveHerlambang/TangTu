@@ -43,7 +43,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { showToast } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing } from '@/theme/themes';
-import { CATEGORY_KINDS, type Category, type CategoryKind, type Id, type Transaction } from '@/types/models';
+import { CATEGORY_KINDS, type Category, type CategoryKind, type Id, type Transaction , Move, Wallet } from '@/types/models';
 import { categoryName } from '@/utils/categoryNames';
 import { errorAlert } from '@/utils/errorMessage';
 import { hapticNudge, hapticSuccess, hapticTick } from '@/utils/haptics';
@@ -59,9 +59,14 @@ import {
   type Currency,
 } from '@/utils/money';
 import { showAlert } from '@/store/useDialogStore';
-import { unlessGone } from '@/db/errors';
+import { DomainError, unlessGone } from '@/db/errors';
 import { Card } from '@/components/Card';
 import { LoadError } from '@/components/LoadError';
+import { AmountText } from '@/components/AmountText';
+import { WalletSheet } from '@/components/WalletSheet';
+import { createMove, deleteMove, getMove, putMove, updateMove } from '@/db/walletsRepository';
+import { useWallets } from '@/hooks/useWallets';
+
 
 interface Form {
   kind: CategoryKind;
@@ -72,6 +77,12 @@ interface Form {
   /** 00:00 local of the chosen day. */
   day: Date;
   note: string;
+  /** Move money between wallets (0.7.0) instead of logging spending or income: no category, two wallets. */
+  move: boolean;
+  /** The wallet paid from / come into (the move's "from"); null = the default (the shown wallet, else main). */
+  walletId: Id | null;
+  /** A move's "to"; null = the first other wallet. */
+  toWalletId: Id | null;
 }
 
 type DateChoice = 'today' | 'yesterday' | 'pick';
@@ -131,7 +142,16 @@ function Caret({ color }: { color: string }) {
  * amount shakes, or the grid scrolls into view — with a short line saying what to do (owner, 0.2.0: no
  * disabled button that changes its words). Saving closes, buzzes, and offers Undo.
  */
-export function TransactionForm({ editId, initialKind }: { editId: Id | null; initialKind?: CategoryKind }) {
+export function TransactionForm({
+  editId,
+  editMoveId = null,
+  initialKind,
+}: {
+  editId: Id | null;
+  /** Edit a move between wallets instead (0.7.0, route `move/[id]`). */
+  editMoveId?: Id | null;
+  initialKind?: CategoryKind | 'MOVE';
+}) {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const c = theme.colors;
@@ -145,31 +165,57 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
   const [deleted, setDeleted] = useState<Awaited<ReturnType<typeof getTransaction>>>(null);
   const existing = existingQuery.data ?? deleted;
   const db = existingQuery.db;
+  const loadMove = useCallback((d: Db) => (editMoveId === null ? Promise.resolve(null) : getMove(d, editMoveId)), [editMoveId]);
+  const moveQuery = useDbQuery(loadMove);
+  const [deletedMove, setDeletedMove] = useState<Move | null>(null);
+  const existingMove = moveQuery.data ?? deletedMove;
+  const wallets = useWallets();
+  const countMoves = useAppStore((s) => s.countMoves);
 
   // The form = what was loaded (blank for a new one) + the user's edits (`form`, null until the first edit).
   const [form, setForm] = useState<Form | null>(() =>
-    editId === null
+    editId === null && editMoveId === null
       ? {
-          kind: initialKind ?? 'EXPENSE',
+          kind: initialKind === 'INCOME' ? 'INCOME' : 'EXPENSE',
           entry: EMPTY_ENTRY,
           currency: DEFAULT_CURRENCY,
           categoryId: null,
           day: startOfDay(new Date()),
           note: '',
+          move: initialKind === 'MOVE',
+          walletId: null,
+          toWalletId: null,
         }
       : null,
   );
   const loaded = useMemo<Form | null>(
     () =>
-      existing && {
-        kind: existing.kind,
-        entry: minorToEntry(existing.amount, existing.currency),
-        currency: existing.currency,
-        categoryId: existing.category_id,
-        day: startOfDay(new Date(existing.occurred_at)),
-        note: existing.note,
-      },
-    [existing],
+      existing
+        ? {
+            kind: existing.kind,
+            entry: minorToEntry(existing.amount, existing.currency),
+            currency: existing.currency,
+            categoryId: existing.category_id,
+            day: startOfDay(new Date(existing.occurred_at)),
+            note: existing.note,
+            move: false,
+            walletId: existing.wallet_id,
+            toWalletId: null,
+          }
+        : existingMove
+          ? {
+              kind: 'EXPENSE',
+              entry: minorToEntry(existingMove.amount, DEFAULT_CURRENCY),
+              currency: DEFAULT_CURRENCY,
+              categoryId: null,
+              day: startOfDay(new Date(existingMove.occurred_at)),
+              note: existingMove.note,
+              move: true,
+              walletId: existingMove.from_wallet_id,
+              toWalletId: existingMove.to_wallet_id,
+            }
+          : null,
+    [existing, existingMove],
   );
   const f = form ?? loaded;
   /**
@@ -196,7 +242,7 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
   );
   const categoryId = pickedId ?? f?.categoryId ?? null;
 
-  const kind = f?.kind ?? initialKind ?? 'EXPENSE';
+  const kind = f?.kind ?? (initialKind === 'INCOME' ? 'INCOME' : 'EXPENSE');
   const loadCategories = useCallback((d: Db) => listCategoriesByUse(d, kind), [kind]);
   const { data: active } = useDbQuery(loadCategories);
   const categories = useMemo(() => {
@@ -210,6 +256,7 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
 
   const [padOpen, setPadOpen] = useState(false);
   const [sheet, setSheet] = useState<'date' | 'calendar' | null>(null);
+  const [walletSheet, setWalletSheet] = useState<'from' | 'to' | null>(null);
   const [busy, setBusy] = useState(false);
   /** What Save last found missing; its line shows until that part is filled. */
   const [missing, setMissing] = useState<'amount' | 'category' | null>(null);
@@ -276,6 +323,22 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
         </View>
       );
     }
+    if (editMoveId !== null && moveQuery.error) {
+      return (
+        <View style={{ flex: 1, backgroundColor: c.background, padding: spacing.lg }}>
+          <LoadError onRetry={() => void moveQuery.reload()} />
+        </View>
+      );
+    }
+    if (editMoveId !== null && !moveQuery.loading && moveQuery.data === null) {
+      return (
+        <View style={{ flex: 1, backgroundColor: c.background, padding: spacing.lg }}>
+          <Card>
+            <AppText tone="muted">{t('error.move.notFound')}</AppText>
+          </Card>
+        </View>
+      );
+    }
     return <View style={{ flex: 1, backgroundColor: c.background }} />;
   }
 
@@ -286,6 +349,18 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
   if ((missing === 'amount' && amount > 0) || (missing === 'category' && category !== null)) setMissing(null);
   const amountMissing = missing === 'amount' && amount === 0;
   const categoryMissing = missing === 'category' && category === null;
+  // Wallets (0.7.0): the default is the wallet Home shows (the main one in "All wallets"); a move's "to" defaults
+  // to the first other wallet.
+  const defaultWallet = wallets.current?.id ?? wallets.main?.id ?? null;
+  const walletId = f.walletId ?? defaultWallet;
+  const toWalletId = f.toWalletId ?? wallets.wallets.find((w) => w.id !== walletId)?.id ?? null;
+  const walletOf = (id: Id | null): Wallet | null => (id ? (wallets.wallets.find((w) => w.id === id) ?? null) : null);
+  const nameOf = (id: Id | null) => {
+    const w = walletOf(id);
+    return w ? wallets.name(w) : t('wallet.main');
+  };
+  const canMove = wallets.wallets.length >= 2 && !existing && editMoveId === null;
+  const kindValue: CategoryKind | 'MOVE' = f.move ? 'MOVE' : f.kind;
   const today = startOfDay(new Date());
   const yesterday = new Date(today.getTime() - DAY_MS);
   const dateChoice: DateChoice = sameDay(f.day, today) ? 'today' : sameDay(f.day, yesterday) ? 'yesterday' : 'pick';
@@ -316,8 +391,91 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
     }
   };
 
+  /** A move between wallets (0.7.0): changes both balances; Undo puts it back as it was. */
+  const saveMove = async () => {
+    if (amount === 0) return nudge('amount');
+    if (!walletId || !toWalletId || walletId === toWalletId) return fail(new DomainError('move.sameWallet'));
+    setBusy(true);
+    const input = {
+      fromWalletId: walletId,
+      toWalletId,
+      amount,
+      note: f.note,
+      occurredAt: occurredAt(f.day, existingMove ? new Date(existingMove.occurred_at) : new Date()),
+    };
+    try {
+      if (existingMove) {
+        const before = existingMove;
+        await updateMove(db, existingMove.id, input);
+        invalidate();
+        hapticSuccess();
+        router.back();
+        showToast({
+          message: t('toast.move.saved'),
+          actionLabel: t('common.undo'),
+          onAction: async () => {
+            await putMove(db, before);
+            invalidate();
+          },
+        });
+      } else {
+        const id = await createMove(db, input);
+        invalidate();
+        hapticSuccess();
+        router.back();
+        showToast({
+          message: t('toast.move.added', { amount: formatMoney(amount, DEFAULT_CURRENCY), from: nameOf(walletId), to: nameOf(toWalletId) }),
+          actionLabel: t('common.undo'),
+          onAction: async () => {
+            await deleteMove(db, id).catch(unlessGone('move.notFound'));
+            invalidate();
+          },
+        });
+      }
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmDeleteMove = () => {
+    if (!existingMove) return;
+    const body = {
+      amount: formatMoney(existingMove.amount, DEFAULT_CURRENCY),
+      from: nameOf(existingMove.from_wallet_id),
+      to: nameOf(existingMove.to_wallet_id),
+    };
+    showAlert(t('dialog.deleteMove.title'), t('dialog.deleteMove.body', body), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const removed = await deleteMove(db, existingMove.id);
+            setDeletedMove(existingMove);
+            router.back();
+            invalidate();
+            showToast({
+              message: t('toast.move.deleted'),
+              actionLabel: t('common.undo'),
+              onAction: async () => {
+                await putMove(db, removed);
+                invalidate();
+              },
+            });
+          } catch (e) {
+            fail(e);
+          }
+        },
+      },
+    ]);
+  };
+
   const save = async () => {
     if (busy) return;
+    if (f.move) return saveMove();
     if (amount === 0) return nudge('amount');
     if (!category) return nudge('category');
     setBusy(true);
@@ -326,6 +484,7 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
       amount,
       currency: f.currency,
       categoryId: category.id,
+      walletId: walletId ?? undefined,
       note: f.note,
       occurredAt: occurredAt(f.day, existing ? new Date(existing.occurred_at) : new Date()),
     };
@@ -422,20 +581,27 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
         bottomOffset={NOTE_CLEARANCE}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
-        {/* 1. What kind: decides the amount's colour and which categories show. */}
-        <SegmentedControl
-          options={CATEGORY_KINDS.map((k) => ({
-            value: k,
-            label: t(`kind.${k}`),
-          }))}
-          value={f.kind}
-          onChange={(k) => {
-            if (k === f.kind) return;
-            hapticTick();
-            setPickedId(null);
-            update({ kind: k, categoryId: null });
-          }}
-        />
+        {/* 1. What kind: decides the amount's colour and which categories show. Move (0.7.0) only with two
+            wallets or more, and not while editing a transaction (a move has its own editor). */}
+        {editMoveId === null ? (
+          <SegmentedControl<CategoryKind | 'MOVE'>
+            options={[...CATEGORY_KINDS, ...(canMove || f.move ? (['MOVE'] as const) : [])].map((k) => ({
+              value: k,
+              label: t(`kind.${k}`),
+            }))}
+            value={kindValue}
+            onChange={(k) => {
+              if (k === kindValue) return;
+              hapticTick();
+              if (k === 'MOVE') {
+                update({ move: true });
+                return;
+              }
+              setPickedId(null);
+              update({ move: false, kind: k, categoryId: k === f.kind ? f.categoryId : null });
+            }}
+          />
+        ) : null}
 
         {/* 2. The amount: big and centred, like a payment screen. Tap it to open (or close) the pad. */}
         <Touchable
@@ -503,101 +669,166 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
           ) : null}
         </Touchable>
 
-        {/* 3. Category. Picking one puts the pad away: the amount is done. */}
-        <View onLayout={(e) => (categoryY.current = e.nativeEvent.layout.y)}>
-          <FormField label={t('tx.category')} message={categoryMissing ? t('tx.category.needed') : null}>
-            <Animated.View
-              accessibilityRole="radiogroup"
-              style={[
-                {
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  marginHorizontal: -4,
-                },
-                categoryShakeStyle,
-              ]}
+        {f.move ? (
+          <View style={{ gap: spacing.sm }}>
+            <WalletCard
+              label={t('move.from')}
+              wallet={walletOf(walletId)}
+              name={nameOf(walletId)}
+              balance={walletId ? (wallets.balances.get(walletId) ?? 0) : 0}
+              after={existingMove || amount === 0 ? null : -amount}
+              onPress={() => {
+                setPadOpen(false);
+                setWalletSheet('from');
+              }}
+            />
+            <Touchable
+              onPress={() => {
+                hapticTick();
+                update({ walletId: toWalletId, toWalletId: walletId });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('move.swap')}
+              hitSlop={6}
+              style={({ pressed }) => ({
+                alignSelf: 'center',
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: c.primary,
+                opacity: pressed ? 0.8 : 1,
+              })}
             >
-              {categories.map((cat) => {
-                const selected = cat.id === categoryId;
-                const name = categoryName(cat, lang);
-                return (
-                  <View key={cat.id} style={{ width: '25%', padding: 4 }}>
+              <Icon name="swap-vertical" size={20} color={c.onPrimary} />
+            </Touchable>
+            <WalletCard
+              label={t('move.to')}
+              wallet={walletOf(toWalletId)}
+              name={nameOf(toWalletId)}
+              balance={toWalletId ? (wallets.balances.get(toWalletId) ?? 0) : 0}
+              after={existingMove || amount === 0 ? null : amount}
+              onPress={() => {
+                setPadOpen(false);
+                setWalletSheet('to');
+              }}
+            />
+            <AppText variant="caption" tone="muted">
+              {countMoves ? t('move.hint.counted') : t('move.hint')}
+            </AppText>
+          </View>
+        ) : (
+          <>
+            {wallets.wallets.length > 1 ? (
+              <WalletCard
+                label={f.kind === 'INCOME' ? t('tx.wallet.into') : t('tx.wallet.payFrom')}
+                wallet={walletOf(walletId)}
+                name={nameOf(walletId)}
+                onPress={() => {
+                  setPadOpen(false);
+                  setWalletSheet('from');
+                }}
+              />
+            ) : null}
+
+            {/* 3. Category. Picking one puts the pad away: the amount is done. */}
+            <View onLayout={(e) => (categoryY.current = e.nativeEvent.layout.y)}>
+              <FormField label={t('tx.category')} message={categoryMissing ? t('tx.category.needed') : null}>
+                <Animated.View
+                  accessibilityRole="radiogroup"
+                  style={[
+                    {
+                      flexDirection: 'row',
+                      flexWrap: 'wrap',
+                      marginHorizontal: -4,
+                    },
+                    categoryShakeStyle,
+                  ]}
+                >
+                  {categories.map((cat) => {
+                    const selected = cat.id === categoryId;
+                    const name = categoryName(cat, lang);
+                    return (
+                      <View key={cat.id} style={{ width: '25%', padding: 4 }}>
+                        <Touchable
+                          onPress={() => {
+                            hapticTick();
+                            setPickedId(null);
+                            setPadOpen(false);
+                            update({ categoryId: cat.id });
+                          }}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected }}
+                          accessibilityLabel={name}
+                          style={({ pressed }) => ({
+                            alignItems: 'center',
+                            gap: 4,
+                            paddingVertical: spacing.sm,
+                            paddingHorizontal: 2,
+                            borderRadius: radius.md,
+                            borderWidth: 1.5,
+                            borderColor: selected ? c.primaryText : 'transparent',
+                            backgroundColor: selected || pressed ? c.track : 'transparent',
+                          })}
+                        >
+                          <CategoryBadge icon={cat.icon} tint={cat.tint} />
+                          <AppText variant="caption" numberOfLines={2} style={{ textAlign: 'center' }}>
+                            {name}
+                          </AppText>
+                        </Touchable>
+                      </View>
+                    );
+                  })}
+                  <View style={{ width: '25%', padding: 4 }}>
                     <Touchable
                       onPress={() => {
-                        hapticTick();
-                        setPickedId(null);
                         setPadOpen(false);
-                        update({ categoryId: cat.id });
+                        router.push({
+                          pathname: '/category/edit',
+                          params: { kind: f.kind, pick: '1' },
+                        });
                       }}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected }}
-                      accessibilityLabel={name}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('screen.newCategory')}
                       style={({ pressed }) => ({
                         alignItems: 'center',
                         gap: 4,
                         paddingVertical: spacing.sm,
-                        paddingHorizontal: 2,
                         borderRadius: radius.md,
-                        borderWidth: 1.5,
-                        borderColor: selected ? c.primaryText : 'transparent',
-                        backgroundColor: selected || pressed ? c.track : 'transparent',
+                        backgroundColor: pressed ? c.track : 'transparent',
                       })}
                     >
-                      <CategoryBadge icon={cat.icon} tint={cat.tint} />
-                      <AppText variant="caption" numberOfLines={2} style={{ textAlign: 'center' }}>
-                        {name}
+                      <View
+                        style={{
+                          width: 38,
+                          height: 38,
+                          borderRadius: 12,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderWidth: 1.5,
+                          borderStyle: 'dashed',
+                          borderColor: c.outline,
+                        }}
+                      >
+                        <Icon name="add" size={20} color={c.text} />
+                      </View>
+                      <AppText variant="caption" style={{ textAlign: 'center' }}>
+                        {t('tx.newCategory')}
                       </AppText>
                     </Touchable>
                   </View>
-                );
-              })}
-              <View style={{ width: '25%', padding: 4 }}>
-                <Touchable
-                  onPress={() => {
-                    setPadOpen(false);
-                    router.push({
-                      pathname: '/category/edit',
-                      params: { kind: f.kind, pick: '1' },
-                    });
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('screen.newCategory')}
-                  style={({ pressed }) => ({
-                    alignItems: 'center',
-                    gap: 4,
-                    paddingVertical: spacing.sm,
-                    borderRadius: radius.md,
-                    backgroundColor: pressed ? c.track : 'transparent',
-                  })}
-                >
-                  <View
-                    style={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: 12,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderWidth: 1.5,
-                      borderStyle: 'dashed',
-                      borderColor: c.outline,
-                    }}
-                  >
-                    <Icon name="add" size={20} color={c.text} />
-                  </View>
-                  <AppText variant="caption" style={{ textAlign: 'center' }}>
-                    {t('tx.newCategory')}
+                </Animated.View>
+                {/* Only once the read has landed: while it is still loading, "no categories" would be a lie (0.5.0). */}
+                {active !== undefined && categories.length === 0 ? (
+                  <AppText variant="caption" tone="muted">
+                    {t('tx.noCategories')}
                   </AppText>
-                </Touchable>
-              </View>
-            </Animated.View>
-            {/* Only once the read has landed: while it is still loading, "no categories" would be a lie (0.5.0). */}
-            {active !== undefined && categories.length === 0 ? (
-              <AppText variant="caption" tone="muted">
-                {t('tx.noCategories')}
-              </AppText>
-            ) : null}
-          </FormField>
-        </View>
+                ) : null}
+              </FormField>
+            </View>
+          </>
+        )}
 
         {/* 4. The optional bits on one line: the day (a chip that opens the choices) and a note. */}
         <View
@@ -636,7 +867,7 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
             leading={<Icon name="create-outline" size={18} color={c.textMuted} />}
             value={f.note}
             onChangeText={(note) => update({ note })}
-            placeholder={t('tx.note.placeholder')}
+            placeholder={f.move ? t('move.note.placeholder') : t('tx.note.placeholder')}
             accessibilityLabel={t('tx.note')}
             maxLength={NOTE_MAX_LENGTH}
             returnKeyType="done"
@@ -645,6 +876,7 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
         </View>
 
         {existing ? <Button label={t('common.delete')} kind="danger" icon="trash-outline" onPress={confirmDelete} /> : null}
+        {existingMove ? <Button label={t('common.delete')} kind="danger" icon="trash-outline" onPress={confirmDeleteMove} /> : null}
       </KeyboardAwareScrollView>
 
       {/* Pinned to the bottom: the pad (only when asked for) above Save. Rides on the keyboard while typing a note. */}
@@ -684,9 +916,28 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
               />
             </View>
           </Animated.View>
-          <Button label={t('common.save')} onPress={save} loading={busy} />
+          <Button label={f.move ? t('move.save') : t('common.save')} onPress={save} loading={busy} />
         </View>
       </KeyboardStickyView>
+
+      {walletSheet && (
+        <WalletSheet
+          title={walletSheet === 'to' ? t('move.to') : f.move ? t('move.from') : f.kind === 'INCOME' ? t('tx.wallet.into') : t('tx.wallet.payFrom')}
+          wallets={wallets.wallets}
+          balances={wallets.balances}
+          selected={walletSheet === 'to' ? toWalletId : walletId}
+          exclude={walletSheet === 'to' ? walletId : null}
+          reveals={(choice) => wallets.isAll || choice === wallets.current?.id}
+          onClose={() => setWalletSheet(null)}
+          onPick={(choice) => {
+            if (choice === 'all') return;
+            if (walletSheet === 'to') update({ toWalletId: choice });
+            // Picking the "to" wallet as "from" swaps them, so a move never goes to itself.
+            else update({ walletId: choice, toWalletId: choice === toWalletId ? walletId : toWalletId });
+            setWalletSheet(null);
+          }}
+        />
+      )}
 
       {sheet === 'date' && (
         <ChoiceSheet<DateChoice>
@@ -725,5 +976,64 @@ export function TransactionForm({ editId, initialKind }: { editId: Id | null; in
         />
       )}
     </View>
+  );
+}
+
+/**
+ * A wallet as one tappable card in the form (0.7.0): the label (Pay from, Into, From, To), its badge and name, and
+ * for a move its balance now and after (dotted out unless the eye is open).
+ */
+function WalletCard({
+  label,
+  wallet,
+  name,
+  balance,
+  after,
+  onPress,
+}: {
+  label: string;
+  wallet: Wallet | null;
+  name: string;
+  balance?: number;
+  /** The change a new move makes (− from, + to); null = no preview. */
+  after?: number | null;
+  onPress: () => void;
+}) {
+  const { theme } = useTheme();
+  const c = theme.colors;
+  return (
+    <Touchable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${name}`}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.md,
+        minHeight: 56,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        borderRadius: radius.md,
+        borderWidth: 1.5,
+        borderColor: c.border,
+        backgroundColor: pressed ? c.track : c.surface,
+      })}
+    >
+      {wallet ? <CategoryBadge icon={wallet.icon} tint={wallet.tint} /> : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <AppText variant="caption" tone="muted">
+          {label}
+        </AppText>
+        <AppText variant="heading" numberOfLines={1}>
+          {name}
+        </AppText>
+        {balance !== undefined ? (
+          <AmountText variant="caption" tone={after && after > 0 ? 'success' : 'muted'}>
+            {(fmt) => (after ? `${fmt(balance, DEFAULT_CURRENCY)} \u2192 ${fmt(balance + after, DEFAULT_CURRENCY)}` : fmt(balance, DEFAULT_CURRENCY))}
+          </AmountText>
+        ) : null}
+      </View>
+      <Icon name="chevron-down" size={16} color={c.textMuted} />
+    </Touchable>
   );
 }

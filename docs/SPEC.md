@@ -269,7 +269,9 @@ can go into another while the first still has its rows. Ties in an order fall ba
 | Table | Columns (essentials) | Notes |
 |---|---|---|
 | `Categories` | `id`, `name` (NULL for an untouched template category), `template_key` (categories made from a §7.3 template, e.g. `food`; NULL otherwise), `kind` (`EXPENSE` \| `INCOME`), `icon` (Ionicons name from §7.2), `tint` (key from §7.1), `position`, `archived_at` (NULL = active), `created_at` | User-defined. Active names unique per kind. |
-| `Transactions` | `id`, `kind` (`EXPENSE` \| `INCOME`), `amount` (INTEGER > 0), `category_id` → Categories, `note`, `occurred_at`, `created_at`, `updated_at` | Sign comes from `kind`, never a negative amount. |
+| `Transactions` | `id`, `kind` (`EXPENSE` \| `INCOME`), `amount` (INTEGER > 0), `category_id` → Categories, `wallet_id` → Wallets (since 0.7.0), `note`, `occurred_at`, `created_at`, `updated_at` | Sign comes from `kind`, never a negative amount. A transaction saved without a wallet (an app older than 0.7.0) goes to the main wallet (a trigger). |
+| `Wallets` *(0.7.0)* | `id`, `name` (NULL only for the main wallet while not renamed: shown as "Main wallet" / "Dompet utama"), `is_main`, `icon` (§7.2), `tint` (§7.1), `position`, `start_balance` (INTEGER ≥ 0), `balance_since` (NULL until the starting balance is set), `archived_at`, `created_at` | Exactly one main wallet per account, never archived; made for every account that has data, and by the app (`ensure_main_wallet()`) on first open. Active names unique per account. |
+| `Moves` *(0.7.0)* | `id`, `from_wallet_id`, `to_wallet_id` → Wallets (different), `amount` (INTEGER > 0), `note`, `occurred_at`, `created_at`, `updated_at` | Money moved between two of the account's own wallets. Neither spending nor income (§5). |
 | `Budgets` *(phase 7)* | `id`, `category_id`, `amount`, `from_period` | Applies from that period onward (like TracKar's salary history). |
 | `Activity` | `id`, `kind`, `params` (JSON), `ref_type`, `ref_id`, `dedupe_key`, `created_at` — in-app message history (§8.7) | Stores *what happened*, not sentences: text is rendered in the current language. Not backed up; cleared on restore. Online since 0.5.0 with `dedupe_key` unique per account, so two devices never write the same message twice. |
 
@@ -288,9 +290,16 @@ can go into another while the first still has its rows. Ties in an order fall ba
   (confirm + Undo).
 - **Changing a category's icon or tint changes it everywhere, including history** (it's identity, not a
   per-transaction snapshot).
+- **A wallet with transactions or moves is never hard-deleted** (0.7.0): it is archived (gone from the switcher and
+  the pickers, still itself in history, can be restored). An unused one may be deleted (confirm + Undo). The main
+  wallet can be renamed but not archived or deleted.
+- **A wallet's balance** (0.7.0) = starting balance + income − expenses − moves out + moves in, counting only what
+  happened from `balance_since` on (the "counted from" day: the starting balance is what was in it that day).
+  IDR only, like every total. Computed by the database (`wallet_balances()`), the same for every screen.
 - **Totals for a period:** spent = Σ EXPENSE; income = Σ INCOME; **left = income − spent**. One function
   computes these and every screen uses it (Home, charts and category screens must never disagree). Since
-  0.5.0 it runs in TypeScript over the rows fetched for the range, not as separate sums per screen.
+  0.5.0 it runs in TypeScript over the rows fetched for the range, not as separate sums per screen. Since 0.7.0
+  the totals are the shown wallet's (or all wallets'), and moves stay out of them unless "Count moves" is on (§5).
 - Money format: `Rp 1.250.000` (dot thousands, TracKar's hand-rolled formatter), negatives `-Rp 15.000`.
 
 ### Periods
@@ -321,14 +330,31 @@ screen looked stretched).
 | `(tabs)/charts` | **Charts**: §9's three charts for the chosen period |
 | `transaction/new`, `transaction/[id]` | Add / edit (below) |
 | `categories` | Manage: Expense / Income segmented, drag to reorder, add, edit (name, icon, tint), archive/restore |
+| `wallets` | Since 0.7.0. Manage wallets: the active ones with their starting balance (tap to edit), Add wallet, the archived ones with Restore, and the **Count moves** switch (§5) |
+| `wallet/edit` | Since 0.7.0. Add / edit a wallet: name, **starting balance** (required; 0 is fine) and the day it is counted from, icon, tint; Archive (used) or Delete (unused); the main wallet only says it can't be archived |
+| `move/[id]` | Since 0.7.0. Edit or delete a move (the add screen's Move form) |
 | `category/[id]` | One category: total for the period, its trend, its transactions |
 | `day/[date]` | One day's transactions (opened from the daily chart) |
 | `notifications` | The bell's history (§8.7) |
-| `settings` | Theme, language (§6.5), period start day, categories, backup / restore / undo restore, last backup, What's new, **account** (since 0.5.0: "Signed in as …", Sign out) |
+| `settings` | Theme, language (§6.5), period start day, categories, wallets (0.7.0), backup / restore / undo restore, last backup, What's new, **account** (since 0.5.0: "Signed in as …", Sign out) |
 | `sign-in` | Since 0.5.0. Email + password, shown whenever no one is signed in. No "sign up" (accounts are made in the dashboard, §0.4) and no password reset in the app (§14.13). A build without Supabase settings shows here that the app isn't set up yet, pointing to the README. "Remember me" = the email of the last successful sign-in is filled in (owner, 2026-11-26; a device marker, kept on sign-out, never the password, never in a backup). The session itself always stays until Sign out. |
 | `whats-new` | User-facing release notes (TracKar's page and version picker) |
 
+### Wallets (0.7.0, owner 2026-11-29)
+- An account can have several **wallets** (a bank account, savings, cash, an e-wallet). The name is **Wallet /
+  Dompet**; "Account / Akun" stays the sign-in.
+- **The app opens on the main wallet.** The period header's caption on Home and Charts is the **wallet switcher**
+  (badge · name · chevron): it opens a sheet with a **vertical list** (no sideways chips) — each wallet with its
+  balance, the shown one ticked, **All wallets** at the bottom, then Add wallet and Manage wallets. The choice
+  lasts while the app is open; Home, Charts, a category, a day and search follow it.
+- **All wallets** adds them up; its rows name their wallet; a move shows as "A → B" (muted, no sign).
+- A wallet whose starting balance isn't set yet shows a calm card on Home: "Set your starting balance"
+  → the editor. Until then its balance counts from nothing.
+
 ### Home
+- **Balance** (since 0.7.0): the shown wallet's balance (or all wallets') sits at the top of the summary card,
+  hidden with the other amounts. Under the stats: "Moved in Rp X · out Rp Y" when moves aren't counted (or
+  "Moved between wallets: Rp Z" on All wallets), and a **Move money** button once there are two wallets.
 - **Summary card** (since 0.3.0, owner): caption = "This month" / "This period" (or the period's name when
   another one is shown) + eye pill + "Details" pill → **Spent | Income side by side at the same size**
   (`title`; spent in the money colour, income in `success`, muted at Rp 0) → a small line **"Rp Y left"**,
@@ -367,6 +393,15 @@ gets the focus and a calm line says what to do (§4's words). Below: the **table
 the right), each row time · category · note · amount, then **Again · Edit · Delete** buttons; the row opens the
 editor. A search runs only once a filter differs from the defaults; until then the table is the period's list.
 
+Wallets on the wide layout (0.7.0, owner): the left panel starts with **Wallets** — each with its balance, the
+shown one marked, **All wallets** at the bottom, then Add and Manage. The balances are hidden by default; the eye
+reveals **only the shown wallet's** balance, or every one while All wallets is shown (owner). The period header's
+caption is the shown wallet's name; the summary card starts with **Balance** (large) and ends with the move line.
+Quick entry gets a third kind, **Move** (with two wallets or more): From · swap · To instead of the category; for
+an expense or income, a wallet field ("Pay from" / "Into") when there is more than one. The table shows moves on
+their days ("Moved to …", "Moved from …"); a move opens its editor. While filtering, the table shows only
+transactions.
+
 ### Add transaction (the critical path)
 Top to bottom, in the order you think it (layout since 0.2.0, owner-approved):
 1. `Expense | Income` segmented control (default Expense) — first, because it sets the amount's colour and
@@ -394,6 +429,15 @@ Top to bottom, in the order you think it (layout since 0.2.0, owner-approved):
    and stays gone: emptying the amount again doesn't bring it back until Save is pressed again.
 6. The category grid shows only the chosen kind's categories, also in the moment right after Expense | Income
    is switched. After Delete, the form keeps showing the deleted transaction while it slides away.
+7. **Wallets** (0.7.0): with more than one wallet, a card under the amount says which one ("Pay from" / "Into",
+   the shown wallet by default) and opens the wallet sheet.
+
+**Move money** (0.7.0, owner: simple, not a transfer form): a third choice in the segmented control, **Expense |
+Income | Move**, shown once there are two wallets (and from Home's "Move money" button). The amount as above, then
+a **From** card, a round **swap** button and a **To** card, each with the wallet's balance and, under To, the
+balance after the move. Picking the To wallet as From swaps them. No category. Day and note as above; Save →
+toast "Moved Rp 3.000.000 · Main wallet → Savings" with Undo. A move is edited from its row (`move/[id]`), where
+the kind can't change; Delete confirms, then offers Undo.
 
 ---
 
@@ -415,6 +459,11 @@ Top to bottom, in the order you think it (layout since 0.2.0, owner-approved):
 - **Swipe left** on a row → **Again** (log the same amount and category now) · **Edit** · **Delete**;
   **long-press** → a small sheet with the same actions (TracKar's notes pattern).
 - **Search** (on Home since 0.3.0): by note or category name, with date chips and category chips.
+- **Moves aren't spending or income** (0.7.0, owner): moving money between your own wallets changes their
+  balances, not what you spent or earned, so the monthly figures stay true. **Count moves** (Manage wallets, off
+  by default, recommended off) makes the shown wallet's money moved out count as spent and moved in as income
+  ("Left" and the daily average follow; categories and charts don't); on All wallets moves never count. A
+  preference: it travels in a backup.
 
 ---
 
@@ -806,7 +855,10 @@ language and announced in the bell. `CHANGELOG.md` is the developer-facing recor
   share sheet (Drive, Files…). Still **`format: 1`**, the same shape as 0.1.0–0.4.x (no `user_id` in the
   file): every older backup restores, and a backup from the online version restores into another account.
   `schemaVersion` is **4** since 0.5.0 (UUID ids; 3 had whole-number ids): the offline version refuses a 0.5.0
-  file as "from a newer version" instead of failing halfway, and 0.5.0 reads 1–4.
+  file as "from a newer version" instead of failing halfway, and 0.5.0 reads 1–4. **5** since 0.7.0: the file adds
+  `Wallets` and `Moves` tables and `wallet_id` on transactions (`is_main` as 1/0, like every flag); 0.6.x refuses
+  it as newer, and 0.7.0 reads 1–5 — an older file puts everything in the main wallet. A move's amount must be a
+  positive whole number between two different wallets of the file, a wallet's starting balance a whole number ≥ 0.
 - **Data from the offline version moves online by itself being offered:** 0.5.0 still opens the old
   `tangtu.db` on an Android phone (read only, never changed or deleted). Signed in to an account with no data,
   the app offers "Move it to this account" (the same all-or-nothing restore); the old file stays as it was.
@@ -916,7 +968,7 @@ Answered 2026-11-18:
    - Later, if wanted: "paid in a foreign currency" with the rupiah amount actually charged typed in (rate
      fixed at that moment) — not scheduled.
 2. **Default period start day: 1** (calendar months; the UI says "month" / "bulan").
-3. **Wallets: later** (phase 7).
+3. **Wallets: later** (phase 7). → **Built in 0.7.0** (owner, 2026-11-29; see 17–22 below).
 4. **Income tracked in v1** (Expense | Income; left = income − spent).
 6. **In-app number pad** for the amount (§4); since 0.2.0 it opens only when the amount is tapped.
 
@@ -952,6 +1004,18 @@ Answered 2026-11-26 (going online):
     cost: a new migration meets the real data with no rehearsal, so a backup comes first (§10).
 16. **S1 — Android auto-backup off** (owner, 2026-11-26): `allowBackup: false`, since the phone now keeps only
     preferences and the session, and the session must not land in a Google Drive backup.
+
+Answered 2026-11-29 (wallets, 0.7.0):
+17. **Wallet / Dompet** is the name ("Account" is the sign-in). One account, several wallets; a main one the app
+    opens on; **All wallets** chosen at the bottom of the list.
+18. **Moving money** is the third kind (Expense | Income | Move) with From / swap / To, plus a "Move money"
+    shortcut — not a transfer form.
+19. **Moves aren't counted** as spending or income by default; **Count moves** is a setting (§5). Owner: counting
+    them would make the monthly numbers lie, so it's a tweak, off.
+20. **Starting balance required**, 0 allowed, with the day it counts from.
+21. A wallet with transactions is **archived**, never deleted; charts follow the shown wallet.
+22. Phone: the wallet picker is a vertical sheet. Web: balances hidden by default behind the eye, which reveals
+    only the shown wallet (every one on All wallets).
 
 Still open:
 7. ~~App icon artwork~~ (0.6.5, §6.4); *(later)* final name check before any public release.
@@ -1420,3 +1484,18 @@ Still open:
   default and a deliberate pick can't be told apart. The owner switches once in Settings → Theme.
 - Not checked on a device: the native splash colour needs an APK build; the PWA status bar needs adding it to the
   Home Screen again.
+
+**2026-11-29 — release 0.7.0 (MINOR): wallets**
+- Owner, the same day (§14, 17–22), after an interactive mock-up for the phone and the web: several wallets per
+  account, moving money between them, a starting balance per wallet. MINOR: a new capability that changes what the
+  numbers mean (Home shows one wallet's figures, a balance appears).
+- Migration `20261129000000_wallets.sql` (append-only): `wallets` and `moves` with row level security, composite
+  foreign keys so a transaction or a move can only point at the same account's wallets, `transactions.wallet_id`
+  backfilled to a main wallet made for every account with data, a trigger so an app older than 0.7.0 still saves
+  (to the main wallet), `ensure_main_wallet()`, `wallet_balances()`, `search_wallet_transactions(…, p_wallet)` and
+  `replace_all_data` with wallets and moves (the two-argument version calls it, so 0.6.x restores keep working).
+  Checked on PGlite (`__tests__/wallets.schema.test.ts`): backfill, the old-app insert, RLS between two accounts,
+  the rules, balances, search, restoring wallets and moves, old backups, a bad move refusing the whole restore.
+- Backup `schemaVersion` 5 (§11); `countMoves` is a preference (§5).
+- The pure rules (move totals, Count moves, names, order, moves on the list's days) are unit-tested
+  (`__tests__/wallets.test.ts`).

@@ -14,6 +14,8 @@ export interface TransactionInput {
   amount: number;
   currency: Currency;
   categoryId: Id;
+  /** The wallet (0.7.0). Absent: the database puts it in the main wallet. */
+  walletId?: Id;
   note: string;
   /** ISO UTC. */
   occurredAt: string;
@@ -31,6 +33,7 @@ export const toTransaction = (r: Omit<TransactionRow, 'user_id'>): Transaction =
   // A currency this version doesn't know (e.g. from a newer backup) can't be formatted; show it as the default.
   currency: isCurrency(r.currency) ? r.currency : DEFAULT_CURRENCY,
   category_id: r.category_id,
+  wallet_id: r.wallet_id,
   note: r.note,
   occurred_at: iso(r.occurred_at),
   created_at: iso(r.created_at),
@@ -40,7 +43,7 @@ export const toTransaction = (r: Omit<TransactionRow, 'user_id'>): Transaction =
 const toJoined = (r: JoinedRow): TransactionWithCategory | null => (r.category ? { ...toTransaction(r), category: toCategory(r.category) } : null);
 const joined = (rows: readonly JoinedRow[]) => rows.map(toJoined).filter((r): r is TransactionWithCategory => r !== null);
 
-const T_COLUMNS = 'id, kind, amount, currency, category_id, note, occurred_at, created_at, updated_at';
+const T_COLUMNS = 'id, kind, amount, currency, category_id, wallet_id, note, occurred_at, created_at, updated_at';
 /** A transaction with its category embedded (through the one foreign key between them). */
 const JOINED = `${T_COLUMNS}, category:categories!transactions_category_fkey(${CATEGORY_COLUMNS})`;
 
@@ -66,6 +69,7 @@ export async function createTransaction(db: Db, input: TransactionInput): Promis
         amount: input.amount,
         currency: input.currency,
         category_id: input.categoryId,
+        ...(input.walletId ? { wallet_id: input.walletId } : null),
         note,
         occurred_at: input.occurredAt,
         created_at: now,
@@ -89,6 +93,7 @@ export async function updateTransaction(db: Db, id: Id, input: TransactionInput)
         amount: input.amount,
         currency: input.currency,
         category_id: input.categoryId,
+        ...(input.walletId ? { wallet_id: input.walletId } : null),
         note,
         occurred_at: input.occurredAt,
         updated_at: new Date().toISOString(),
@@ -103,22 +108,29 @@ export async function getTransaction(db: Db, id: Id): Promise<TransactionWithCat
   return row ? toJoined(row as JoinedRow) : null;
 }
 
-/** Transactions with `start <= occurred_at < end` (ISO UTC), newest first; only `categoryId`'s if given. */
-export async function listTransactions(db: Db, range: { start: string; end: string; categoryId?: Id }): Promise<TransactionWithCategory[]> {
+/**
+ * Transactions with `start <= occurred_at < end` (ISO UTC), newest first; only `categoryId`'s if given, only
+ * `walletId`'s if given (0.7.0; absent = every wallet).
+ */
+export async function listTransactions(db: Db, range: { start: string; end: string; categoryId?: Id; walletId?: Id }): Promise<TransactionWithCategory[]> {
   if (range.categoryId !== undefined && !isId(range.categoryId)) return [];
+  if (range.walletId !== undefined && !isId(range.walletId)) return [];
   const rows = await fetchAll((from, to) => {
     let q = db.from('transactions').select(JOINED).gte('occurred_at', range.start).lt('occurred_at', range.end);
     if (range.categoryId !== undefined) q = q.eq('category_id', range.categoryId);
+    if (range.walletId !== undefined) q = q.eq('wallet_id', range.walletId);
     return q.order('occurred_at', { ascending: false }).order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to);
   });
   return joined(rows as JoinedRow[]);
 }
 
-/** When the oldest transaction happened (ISO UTC) — overall, or in one category; null when there is none. Trends start there. */
-export async function firstTransactionAt(db: Db, categoryId?: Id): Promise<string | null> {
+/** When the oldest transaction happened (ISO UTC) — overall, in one category, in one wallet; null when there is none. Trends start there. */
+export async function firstTransactionAt(db: Db, categoryId?: Id, walletId?: Id): Promise<string | null> {
   if (categoryId !== undefined && !isId(categoryId)) return null;
+  if (walletId !== undefined && !isId(walletId)) return null;
   let q = db.from('transactions').select('occurred_at');
   if (categoryId !== undefined) q = q.eq('category_id', categoryId);
+  if (walletId !== undefined) q = q.eq('wallet_id', walletId);
   const row = must(await q.order('occurred_at', { ascending: true }).limit(1).maybeSingle());
   return row ? iso(row.occurred_at) : null;
 }
@@ -140,17 +152,20 @@ export async function searchTransactions(
     /** [start, end) as ISO UTC strings (a period range, or picked days); absent = all time. */
     range?: { start: string; end: string };
     limit?: number;
+    /** Only this wallet's (0.7.0); absent = every wallet. */
+    walletId?: Id;
   },
 ): Promise<TransactionWithCategory[]> {
   const rows = must(
     await db
-      .rpc('search_transactions', {
+      .rpc('search_wallet_transactions', {
         p_text: query.text,
         p_name_ids: [...query.nameMatchIds],
         p_category_ids: [...query.categoryIds],
         p_start: query.range?.start ?? null,
         p_end: query.range?.end ?? null,
         p_limit: query.limit ?? SEARCH_LIMIT,
+        p_wallet: query.walletId ?? null,
       })
       .select(JOINED),
   );
@@ -182,6 +197,7 @@ export async function putTransaction(db: Db, t: Transaction): Promise<void> {
         amount: t.amount,
         currency: t.currency,
         category_id: t.category_id,
+        wallet_id: t.wallet_id,
         note: t.note,
         occurred_at: t.occurred_at,
         created_at: t.created_at,

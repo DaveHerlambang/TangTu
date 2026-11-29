@@ -91,6 +91,13 @@ function ThemedStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false, contentStyle: { backgroundColor: c.background } }} />
         <Stack.Screen name="settings" options={{ title: t('screen.settings') }} dangerouslySingular />
         <Stack.Screen name="categories" options={{ title: t('screen.categories') }} dangerouslySingular />
+        <Stack.Screen name="wallets" options={{ title: t('screen.wallets') }} dangerouslySingular />
+        <Stack.Screen
+          name="wallet/edit"
+          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+          dangerouslySingular={(name, params) => `${name}:${String(params.id ?? 'new')}`}
+        />
+        <Stack.Screen name="move/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} dangerouslySingular />
         <Stack.Screen
           name="category/edit"
           options={{ presentation: 'modal', animation: 'slide_from_bottom' }}

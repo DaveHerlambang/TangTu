@@ -17,6 +17,11 @@ export interface PersistedPrefs {
   /** Day of the month a period starts on, 1–31 (§3). 29–31 clamp to short months' last day. */
   periodStartDay: number;
   devToolsHidden: boolean;
+  /**
+   * Moves between wallets count as spending (from) and income (to) in one wallet's totals (0.7.0, §5). Off by
+   * default: a move is still your money, and counting it makes the month's figures say more went than did.
+   */
+  countMoves: boolean;
 }
 
 /**
@@ -53,6 +58,7 @@ export const DEFAULT_PREFS: PersistedPrefs = {
   language: 'system',
   periodStartDay: DEFAULT_PERIOD_START_DAY,
   devToolsHidden: false,
+  countMoves: false,
 };
 
 interface AppState extends PersistedState {
@@ -66,6 +72,13 @@ interface AppState extends PersistedState {
   /** The period Home and Charts show (§8.5); `null` = the current one. Not persisted: each launch starts on now. */
   selectedPeriod: string | null;
   setSelectedPeriod: (key: string | null) => void;
+  /**
+   * The wallet Home and Charts show (0.7.0): a wallet's id, `'all'`, or `null` = the main wallet. Not persisted:
+   * each launch opens on the main wallet (owner).
+   */
+  selectedWallet: string | null;
+  setSelectedWallet: (wallet: string | null) => void;
+  setCountMoves: (count: boolean) => void;
   /**
    * A category just made from the add-transaction form's "+ New" tile; the form selects it when it
    * regains focus, then clears this. Not persisted.
@@ -116,6 +129,9 @@ export const useAppStore = create<AppState>()(
       amountsVisible: false,
       selectedPeriod: null,
       setSelectedPeriod: (selectedPeriod) => set({ selectedPeriod }),
+      selectedWallet: null,
+      setSelectedWallet: (selectedWallet) => set({ selectedWallet }),
+      setCountMoves: (countMoves) => set({ countMoves }),
       pickedCategoryId: null,
       setPickedCategoryId: (pickedCategoryId) => set({ pickedCategoryId }),
       setAmountsVisible: (amountsVisible) => set({ amountsVisible }),
@@ -146,6 +162,7 @@ export const useAppStore = create<AppState>()(
           lastYearRecap: null,
           lastBackupAt: null,
           selectedPeriod: null,
+          selectedWallet: null,
           amountsVisible: false,
         }),
       invalidateData: () => set((s) => ({ dataVersion: s.dataVersion + 1 })),
@@ -180,6 +197,7 @@ export const useAppStore = create<AppState>()(
         language,
         periodStartDay,
         devToolsHidden,
+        countMoves,
         notificationsSeenAt,
         lastAnnouncedVersion,
         lastRecapPeriod,
@@ -193,6 +211,7 @@ export const useAppStore = create<AppState>()(
         language,
         periodStartDay,
         devToolsHidden,
+        countMoves,
         notificationsSeenAt,
         lastAnnouncedVersion,
         lastRecapPeriod,

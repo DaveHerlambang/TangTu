@@ -15,6 +15,8 @@ import { listTransactions } from '@/db/transactionsRepository';
 import { useDbQuery } from '@/hooks/useDbQuery';
 import { usePeriodSettings, useSelectedPeriod } from '@/hooks/usePeriodSettings';
 import { useSpendTrend } from '@/hooks/useSpendTrend';
+import { useWallets } from '@/hooks/useWallets';
+import { WalletSwitcher } from '@/components/WalletSwitcher';
 import { useT } from '@/i18n';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { radius, spacing, type Theme } from '@/theme/themes';
@@ -36,9 +38,15 @@ export default function ChartsScreen() {
   const { key, isCurrent, setKey } = useSelectedPeriod();
   const currency = DEFAULT_CURRENCY;
 
-  const load = useCallback((db: Db) => listTransactions(db, periodRange(key, startDay)), [key, startDay]);
+  // Charts follow the wallet Home shows (0.7.0, owner); they wait until the wallets are known.
+  const wallets = useWallets();
+  const { walletId, ready } = wallets;
+  const load = useCallback(
+    (db: Db) => (ready ? listTransactions(db, { ...periodRange(key, startDay), walletId }) : Promise.resolve(undefined)),
+    [key, startDay, walletId, ready],
+  );
   const { data, error, reload } = useDbQuery(load);
-  const { points, current } = useSpendTrend(key);
+  const { points, current } = useSpendTrend(key, undefined, { walletId, ready });
 
   const rows = useMemo(() => data ?? [], [data]);
   const summary = useMemo(() => summarize(rows, currency, { key, startDay }), [rows, currency, key, startDay]);
@@ -51,7 +59,7 @@ export default function ChartsScreen() {
       style={styles.screen}
       contentContainerStyle={{ padding: spacing.lg, paddingTop: insets.top + spacing.md, paddingBottom: spacing.xl, gap: spacing.lg }}
     >
-      <PeriodHeader caption={t('tabs.charts')} />
+      <PeriodHeader caption={<WalletSwitcher wallets={wallets} />} />
 
       {error ? <LoadError onRetry={() => void reload()} /> : null}
 

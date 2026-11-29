@@ -18,7 +18,6 @@ import { PeriodHeader } from '@/components/PeriodHeader';
 import { SearchPanel } from '@/components/SearchPanel';
 import { Touchable } from '@/components/Touchable';
 import { WideHome } from '@/components/wide/WideHome';
-import { BRAND } from '@/constants/brand';
 import type { Db } from '@/db/db';
 import { listTransactions, SEARCH_LIMIT } from '@/db/transactionsRepository';
 import { useAmounts, useHideAmountsOnLeave } from '@/hooks/useAmounts';
@@ -26,16 +25,20 @@ import { useDbQuery } from '@/hooks/useDbQuery';
 import { useHideOnScroll } from '@/hooks/useHideOnScroll';
 import { useTransactionActions } from '@/hooks/useTransactionActions';
 import { useTransactionSearch } from '@/hooks/useTransactionSearch';
+import { useWallets } from '@/hooks/useWallets';
+import { MoveRow } from '@/components/MoveRow';
+import { WalletSwitcher } from '@/components/WalletSwitcher';
+import { listMoves } from '@/db/walletsRepository';
+import { useAppStore } from '@/store/useAppStore';
 import { useWideLayout } from '@/hooks/useWideLayout';
 import { usePeriodSettings, useSelectedPeriod } from '@/hooks/usePeriodSettings';
 import { useT } from '@/i18n';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { radius, spacing, type Theme } from '@/theme/themes';
-import type { TransactionWithCategory } from '@/types/models';
 import { categoryName } from '@/utils/categoryNames';
 import { formatDayLabel, formatPeriodName, periodRange } from '@/utils/format';
 import { DEFAULT_CURRENCY, formatMoney } from '@/utils/money';
-import { groupByDay, summarize, totalsByCurrency, type PeriodSummary } from '@/utils/summary';
+import { groupByDay, moveTotals, summarize, totalsByCurrency, withMoves, type PeriodSummary, withMovesByDay, type DayEntry } from '@/utils/summary';
 
 /**
  * Home (§4): the period header, the summary card (amounts hidden until the eye is tapped), the search
@@ -61,15 +64,42 @@ function PhoneHome() {
   const currency = DEFAULT_CURRENCY;
   useHideAmountsOnLeave();
 
-  const load = useCallback((db: Db) => listTransactions(db, periodRange(key, startDay)), [key, startDay]);
-  const { data, error, reload } = useDbQuery(load);
-  const rows = useMemo(() => data ?? [], [data]);
-  const summary = useMemo(() => summarize(rows, currency, { key, startDay }), [rows, currency, key, startDay]);
+  // The wallet shown (0.7.0): reads wait until the wallets are known, so "All wallets" never flashes first.
+  const wallets = useWallets();
+  const { ready: walletsReady, walletId } = wallets;
+  const countMoves = useAppStore((s) => s.countMoves);
+  const load = useCallback(
+    async (db: Db) => {
+      if (!walletsReady) return null;
+      const range = periodRange(key, startDay);
+      const [rows, moves] = await Promise.all([listTransactions(db, { ...range, walletId }), listMoves(db, { ...range, walletId })]);
+      return { rows, moves };
+    },
+    [key, startDay, walletsReady, walletId],
+  );
+  const { data: read, error, reload } = useDbQuery(load);
+  const data = read?.rows;
+  const rows = useMemo(() => read?.rows ?? [], [read]);
+  const moves = useMemo(() => read?.moves ?? [], [read]);
+  const moved = useMemo(() => moveTotals(moves, walletId ?? null), [moves, walletId]);
+  const summary = useMemo(() => {
+    const plain = summarize(rows, currency, { key, startDay });
+    return countMoves && walletId ? withMoves(plain, moved) : plain;
+  }, [rows, currency, key, startDay, countMoves, walletId, moved]);
+  const balance = walletId ? (wallets.balances.get(walletId) ?? 0) : wallets.total;
+  const walletLabelOf = (id: string) => {
+    const w = wallets.wallets.find((x) => x.id === id);
+    return w ? wallets.name(w) : t('wallet.main');
+  };
 
-  const search = useTransactionSearch(key, startDay);
+  const search = useTransactionSearch(key, startDay, { walletId });
   const results = search.results;
   const shownRows = useMemo(() => (search.active ? (results ?? []) : rows), [search.active, results, rows]);
-  const sections = useMemo(() => groupByDay(shownRows, currency).map((g) => ({ ...g, data: g.items })), [shownRows, currency]);
+  // Transactions by day, with the period's moves on their days (not while searching: search finds transactions).
+  const sections = useMemo(
+    () => withMovesByDay(groupByDay(shownRows, currency), search.active ? [] : moves).map((d) => ({ ...d, data: d.entries })),
+    [shownRows, currency, search.active, moves],
+  );
   const resultsSpent = useMemo(() => (results ? (totalsByCurrency(results).get(currency)?.spent ?? 0) : 0), [results, currency]);
   // Back ends the search before it leaves Home.
   const { active: searching, exit: exitSearch } = search;
@@ -88,7 +118,7 @@ function PhoneHome() {
   const fab = useHideOnScroll();
   const [refreshing, setRefreshing] = useState(false);
   const actions = useTransactionActions();
-  const list = useRef<SectionList<TransactionWithCategory, (typeof sections)[number]>>(null);
+  const list = useRef<SectionList<DayEntry, (typeof sections)[number]>>(null);
 
   /** The Transactions stat: bring the first day of the list to the top. */
   const scrollToList = () => {
@@ -98,39 +128,71 @@ function PhoneHome() {
   const header = (
     <View style={{ gap: spacing.lg, marginBottom: spacing.xs }}>
       <PeriodHeader
-        caption={BRAND.name}
+        caption={<WalletSwitcher wallets={wallets} />}
         right={
           <>
-          <NotificationBell />
-          <Touchable
-            onPress={() => router.push('/settings')}
-            accessibilityRole="button"
-            accessibilityLabel={t('home.settings')}
-            hitSlop={6}
-            style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.7 : 1 }]}
-          >
-            <Icon name="settings-outline" size={18} color={c.text} />
-          </Touchable>
+            <NotificationBell />
+            <Touchable
+              onPress={() => router.push('/settings')}
+              accessibilityRole="button"
+              accessibilityLabel={t('home.settings')}
+              hitSlop={6}
+              style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Icon name="settings-outline" size={18} color={c.text} />
+            </Touchable>
           </>
         }
       />
       <LegacyOffer />
-      {error || search.error ? (
-        <LoadError onRetry={() => void Promise.all([reload(), search.reload()])} />
+      {wallets.current && wallets.current.balance_since === null && !search.active ? (
+        <Card style={{ gap: spacing.md }}>
+          <View style={{ gap: 2 }}>
+            <AppText variant="heading">{t('wallet.setup.title')}</AppText>
+            <AppText variant="caption" tone="muted">
+              {t('wallet.setup.body', { name: wallets.name(wallets.current) })}
+            </AppText>
+          </View>
+          <Button
+            label={t('wallet.setup.action')}
+            kind="soft"
+            icon="create-outline"
+            onPress={() => wallets.current && router.push({ pathname: '/wallet/edit', params: { id: wallets.current.id } })}
+          />
+        </Card>
       ) : null}
+      {error || search.error ? <LoadError onRetry={() => void Promise.all([reload(), search.reload()])} /> : null}
       {search.active ? (
         <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)}>
           <AppText variant="label" tone="muted" accessibilityLiveRegion="polite">
             {results === null
               ? ' '
-              : [tp('count.transactions', results.length), resultsSpent > 0 ? t('search.spent', { amount: formatMoney(resultsSpent, currency) }) : null]
+              : [
+                  tp('count.transactions', results.length),
+                  resultsSpent > 0 ? t('search.spent', { amount: formatMoney(resultsSpent, currency) }) : null,
+                ]
                   .filter(Boolean)
                   .join(' · ') + (results.length >= SEARCH_LIMIT ? ` · ${t('search.capped', { count: SEARCH_LIMIT })}` : '')}
           </AppText>
         </Animated.View>
       ) : (
         <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)}>
-          <SummaryCard summary={summary} caption={isCurrent ? t(periodKind === 'month' ? 'home.this.month' : 'home.this.period') : formatPeriodName(key, translator.lang)} onCountPress={scrollToList} />
+          <SummaryCard
+            summary={summary}
+            balance={balance}
+            moveLine={
+              walletId
+                ? !countMoves && (moved.in || moved.out)
+                  ? { in: moved.in, out: moved.out }
+                  : null
+                : moved.between
+                  ? { between: moved.between }
+                  : null
+            }
+            canMove={wallets.wallets.length > 1}
+            caption={isCurrent ? t(periodKind === 'month' ? 'home.this.month' : 'home.this.period') : formatPeriodName(key, translator.lang)}
+            onCountPress={scrollToList}
+          />
         </Animated.View>
       )}
       <Animated.View layout={LinearTransition.duration(200)}>
@@ -165,7 +227,7 @@ function PhoneHome() {
       <SectionList
         ref={list}
         sections={sections}
-        keyExtractor={(r) => String(r.id)}
+        keyExtractor={(e) => (e.kind === 'tx' ? e.tx.id : `move:${e.move.id}`)}
         ListHeaderComponent={header}
         stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
@@ -188,7 +250,8 @@ function PhoneHome() {
         }
         renderSectionHeader={({ section }) => {
           const day = formatDayLabel(section.date, translator);
-          const total = section.spent > 0 ? formatMoney(section.spent, currency) : section.income > 0 ? `+${formatMoney(section.income, currency)}` : null;
+          const total =
+            section.spent > 0 ? formatMoney(section.spent, currency) : section.income > 0 ? `+${formatMoney(section.income, currency)}` : null;
           return (
             <View
               style={styles.sectionHeader}
@@ -213,7 +276,20 @@ function PhoneHome() {
             </View>
           );
         }}
-        renderItem={({ item }) => actions.renderItem(item)}
+        renderItem={({ item }) =>
+          item.kind === 'tx' ? (
+            actions.renderItem(item.tx, wallets.isAll ? walletLabelOf(item.tx.wallet_id) : undefined)
+          ) : (
+            <View style={{ marginBottom: spacing.sm }}>
+              <MoveRow
+                move={item.move}
+                walletId={walletId ?? null}
+                nameOf={walletLabelOf}
+                onPress={() => router.push({ pathname: '/move/[id]', params: { id: item.move.id } })}
+              />
+            </View>
+          )
+        }
       />
 
       <Animated.View style={[styles.fabSlot, { bottom: spacing.lg }, fab.style]}>
@@ -234,6 +310,8 @@ function PhoneHome() {
 
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+
 /**
  * The dashboard card (§4, since 0.3.0): the period → **Spent | Income** side by side at the same size
  * (TangTu tracks both) → a small "left" line → other currencies (not in totals) → Top category · Daily
@@ -242,7 +320,23 @@ function PhoneHome() {
  * the eye; screen readers hear "hidden" while it's closed. The stats are buttons: the top category opens
  * its screen, the average opens Charts, the count scrolls to the list.
  */
-function SummaryCard({ summary: s, caption, onCountPress }: { summary: PeriodSummary; caption: string; onCountPress: () => void }) {
+function SummaryCard({
+  summary: s,
+  balance,
+  moveLine,
+  canMove,
+  caption,
+  onCountPress,
+}: {
+  summary: PeriodSummary;
+  /** The shown wallet's balance (or every wallet's), 0.7.0. */
+  balance: number;
+  /** Moves this period: in/out of one wallet, or between wallets in "All wallets"; null = none to show. */
+  moveLine: { in: number; out: number } | { between: number } | null;
+  canMove: boolean;
+  caption: string;
+  onCountPress: () => void;
+}) {
   const styles = useThemedStyles(makeStyles);
   const { theme } = useTheme();
   const { t, tp, lang } = useT();
@@ -273,6 +367,15 @@ function SummaryCard({ summary: s, caption, onCountPress }: { summary: PeriodSum
           </AppText>
           <Icon name="chevron-forward" size={12} color={theme.colors.primaryText} />
         </Touchable>
+      </View>
+
+      <View accessible accessibilityLabel={`${t('home.summary.balance')}: ${spoken(balance, s.currency)}`} style={{ gap: 2 }}>
+        <AppText variant="caption" tone="muted">
+          {t('home.summary.balance')}
+        </AppText>
+        <AmountText variant="display" numberOfLines={1} adjustsFontSizeToFit>
+          {(f) => (balance < 0 ? `\u2212${f(-balance, s.currency)}` : f(balance, s.currency))}
+        </AmountText>
       </View>
 
       <View
@@ -316,7 +419,25 @@ function SummaryCard({ summary: s, caption, onCountPress }: { summary: PeriodSum
             {t('home.summary.others', { amounts: others.join(' · ') })}
           </AppText>
         ) : null}
+        {moveLine ? (
+          <AmountText variant="caption" tone="muted">
+            {(f) =>
+              'between' in moveLine
+                ? t('move.line.all', { amount: f(moveLine.between, s.currency) })
+                : t('move.line', { in: f(moveLine.in, s.currency), out: f(moveLine.out, s.currency) })
+            }
+          </AmountText>
+        ) : null}
       </View>
+      {canMove ? (
+        <Button
+          label={t('move.money')}
+          kind="soft"
+          size="sm"
+          icon="swap-vertical"
+          onPress={() => router.push({ pathname: '/transaction/new', params: { kind: 'MOVE' } })}
+        />
+      ) : null}
 
       <View style={styles.stats}>
         <Touchable

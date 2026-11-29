@@ -25,6 +25,50 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.7.0',
+    date: '2026-11-29',
+    en: {
+      summary: 'Wallets: keep your bank, savings and cash apart, and move money between them.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Add wallets (Settings → Wallets), each with its own starting balance. TangTu opens on your main wallet; tap its name above the month to switch, or pick All wallets at the bottom.',
+            'Move money between wallets: choose Move when adding, or tap Move money on Home. Pick From and To, or swap them with one tap.',
+            'Each wallet shows its balance at the top of Home.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: [
+            'Moving money isn’t counted as spending or income, so your monthly numbers stay honest. Want it counted? Turn on “Count moves as spending & income” in Manage wallets.',
+            'Charts, search and a day’s list follow the wallet you picked.',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Dompet: pisahkan rekening, tabungan dan uang tunai, lalu pindahkan uang di antaranya.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Tambah dompet (Pengaturan → Dompet), masing-masing dengan saldo awalnya sendiri. TangTu dibuka di dompet utama; ketuk namanya di atas bulan untuk ganti, atau pilih Semua dompet di paling bawah.',
+            'Pindah uang antar dompet: pilih Pindah saat menambah, atau ketuk Pindah uang di Beranda. Pilih Dari dan Ke, atau tukar keduanya dengan satu ketukan.',
+            'Setiap dompet menampilkan saldonya di atas Beranda.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: [
+            'Pindah uang tidak dihitung sebagai pengeluaran atau pemasukan, jadi angka bulananmu tetap jujur. Mau dihitung? Nyalakan “Hitung pindah uang sebagai pengeluaran & pemasukan” di Kelola dompet.',
+            'Grafik, pencarian dan daftar harian mengikuti dompet yang kamu pilih.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.6.7',
     date: '2026-11-29',
     en: {
@@ -187,7 +231,9 @@ export const RELEASE_NOTES: readonly ReleaseNotes[] = [
     },
     id: {
       summary: 'Perbaikan untuk web app.',
-      sections: [{ heading: 'fixed', items: ['Memuat ulang web app di layar selain Beranda tidak lagi menampilkan pesan "halaman tidak ditemukan".'] }],
+      sections: [
+        { heading: 'fixed', items: ['Memuat ulang web app di layar selain Beranda tidak lagi menampilkan pesan "halaman tidak ditemukan".'] },
+      ],
     },
   },
   {
@@ -199,7 +245,7 @@ export const RELEASE_NOTES: readonly ReleaseNotes[] = [
         {
           heading: 'new',
           items: [
-            'Open TangTu in a browser and add it to your iPhone\'s Home Screen: it opens like an app, with the same account.',
+            "Open TangTu in a browser and add it to your iPhone's Home Screen: it opens like an app, with the same account.",
             'On a wide window: your filters stay on the left, the totals sit in one line, and a quick-entry row lets you log by keyboard. Tab moves between fields, Enter saves.',
             'Every transaction in the table has Again, Edit and Delete right on its row.',
           ],
@@ -239,7 +285,7 @@ export const RELEASE_NOTES: readonly ReleaseNotes[] = [
           items: [
             'Sign in with the account made for you. You stay signed in, and the sign-in screen remembers your email.',
             'The data from the offline version on this phone can be moved to your account.',
-            'When your data can\'t be reached, TangTu says so calmly, with a Try again button.',
+            "When your data can't be reached, TangTu says so calmly, with a Try again button.",
           ],
         },
         {

@@ -179,6 +179,13 @@ export default function SettingsScreen() {
         />
         <Divider />
         <Row
+          icon="wallet-outline"
+          label={t('settings.wallets')}
+          detail={t('settings.wallets.detail')}
+          onPress={() => router.push('/wallets')}
+        />
+        <Divider />
+        <Row
           icon="calendar-outline"
           label={t('settings.startDay')}
           detail={t('settings.startDay.detail')}

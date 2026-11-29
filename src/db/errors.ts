@@ -23,7 +23,17 @@ export type DomainErrorCode =
   | 'auth.invalid'
   // Since 0.6.6: why a sign-in was refused, when Supabase says.
   | 'auth.notConfirmed'
-  | 'auth.tooMany';
+  | 'auth.tooMany'
+  // Wallets and moves (0.7.0).
+  | 'wallet.nameEmpty'
+  | 'wallet.nameTaken'
+  | 'wallet.notFound'
+  | 'wallet.inUse'
+  | 'wallet.main'
+  | 'wallet.startBalance'
+  | 'move.amount'
+  | 'move.sameWallet'
+  | 'move.notFound';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

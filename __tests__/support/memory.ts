@@ -11,13 +11,16 @@ import type { Category, Id, TransactionWithCategory } from '@/types/models';
 /** A UUID-shaped id that sorts in creation order (the database's are random; the tests want them readable). */
 export const testId = (n: number): Id => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
+/** The main wallet every in-memory transaction lands in unless one is given (0.7.0). */
+export const MAIN_WALLET: Id = '00000000-0000-4000-9000-000000000001';
+
 export interface MemoryData {
   categories: Category[];
   transactions: TransactionWithCategory[];
   createCategory(input: CategoryInput): Promise<Id>;
   createTransaction(input: TransactionInput): Promise<Id>;
-  /** `start <= occurred_at < end`, newest first; one category's if given (as `listTransactions`). */
-  listTransactions(range: { start: string; end: string; categoryId?: Id }): Promise<TransactionWithCategory[]>;
+  /** `start <= occurred_at < end`, newest first; one category's, one wallet's if given (as `listTransactions`). */
+  listTransactions(range: { start: string; end: string; categoryId?: Id; walletId?: Id }): Promise<TransactionWithCategory[]>;
   /** The same, in the shape the recap builders take. */
   rowsIn(range: { start: string; end: string }): Promise<TransactionWithCategory[]>;
   firstTransactionAt(categoryId?: Id): Promise<string | null>;
@@ -28,9 +31,15 @@ export function memoryData(): MemoryData {
   const transactions: TransactionWithCategory[] = [];
   const created = '2026-01-01T00:00:00.000Z';
 
-  const listTransactions: MemoryData['listTransactions'] = async ({ start, end, categoryId }) =>
+  const listTransactions: MemoryData['listTransactions'] = async ({ start, end, categoryId, walletId }) =>
     transactions
-      .filter((t) => t.occurred_at >= start && t.occurred_at < end && (categoryId === undefined || t.category_id === categoryId))
+      .filter(
+        (t) =>
+          t.occurred_at >= start &&
+          t.occurred_at < end &&
+          (categoryId === undefined || t.category_id === categoryId) &&
+          (walletId === undefined || t.wallet_id === walletId),
+      )
       .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at) || b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
 
   return {
@@ -65,6 +74,7 @@ export function memoryData(): MemoryData {
         amount: input.amount,
         currency: input.currency,
         category_id: input.categoryId,
+        wallet_id: input.walletId ?? MAIN_WALLET,
         note,
         occurred_at: input.occurredAt,
         created_at: input.occurredAt,

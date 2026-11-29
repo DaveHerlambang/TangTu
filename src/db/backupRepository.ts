@@ -9,6 +9,7 @@
 import type { Json } from '@/db/database.types';
 import { fetchAll, isConnectionFailure, isSignedOutFailure, type Db } from '@/db/db';
 import { DomainError } from '@/db/errors';
+import { MOVE_COLUMNS, WALLET_COLUMNS } from '@/db/walletsRepository';
 import type { PersistedPrefs } from '@/store/useAppStore';
 
 /**
@@ -19,12 +20,14 @@ export const BACKUP_FORMAT = 1;
 /**
  * The shape of the rows this version writes. 3 was the offline schema's `PRAGMA user_version`; 4 (0.5.0) has
  * the same columns with UUID ids, which the offline version could not store, so it refuses such a file as
- * "from a newer version" instead of failing halfway. This version reads 1-4. It goes up when the rows change.
+ * "from a newer version" instead of failing halfway. 5 (0.7.0) adds `Wallets` and `Moves` and a transaction's
+ * `wallet_id`: 0.5.x–0.6.x refuse it as newer (they would lose the wallets). This version reads 1-5; a file
+ * without wallets restores into one main wallet. It goes up when the rows change.
  */
-export const BACKUP_SCHEMA_VERSION = 4;
+export const BACKUP_SCHEMA_VERSION = 5;
 
 /** Insert order (parents before children). The bell is never backed up. */
-export const BACKUP_TABLES = ['Categories', 'Transactions'] as const;
+export const BACKUP_TABLES = ['Wallets', 'Categories', 'Transactions', 'Moves'] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 export type BackupRow = Record<string, string | number | null>;
 
@@ -53,14 +56,15 @@ export const backupSummary = (backup: BackupFile): BackupSummary => ({
 });
 
 const CATEGORY_COLUMNS = 'id, name, template_key, kind, icon, tint, position, archived_at, created_at';
-const TRANSACTION_COLUMNS = 'id, kind, amount, currency, category_id, note, occurred_at, created_at, updated_at';
+const TRANSACTION_COLUMNS = 'id, kind, amount, currency, category_id, wallet_id, note, occurred_at, created_at, updated_at';
 const isoDate = (v: unknown) => (typeof v === 'string' ? new Date(v).toISOString() : v);
-const DATE_COLUMNS = new Set(['archived_at', 'created_at', 'occurred_at', 'updated_at']);
+const DATE_COLUMNS = new Set(['archived_at', 'created_at', 'occurred_at', 'updated_at', 'balance_since']);
 
 /** Dates in `toISOString()` form, as the offline version wrote them. */
 function asFileRow(row: Record<string, unknown>): BackupRow {
   const out: BackupRow = {};
-  for (const [k, v] of Object.entries(row)) out[k] = (DATE_COLUMNS.has(k) ? isoDate(v) : v) as BackupRow[string];
+  // A flag (the main wallet) is kept as 1/0: every cell is a string, a number or null (`isRow`).
+  for (const [k, v] of Object.entries(row)) out[k] = (DATE_COLUMNS.has(k) ? isoDate(v) : typeof v === 'boolean' ? Number(v) : v) as BackupRow[string];
   return out;
 }
 
@@ -69,11 +73,17 @@ export function makeBackup(tables: BackupFile['tables'], prefs: Partial<Persiste
   return { app: BACKUP_APP, format: BACKUP_FORMAT, schemaVersion: BACKUP_SCHEMA_VERSION, exportedAt: now.toISOString(), prefs, tables };
 }
 
-/** All of the signed-in account's categories and transactions, plus the given preferences. */
+/** All of the signed-in account's wallets, categories, transactions and moves, plus the given preferences. */
 export async function createBackup(db: Db, prefs: Partial<PersistedPrefs>, now: Date = new Date()): Promise<BackupFile> {
+  const wallets = await fetchAll((from, to) => db.from('wallets').select(WALLET_COLUMNS).order('created_at').order('id').range(from, to));
   const categories = await fetchAll((from, to) => db.from('categories').select(CATEGORY_COLUMNS).order('created_at').order('id').range(from, to));
   const transactions = await fetchAll((from, to) => db.from('transactions').select(TRANSACTION_COLUMNS).order('created_at').order('id').range(from, to));
-  return makeBackup({ Categories: categories.map(asFileRow), Transactions: transactions.map(asFileRow) }, prefs, now);
+  const moves = await fetchAll((from, to) => db.from('moves').select(MOVE_COLUMNS).order('created_at').order('id').range(from, to));
+  return makeBackup(
+    { Wallets: wallets.map(asFileRow), Categories: categories.map(asFileRow), Transactions: transactions.map(asFileRow), Moves: moves.map(asFileRow) },
+    prefs,
+    now,
+  );
 }
 
 const isCell = (v: unknown) => v === null || typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v));
@@ -106,11 +116,17 @@ export function validateBackup(parsed: unknown, currentSchemaVersion: number = B
   // The app always writes whole amounts and ISO dates; a hand-edited file might not. Such a row would break
   // the totals or land outside every period, so the file is refused (0.4.1). Only what is surely broken:
   // a currency other than rupiah from 0.1.x is fine.
-  for (const row of b.tables.Transactions ?? []) {
+  for (const row of [...(b.tables.Transactions ?? []), ...(b.tables.Moves ?? [])]) {
     if (!isAmount(row.amount) || !isIsoDate(row.occurred_at)) throw new DomainError('backup.damaged');
   }
-  // Restoring replaces everything, so an empty file would silently wipe the account.
-  if (BACKUP_TABLES.every((table) => (b.tables![table]?.length ?? 0) === 0)) throw new DomainError('backup.empty');
+  for (const row of b.tables.Wallets ?? []) {
+    const start = row.start_balance ?? 0;
+    if (typeof start !== 'number' || !Number.isInteger(start) || start < 0) throw new DomainError('backup.damaged');
+    if (row.balance_since !== undefined && row.balance_since !== null && !isIsoDate(row.balance_since)) throw new DomainError('backup.damaged');
+  }
+  // Restoring replaces everything, so an empty file would silently wipe the account. Wallets alone don't count:
+  // every account has its main wallet.
+  if ((['Categories', 'Transactions', 'Moves'] as const).every((table) => (b.tables![table]?.length ?? 0) === 0)) throw new DomainError('backup.empty');
   return { ...b, prefs: b.prefs && typeof b.prefs === 'object' ? b.prefs : {} } as BackupFile;
 }
 
@@ -140,15 +156,18 @@ function restoreError(error: { message: string; code?: string }, status?: number
  * nothing changes and `backup.damaged` is thrown. The bell is cleared (§3). Unknown columns are ignored.
  */
 export async function replaceAllData(db: Db, backup: BackupFile): Promise<void> {
+  // A file without wallets (schemaVersion ≤ 4) gives NULL: everything lands in a new main wallet.
   const { error, status } = await db.rpc('replace_all_data', {
     p_categories: (backup.tables.Categories ?? []) as unknown as Json,
     p_transactions: (backup.tables.Transactions ?? []) as unknown as Json,
+    p_wallets: (backup.tables.Wallets ?? null) as unknown as Json,
+    p_moves: (backup.tables.Moves ?? null) as unknown as Json,
   });
   if (error) throw restoreError(error, status);
 }
 
 /** DEV ONLY (the dev gear's "Nuke", §12): empties the signed-in account — every category, transaction and bell message. */
 export async function deleteAllData(db: Db): Promise<void> {
-  const { error, status } = await db.rpc('replace_all_data', { p_categories: [], p_transactions: [] });
+  const { error, status } = await db.rpc('replace_all_data', { p_categories: [], p_transactions: [], p_wallets: null, p_moves: null });
   if (error) throw restoreError(error, status);
 }

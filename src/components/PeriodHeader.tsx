@@ -12,8 +12,8 @@ import { spacing } from '@/theme/themes';
 import { formatPeriodName, formatPeriodRange } from '@/utils/format';
 
 interface PeriodHeaderProps {
-  /** Small line above the period (the app name on Home, the screen name on Charts). */
-  caption: string;
+  /** Small line above the period: a text, or (since 0.7.0) the wallet switcher on Home and Charts. */
+  caption: ReactNode;
   /** Buttons on the right (bell, settings). */
   right?: ReactNode;
 }
@@ -34,9 +34,13 @@ export function PeriodHeader({ caption, right }: PeriodHeaderProps) {
   return (
     <View style={styles.topBar}>
       <View style={{ flexShrink: 1 }}>
-        <AppText variant="caption" tone="muted">
-          {caption}
-        </AppText>
+        {typeof caption === 'string' ? (
+          <AppText variant="caption" tone="muted">
+            {caption}
+          </AppText>
+        ) : (
+          caption
+        )}
         <Touchable
           onPress={() => setPicking(true)}
           accessibilityRole="button"

@@ -33,14 +33,16 @@ import { showAlert } from '@/store/useDialogStore';
 import { showToast } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing, type Theme } from '@/theme/themes';
-import { CATEGORY_KINDS, type CategoryKind, type Id, type TransactionWithCategory } from '@/types/models';
+import { CATEGORY_KINDS, type CategoryKind, type Id, type Move, type TransactionWithCategory, type Wallet } from '@/types/models';
 import { categoryName } from '@/utils/categoryNames';
 import { errorAlert } from '@/utils/errorMessage';
 import { formatDayLabel, formatPeriodName, localDayKey, parseDayKey, periodLastDay, periodRange, periodStart } from '@/utils/format';
-import { DEFAULT_CURRENCY, currencySymbol, formatMoney, formatQuickAmount } from '@/utils/money';
+import { DEFAULT_CURRENCY, currencySymbol, formatMoney, formatQuickAmount, maskMoney } from '@/utils/money';
 import { SEARCH_RANGE_CHOICES } from '@/utils/searchRange';
-import { groupByDay, summarize, totalsByCurrency, type PeriodSummary } from '@/utils/summary';
-import { unlessGone } from '@/db/errors';
+import { groupByDay, moveTotals, summarize, totalsByCurrency, withMoves, withMovesByDay, type PeriodSummary } from '@/utils/summary';
+import { useWallets, type WalletsState } from '@/hooks/useWallets';
+import { createMove, deleteMove, listMoves } from '@/db/walletsRepository';
+import { DomainError, unlessGone } from '@/db/errors';
 
 const currency = DEFAULT_CURRENCY;
 const invalidate = () => useAppStore.getState().invalidateData();
@@ -67,15 +69,39 @@ export function WideHome() {
   const { key, isCurrent } = useSelectedPeriod();
   useHideAmountsOnLeave();
 
-  const load = useCallback((db: Db) => listTransactions(db, periodRange(key, startDay)), [key, startDay]);
-  const { data, error, reload } = useDbQuery(load);
-  const rows = useMemo(() => data ?? [], [data]);
-  const summary = useMemo(() => summarize(rows, currency, { key, startDay }), [rows, key, startDay]);
+  // The wallet shown (0.7.0): chosen in the panel on the left; reads wait until the wallets are known.
+  const wallets = useWallets();
+  const { walletId, ready } = wallets;
+  const countMoves = useAppStore((s) => s.countMoves);
+  const load = useCallback(
+    async (db: Db) => {
+      if (!ready) return undefined;
+      const range = periodRange(key, startDay);
+      const [rows, moves] = await Promise.all([listTransactions(db, { ...range, walletId }), listMoves(db, { ...range, walletId })]);
+      return { rows, moves };
+    },
+    [key, startDay, walletId, ready],
+  );
+  const { data: read, error, reload } = useDbQuery(load);
+  const data = read?.rows;
+  const rows = useMemo(() => read?.rows ?? [], [read]);
+  const moves = useMemo(() => read?.moves ?? [], [read]);
+  const moved = useMemo(() => moveTotals(moves, walletId ?? null), [moves, walletId]);
+  const summary = useMemo(() => {
+    const plain = summarize(rows, currency, { key, startDay });
+    return countMoves && walletId ? withMoves(plain, moved) : plain;
+  }, [rows, key, startDay, countMoves, walletId, moved]);
+  const balance = walletId ? (wallets.balances.get(walletId) ?? 0) : wallets.total;
+  const nameOf = (id: Id) => {
+    const w = wallets.wallets.find((x) => x.id === id);
+    return w ? wallets.name(w) : t('wallet.main');
+  };
 
-  const search = useTransactionSearch(key, startDay, { panel: true });
+  const search = useTransactionSearch(key, startDay, { panel: true, walletId });
   const results = search.results;
   const shownRows = useMemo(() => (search.filtered ? (results ?? []) : rows), [search.filtered, results, rows]);
-  const days = useMemo(() => groupByDay(shownRows, currency), [shownRows]);
+  // Transactions by day with the period's moves on their days (not while filtering: the filters find transactions).
+  const days = useMemo(() => withMovesByDay(groupByDay(shownRows, currency), search.filtered ? [] : moves), [shownRows, search.filtered, moves]);
   const resultsSpent = useMemo(() => (results ? (totalsByCurrency(results).get(currency)?.spent ?? 0) : 0), [results]);
   const actions = useTransactionActions();
   const amountRef = useRef<TextInputInstance>(null);
@@ -84,12 +110,12 @@ export function WideHome() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <FilterPanel search={search} />
+      <FilterPanel search={search} wallets={wallets} />
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.main} keyboardShouldPersistTaps="handled">
         <View style={styles.column}>
           <PeriodHeader
-            caption={BRAND.name}
+            caption={wallets.isAll ? t('wallet.all') : wallets.current ? wallets.name(wallets.current) : BRAND.name}
             right={
               <>
                 <NotificationBell />
@@ -110,18 +136,35 @@ export function WideHome() {
           {search.filtered ? (
             <ResultsCard count={results?.length ?? null} spent={resultsSpent} />
           ) : (
-            <SummaryCard summary={summary} caption={caption} />
+            <SummaryCard
+              summary={summary}
+              caption={caption}
+              balance={balance}
+              moveLine={
+                walletId
+                  ? !countMoves && (moved.in || moved.out)
+                    ? { in: moved.in, out: moved.out }
+                    : null
+                  : moved.between
+                    ? { between: moved.between }
+                    : null
+              }
+            />
           )}
 
-          <QuickEntry amountRef={amountRef} />
+          <QuickEntry amountRef={amountRef} wallets={wallets} />
 
           <View style={styles.table} accessibilityRole="list">
             {days.map((day) => (
               <View key={day.date.toISOString()}>
                 <DayHeader date={day.date} spent={day.spent} income={day.income} />
-                {day.items.map((item) => (
-                  <Row key={String(item.id)} item={item} actions={actions} />
-                ))}
+                {day.entries.map((entry) =>
+                  entry.kind === 'tx' ? (
+                    <Row key={entry.tx.id} item={entry.tx} actions={actions} walletLabel={wallets.isAll ? nameOf(entry.tx.wallet_id) : undefined} />
+                  ) : (
+                    <MoveTableRow key={`move:${entry.move.id}`} move={entry.move} walletId={walletId ?? null} nameOf={nameOf} />
+                  ),
+                )}
               </View>
             ))}
             {search.filtered && results && results.length === 0 ? (
@@ -171,7 +214,18 @@ const BIG = { fontSize: 30, lineHeight: 38 } as const;
  * side by side; then Left (only with income, calm when over), Daily average and Transactions. The eye and Details
  * on the top right, as on the phone.
  */
-function SummaryCard({ summary: s, caption }: { summary: PeriodSummary; caption: string }) {
+function SummaryCard({
+  summary: s,
+  caption,
+  balance,
+  moveLine,
+}: {
+  summary: PeriodSummary;
+  caption: string;
+  balance: number;
+  /** What moved this period (shown when moves aren't counted, or between all wallets). */
+  moveLine: { in: number; out: number } | { between: number } | null;
+}) {
   const { theme } = useTheme();
   const c = theme.colors;
   const { t, tp } = useT();
@@ -207,6 +261,7 @@ function SummaryCard({ summary: s, caption }: { summary: PeriodSummary; caption:
         accessible
         accessibilityLabel={[
           caption,
+          `${t('home.summary.balance')}: ${spoken(balance, s.currency)}`,
           `${t('home.summary.spent')}: ${spoken(s.spent, s.currency)}`,
           `${t('home.summary.income')}: ${spoken(s.income, s.currency)}`,
           s.income > 0
@@ -220,6 +275,12 @@ function SummaryCard({ summary: s, caption }: { summary: PeriodSummary; caption:
           .join('. ')}
         style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: spacing.xl, rowGap: spacing.md }}
       >
+        <Stat label={t('home.summary.balance')} big>
+          <AmountText variant="display" style={BIG} numberOfLines={1}>
+            {(f) => (balance < 0 ? `\u2212${f(-balance, s.currency)}` : f(balance, s.currency))}
+          </AmountText>
+        </Stat>
+        <Divider />
         <Stat label={t('home.summary.spent')} big>
           <AmountText variant="display" tone="accent" style={BIG} numberOfLines={1}>
             {(f) => f(s.spent, s.currency)}
@@ -251,6 +312,15 @@ function SummaryCard({ summary: s, caption }: { summary: PeriodSummary; caption:
           </Stat>
         </View>
       </View>
+      {moveLine ? (
+        <AmountText variant="caption" tone="muted">
+          {(f) =>
+            'between' in moveLine
+              ? t('move.line.all', { amount: f(moveLine.between, s.currency) })
+              : t('move.line', { in: f(moveLine.in, s.currency), out: f(moveLine.out, s.currency) })
+          }
+        </AmountText>
+      ) : null}
     </Card>
   );
 }
@@ -311,12 +381,19 @@ function fieldStyle(theme: Theme, focused: boolean, missing = false): CSSPropert
  * and empties the amount and the note, with the cursor back in the amount. Missing parts: the field gets the
  * focus and a calm line says what to do, as on the phone.
  */
-function QuickEntry({ amountRef }: { amountRef: React.RefObject<TextInputInstance | null> }) {
+function QuickEntry({ amountRef, wallets }: { amountRef: React.RefObject<TextInputInstance | null>; wallets: WalletsState }) {
   const { theme } = useTheme();
   const c = theme.colors;
   const translator = useT();
   const { t, lang } = translator;
   const [kind, setKind] = useState<CategoryKind>('EXPENSE');
+  // Move money between wallets (0.7.0): the third choice, with two wallets instead of a category.
+  const [move, setMove] = useState(false);
+  const [pickedWallet, setPickedWallet] = useState<Id | null>(null);
+  const [pickedTo, setPickedTo] = useState<Id | null>(null);
+  const walletId = pickedWallet ?? wallets.current?.id ?? wallets.main?.id ?? null;
+  const toWalletId = pickedTo && pickedTo !== walletId ? pickedTo : (wallets.wallets.find((w) => w.id !== walletId)?.id ?? null);
+  const canMove = wallets.wallets.length > 1;
   const [digits, setDigits] = useState('');
   const [categoryId, setCategoryId] = useState<Id | null>(null);
   const [note, setNote] = useState('');
@@ -348,6 +425,43 @@ function QuickEntry({ amountRef }: { amountRef: React.RefObject<TextInputInstanc
 
   if ((missing === 'amount' && amount > 0) || (missing === 'category' && category !== null)) setMissing(null);
 
+  const saveMove = async () => {
+    if (!walletId || !toWalletId || walletId === toWalletId) {
+      const { title, message } = errorAlert(new DomainError('move.sameWallet'), translator);
+      showAlert(title, message);
+      return;
+    }
+    setBusy(true);
+    const now = new Date();
+    try {
+      const id = await createMove(db, {
+        fromWalletId: walletId,
+        toWalletId,
+        amount,
+        note,
+        occurredAt: new Date(day.getFullYear(), day.getMonth(), day.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()).toISOString(),
+      });
+      invalidate();
+      const nameOf = (wid: Id) => wallets.name(wallets.wallets.find((w) => w.id === wid) ?? { name: null });
+      showToast({
+        message: t('toast.move.added', { amount: formatMoney(amount, currency), from: nameOf(walletId), to: nameOf(toWalletId) }),
+        actionLabel: t('common.undo'),
+        onAction: async () => {
+          await deleteMove(db, id).catch(unlessGone('move.notFound'));
+          invalidate();
+        },
+      });
+      setDigits('');
+      setNote('');
+      amountRef.current?.focus();
+    } catch (e) {
+      const { title, message } = errorAlert(e, translator);
+      showAlert(title, message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const save = async () => {
     if (busy) return;
     if (amount === 0) {
@@ -355,6 +469,7 @@ function QuickEntry({ amountRef }: { amountRef: React.RefObject<TextInputInstanc
       amountRef.current?.focus();
       return;
     }
+    if (move) return saveMove();
     if (!category) {
       setMissing('category');
       selectRef.current?.focus();
@@ -368,6 +483,7 @@ function QuickEntry({ amountRef }: { amountRef: React.RefObject<TextInputInstanc
         amount,
         currency,
         categoryId: category.id,
+        walletId: walletId ?? undefined,
         note,
         occurredAt: new Date(day.getFullYear(), day.getMonth(), day.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()).toISOString(),
       });
@@ -404,11 +520,16 @@ function QuickEntry({ amountRef }: { amountRef: React.RefObject<TextInputInstanc
         <AppText variant="title" style={{ flex: 1 }}>
           {t('screen.newTransaction')}
         </AppText>
-        <View style={{ width: 220 }}>
-          <SegmentedControl
-            options={CATEGORY_KINDS.map((k) => ({ value: k, label: t(`kind.${k}`) }))}
-            value={kind}
+        <View style={{ width: canMove ? 300 : 220 }}>
+          <SegmentedControl<CategoryKind | 'MOVE'>
+            options={[...CATEGORY_KINDS, ...(canMove ? (['MOVE'] as const) : [])].map((k) => ({ value: k, label: t(`kind.${k}`) }))}
+            value={move ? 'MOVE' : kind}
             onChange={(k) => {
+              if (k === 'MOVE') {
+                setMove(true);
+                return;
+              }
+              setMove(false);
               if (k === kind) return;
               setKind(k);
               setCategoryId(null);
@@ -437,57 +558,102 @@ function QuickEntry({ amountRef }: { amountRef: React.RefObject<TextInputInstanc
             }
             autoFocus
           />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-            {/* The browser's own list (keyboard: type a letter to jump), drawn without its arrow; TangTu's chevron
-              instead, and the chosen category's badge inside the field (0.6.2). */}
-            <View style={{ width: 210, justifyContent: 'center' }}>
-              <select
-                ref={selectRef}
-                aria-label={t('tx.category')}
-                value={category ? String(category.id) : ''}
-                onChange={(e) => setCategoryId(e.target.value || null)}
-                onKeyDown={onEnter}
-                onFocus={() => setFocus('category')}
-                onBlur={() => setFocus(null)}
-                style={{
-                  ...fieldStyle(theme, focus === 'category', missing === 'category'),
-                  width: '100%',
-                  paddingLeft: category ? 50 : 14,
-                  paddingRight: 36,
-                  appearance: 'none',
-                  WebkitAppearance: 'none',
-                  MozAppearance: 'none',
-                  cursor: 'pointer',
-                  color: category ? c.text : c.textMuted,
-                }}
-              >
-                <option value="" disabled style={{ backgroundColor: c.surface, color: c.textMuted }}>
-                  {t('wide.entry.category')}
-                </option>
-                {categories.map((cat) => (
-                  <option key={String(cat.id)} value={String(cat.id)} style={{ backgroundColor: c.surface, color: c.text }}>
-                    {categoryName(cat, lang)}
-                  </option>
-                ))}
-              </select>
-              {category ? (
-                <View pointerEvents="none" style={{ position: 'absolute', left: 12 }}>
-                  <CategoryBadge icon={category.icon} tint={category.tint} size={28} />
-                </View>
-              ) : null}
-              <View pointerEvents="none" style={{ position: 'absolute', right: 12 }}>
-                <Icon name="chevron-down" size={16} color={c.textMuted} />
-              </View>
-            </View>
-            <Button
-              size="sm"
-              kind="soft"
-              icon="add"
-              label={t('tx.newCategory')}
-              accessibilityLabel={t('screen.newCategory')}
-              onPress={() => router.push({ pathname: '/category/edit', params: { kind, pick: '1' } })}
+          {move || canMove ? (
+            <WalletSelect
+              label={move ? t('move.from') : kind === 'INCOME' ? t('tx.wallet.into') : t('tx.wallet.payFrom')}
+              wallets={wallets.wallets}
+              value={walletId}
+              onChange={(id) => {
+                setPickedWallet(id);
+                if (id === toWalletId) setPickedTo(walletId);
+              }}
+              nameOf={wallets.name}
+              onEnter={onEnter}
             />
-          </View>
+          ) : null}
+          {move ? (
+            <>
+              <Touchable
+                onPress={() => {
+                  setPickedWallet(toWalletId);
+                  setPickedTo(walletId);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('move.swap')}
+                style={({ pressed }) => ({
+                  width: 40,
+                  height: 40,
+                  borderRadius: 20,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: c.primary,
+                  opacity: pressed ? 0.8 : 1,
+                })}
+              >
+                <Icon name="swap-horizontal" size={20} color={c.onPrimary} />
+              </Touchable>
+              <WalletSelect
+                label={t('move.to')}
+                wallets={wallets.wallets.filter((w) => w.id !== walletId)}
+                value={toWalletId}
+                onChange={setPickedTo}
+                nameOf={wallets.name}
+                onEnter={onEnter}
+              />
+            </>
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+              {/* The browser's own list (keyboard: type a letter to jump), drawn without its arrow; TangTu's chevron
+              instead, and the chosen category's badge inside the field (0.6.2). */}
+              <View style={{ width: 210, justifyContent: 'center' }}>
+                <select
+                  ref={selectRef}
+                  aria-label={t('tx.category')}
+                  value={category ? String(category.id) : ''}
+                  onChange={(e) => setCategoryId(e.target.value || null)}
+                  onKeyDown={onEnter}
+                  onFocus={() => setFocus('category')}
+                  onBlur={() => setFocus(null)}
+                  style={{
+                    ...fieldStyle(theme, focus === 'category', missing === 'category'),
+                    width: '100%',
+                    paddingLeft: category ? 50 : 14,
+                    paddingRight: 36,
+                    appearance: 'none',
+                    WebkitAppearance: 'none',
+                    MozAppearance: 'none',
+                    cursor: 'pointer',
+                    color: category ? c.text : c.textMuted,
+                  }}
+                >
+                  <option value="" disabled style={{ backgroundColor: c.surface, color: c.textMuted }}>
+                    {t('wide.entry.category')}
+                  </option>
+                  {categories.map((cat) => (
+                    <option key={String(cat.id)} value={String(cat.id)} style={{ backgroundColor: c.surface, color: c.text }}>
+                      {categoryName(cat, lang)}
+                    </option>
+                  ))}
+                </select>
+                {category ? (
+                  <View pointerEvents="none" style={{ position: 'absolute', left: 12 }}>
+                    <CategoryBadge icon={category.icon} tint={category.tint} size={28} />
+                  </View>
+                ) : null}
+                <View pointerEvents="none" style={{ position: 'absolute', right: 12 }}>
+                  <Icon name="chevron-down" size={16} color={c.textMuted} />
+                </View>
+              </View>
+              <Button
+                size="sm"
+                kind="soft"
+                icon="add"
+                label={t('tx.newCategory')}
+                accessibilityLabel={t('screen.newCategory')}
+                onPress={() => router.push({ pathname: '/category/edit', params: { kind, pick: '1' } })}
+              />
+            </View>
+          )}
         </View>
         <View style={{ flex: 1, minWidth: 480, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           <TextField
@@ -496,7 +662,7 @@ function QuickEntry({ amountRef }: { amountRef: React.RefObject<TextInputInstanc
             onChangeText={setNote}
             onSubmitEditing={() => void save()}
             maxLength={NOTE_MAX_LENGTH}
-            placeholder={t('tx.note.placeholder')}
+            placeholder={move ? t('move.note.placeholder') : t('tx.note.placeholder')}
             accessibilityLabel={t('tx.note')}
           />
           <input
@@ -513,7 +679,7 @@ function QuickEntry({ amountRef }: { amountRef: React.RefObject<TextInputInstanc
             style={{ ...fieldStyle(theme, focus === 'day'), width: 160 }}
           />
           <Button
-            label={t('common.save')}
+            label={move ? t('move.save') : t('common.save')}
             icon="checkmark"
             onPress={() => void save()}
             loading={busy}
@@ -523,13 +689,17 @@ function QuickEntry({ amountRef }: { amountRef: React.RefObject<TextInputInstanc
       </View>
       <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">
         {/* No categories yet (a new account starts with none, §7.3): say how to add one straight away, not only after Save. */}
-        {active !== undefined && categories.length === 0
-          ? t('tx.noCategories')
-          : missing === 'amount'
+        {move
+          ? missing === 'amount'
             ? t('tx.amount.needed')
-            : missing === 'category'
-              ? t('tx.category.needed')
-              : t('wide.entry.hint')}
+            : t('move.hint')
+          : active !== undefined && categories.length === 0
+            ? t('tx.noCategories')
+            : missing === 'amount'
+              ? t('tx.amount.needed')
+              : missing === 'category'
+                ? t('tx.category.needed')
+                : t('wide.entry.hint')}
       </AppText>
     </Card>
   );
@@ -577,7 +747,15 @@ function DayHeader({ date, spent, income }: { date: Date; spent: number; income:
 }
 
 /** One transaction: time · category · note · amount · Again, Edit, Delete. The row itself opens the editor. */
-function Row({ item, actions }: { item: TransactionWithCategory; actions: ReturnType<typeof useTransactionActions> }) {
+function Row({
+  item,
+  actions,
+  walletLabel,
+}: {
+  item: TransactionWithCategory;
+  actions: ReturnType<typeof useTransactionActions>;
+  walletLabel?: string;
+}) {
   const { theme } = useTheme();
   const c = theme.colors;
   const { t, lang } = useT();
@@ -621,9 +799,16 @@ function Row({ item, actions }: { item: TransactionWithCategory; actions: Return
         </AppText>
         <View style={{ width: 220, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           <CategoryBadge icon={item.category.icon} tint={item.category.tint} size={26} dimmed={item.category.archived_at !== null} />
-          <AppText variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {name}
-          </AppText>
+          <View style={{ flexShrink: 1 }}>
+            <AppText variant="label" numberOfLines={1}>
+              {name}
+            </AppText>
+            {walletLabel ? (
+              <AppText variant="caption" tone="muted" numberOfLines={1}>
+                {walletLabel}
+              </AppText>
+            ) : null}
+          </View>
         </View>
         <AppText tone="muted" numberOfLines={1} style={{ flex: 1 }}>
           {item.note}
@@ -644,7 +829,7 @@ function Row({ item, actions }: { item: TransactionWithCategory; actions: Return
 // ---------------------------------------------------------------------------
 
 /** The filters, always on the left (§13.9): search text, the date choices (with two day fields for "Pick dates"), categories. */
-function FilterPanel({ search }: { search: TransactionSearch }) {
+function FilterPanel({ search, wallets }: { search: TransactionSearch; wallets: WalletsState }) {
   const { theme } = useTheme();
   const c = theme.colors;
   const { t, lang } = useT();
@@ -709,6 +894,7 @@ function FilterPanel({ search }: { search: TransactionSearch }) {
       contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.lg + insets.top, gap: spacing.lg }}
       keyboardShouldPersistTaps="handled"
     >
+      <WalletList wallets={wallets} />
       <AppText variant="title">{t('wide.filters')}</AppText>
       <TextField
         value={search.text}
@@ -771,6 +957,210 @@ function FilterPanel({ search }: { search: TransactionSearch }) {
 
       {search.filtered ? <Button label={t('wide.filters.clear')} kind="soft" size="sm" icon="close" onPress={search.reset} /> : null}
     </ScrollView>
+  );
+}
+
+/**
+ * The wallets, at the top of the left panel (0.7.0, §4): each with its balance, the shown one marked, "All wallets"
+ * at the bottom, then Add and Manage. The eye reveals only the shown wallet's balance — every one while "All
+ * wallets" is shown (owner).
+ */
+function WalletList({ wallets }: { wallets: WalletsState }) {
+  const { theme } = useTheme();
+  const c = theme.colors;
+  const { t } = useT();
+  const { visible } = useAmounts();
+  const shown = (amount: number, reveal: boolean) => {
+    const f = visible && reveal ? formatMoney : maskMoney;
+    return amount < 0 ? `−${f(-amount, currency)}` : f(amount, currency);
+  };
+  const row = (key: string, on: boolean, name: string, badge: React.ReactNode, amount: number, onPress: () => void) => (
+    <Touchable
+      key={key}
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={name}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
+        minHeight: 44,
+        paddingHorizontal: spacing.sm,
+        borderRadius: radius.sm,
+        backgroundColor: on ? c.track : 'transparent',
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      {badge}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <AppText variant="label" numberOfLines={1}>
+          {name}
+        </AppText>
+        <AppText variant="caption" tone="muted" numberOfLines={1}>
+          {shown(amount, wallets.isAll || on)}
+        </AppText>
+      </View>
+      {on ? <Icon name="checkmark" size={16} color={c.primaryText} /> : null}
+    </Touchable>
+  );
+  return (
+    <View style={{ gap: 2 }} accessibilityRole="radiogroup" accessibilityLabel={t('wide.wallets')}>
+      <AppText variant="title" style={{ marginBottom: spacing.xs }}>
+        {t('wide.wallets')}
+      </AppText>
+      {wallets.wallets.map((w) =>
+        row(
+          w.id,
+          !wallets.isAll && wallets.current?.id === w.id,
+          wallets.name(w),
+          <CategoryBadge icon={w.icon} tint={w.tint} size={26} />,
+          wallets.balances.get(w.id) ?? 0,
+          () => wallets.select(w.id),
+        ),
+      )}
+      <View style={{ height: 1, marginVertical: spacing.xs, backgroundColor: c.border }} />
+      {row(
+        'all',
+        wallets.isAll,
+        t('wallet.all'),
+        <View style={{ width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.track }}>
+          <Icon name="layers-outline" size={15} color={c.text} />
+        </View>,
+        wallets.total,
+        () => wallets.select('all'),
+      )}
+      <View style={{ flexDirection: 'row', gap: spacing.xs, marginTop: spacing.sm }}>
+        <Button
+          label={t('wallet.add')}
+          icon="add"
+          kind="soft"
+          size="sm"
+          style={{ flex: 1, paddingHorizontal: spacing.sm }}
+          onPress={() => router.push('/wallet/edit')}
+        />
+        <Button
+          label={t('wallet.manage')}
+          kind="ghost"
+          size="sm"
+          style={{ flex: 1, paddingHorizontal: spacing.sm }}
+          onPress={() => router.push('/wallets')}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** A wallet field in the quick entry: the browser's own list, drawn like the category one (badge, chevron). */
+function WalletSelect({
+  label,
+  wallets,
+  value,
+  onChange,
+  nameOf,
+  onEnter,
+}: {
+  label: string;
+  wallets: readonly Wallet[];
+  value: Id | null;
+  onChange: (id: Id) => void;
+  nameOf: (w: Pick<Wallet, 'name'>) => string;
+  onEnter: (e: KeyboardEvent) => void;
+}) {
+  const { theme } = useTheme();
+  const c = theme.colors;
+  const [focused, setFocused] = useState(false);
+  const chosen = wallets.find((w) => w.id === value) ?? null;
+  return (
+    <View style={{ width: 200, justifyContent: 'center' }}>
+      <select
+        aria-label={label}
+        title={label}
+        value={value ?? ''}
+        onChange={(e) => e.target.value && onChange(e.target.value)}
+        onKeyDown={onEnter}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={{
+          ...fieldStyle(theme, focused),
+          width: '100%',
+          paddingLeft: chosen ? 50 : 14,
+          paddingRight: 36,
+          appearance: 'none',
+          WebkitAppearance: 'none',
+          MozAppearance: 'none',
+          cursor: 'pointer',
+        }}
+      >
+        {wallets.map((w) => (
+          <option key={w.id} value={w.id} style={{ backgroundColor: c.surface, color: c.text }}>
+            {nameOf(w)}
+          </option>
+        ))}
+      </select>
+      {chosen ? (
+        <View pointerEvents="none" style={{ position: 'absolute', left: 12 }}>
+          <CategoryBadge icon={chosen.icon} tint={chosen.tint} size={28} />
+        </View>
+      ) : null}
+      <View pointerEvents="none" style={{ position: 'absolute', right: 12 }}>
+        <Icon name="chevron-down" size={16} color={c.textMuted} />
+      </View>
+    </View>
+  );
+}
+
+/** A move in the table (0.7.0): time · "Moved to …" (or from) · note · amount; opens the move's editor. */
+function MoveTableRow({ move, walletId, nameOf }: { move: Move; walletId: Id | null; nameOf: (id: Id) => string }) {
+  const { theme } = useTheme();
+  const c = theme.colors;
+  const { t } = useT();
+  const out = walletId !== null && move.from_wallet_id === walletId;
+  const into = walletId !== null && move.to_wallet_id === walletId;
+  const title = out
+    ? t('move.row.to', { name: nameOf(move.to_wallet_id) })
+    : into
+      ? t('move.row.from', { name: nameOf(move.from_wallet_id) })
+      : `${nameOf(move.from_wallet_id)} \u2192 ${nameOf(move.to_wallet_id)}`;
+  const amount = (out ? '\u2212' : into ? '+' : '') + formatMoney(move.amount, currency);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: c.border }}>
+      <Touchable
+        onPress={() => router.push({ pathname: '/move/[id]', params: { id: move.id } })}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, ${move.note ? `${move.note}, ` : ''}${amount}`}
+        style={({ pressed }) => ({
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.md,
+          paddingVertical: spacing.sm,
+          paddingLeft: spacing.lg,
+          paddingRight: spacing.sm + 96,
+          backgroundColor: pressed ? c.track : 'transparent',
+        })}
+      >
+        <AppText variant="caption" tone="muted" style={{ width: 44 }}>
+          {formatTime(new Date(move.occurred_at))}
+        </AppText>
+        <View style={{ width: 220, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <View
+            style={{ width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.tints.sky.fill }}
+          >
+            <Icon name="swap-vertical-outline" size={15} color={theme.tints.sky.ink} />
+          </View>
+          <AppText variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {title}
+          </AppText>
+        </View>
+        <AppText tone="muted" numberOfLines={1} style={{ flex: 1 }}>
+          {move.note}
+        </AppText>
+        <AppText variant="heading" tone={into ? 'success' : out ? 'default' : 'muted'} style={{ width: 150, textAlign: 'right' }}>
+          {amount}
+        </AppText>
+      </Touchable>
+    </View>
   );
 }
 

@@ -62,6 +62,7 @@ describe('transactions', () => {
       amount: 8_500_000,
       currency: 'XYZ',
       category_id: testId(2),
+      wallet_id: testId(3),
       note: '',
       occurred_at: '2026-11-25T09:00:00+07:00',
       created_at: '2026-11-25T02:00:00+00:00',

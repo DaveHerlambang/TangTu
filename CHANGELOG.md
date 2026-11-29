@@ -5,6 +5,39 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.7.0 — 2026-11-29
+
+Wallets. MINOR: a new capability that changes what Home's numbers mean.
+
+**NEW**
+- **Wallets**: several per account (bank, savings, cash…), each with a name, icon, colour and a required starting
+  balance (0 is fine) counted from a chosen day. The app opens on the main wallet; the period header's caption is
+  the wallet switcher (a vertical sheet with each balance, **All wallets** at the bottom, Add and Manage).
+  Home, Charts, a category, a day and search follow the shown wallet.
+- **Move money**: a third kind (Expense | Income | Move) with From · swap · To and the balance after, plus a
+  "Move money" button on Home; Undo; moves appear on their days and open their own editor.
+- **Balance** at the top of the summary card; a line with what moved this period.
+- **Manage wallets** (Settings → Wallets): edit, add, archive / restore (a used wallet is archived, an unused one
+  can be deleted; the main one stays), and **Count moves** (off by default).
+- Wide web layout: wallets at the top of the left panel, balances hidden behind the eye (it reveals only the shown
+  wallet, or all on All wallets), Balance in the summary card, Move in quick entry, moves in the table.
+
+**CHANGED**
+- Moves are not spending or income unless Count moves is on.
+- Backups are `schemaVersion` 5 (wallets, moves, each transaction's wallet); older backups restore into the main
+  wallet. A 0.7.0 backup can't be restored by 0.6.x.
+
+**UNDER THE HOOD**
+- Migration `20261129000000_wallets.sql`: `wallets`, `moves` (RLS, same-account foreign keys),
+  `transactions.wallet_id` backfilled to a main wallet, a trigger so older apps still save, `ensure_main_wallet`,
+  `wallet_balances`, `search_wallet_transactions`, `replace_all_data` with wallets and moves (the old signature
+  forwards to it). **Apply it to the Supabase project (after a backup) before using 0.7.0.**
+- `walletsRepository`, `useWallets`, `WalletSheet`, `WalletSwitcher`, `MoveRow`; `withMoves`, `moveTotals`,
+  `withMovesByDay` in `summary.ts`.
+- Tests: 199 (schema on PGlite, wallet rules, backup v5).
+
+---
+
 ## 0.6.7 — 2026-11-29
 
 **CHANGED**

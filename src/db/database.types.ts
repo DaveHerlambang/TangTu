@@ -1,6 +1,6 @@
 /**
  * The online schema's types (supabase/migrations), in the shape `supabase gen types typescript` writes.
- * Written by hand for 0.5.0; regenerate with the CLI against the development project when the schema changes
+ * Written by hand for 0.5.0 (wallets and moves added by hand in 0.7.0); regenerate with the CLI against the development project when the schema changes
  * (`npx supabase gen types typescript --project-id <ref> --schema public`), and keep the two in step.
  */
 type CategoryRow = {
@@ -23,6 +23,33 @@ type TransactionRow = {
   amount: number;
   currency: string;
   category_id: string;
+  wallet_id: string;
+  note: string;
+  occurred_at: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type WalletRow = {
+  id: string;
+  user_id: string;
+  name: string | null;
+  is_main: boolean;
+  icon: string;
+  tint: string;
+  position: number;
+  start_balance: number;
+  balance_since: string | null;
+  archived_at: string | null;
+  created_at: string;
+};
+
+type MoveRow = {
+  id: string;
+  user_id: string;
+  from_wallet_id: string;
+  to_wallet_id: string;
+  amount: number;
   note: string;
   occurred_at: string;
   created_at: string;
@@ -55,7 +82,7 @@ export type Database = {
       };
       transactions: {
         Row: TransactionRow;
-        Insert: Optional<TransactionRow, 'id' | 'user_id' | 'currency' | 'note' | 'created_at' | 'updated_at'>;
+        Insert: Optional<TransactionRow, 'id' | 'user_id' | 'currency' | 'note' | 'wallet_id' | 'created_at' | 'updated_at'>;
         Update: Partial<TransactionRow>;
         Relationships: [
           {
@@ -65,6 +92,28 @@ export type Database = {
             referencedRelation: 'categories';
             referencedColumns: ['id', 'user_id', 'kind'];
           },
+          {
+            foreignKeyName: 'transactions_wallet_fkey';
+            columns: ['wallet_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'wallets';
+            referencedColumns: ['id', 'user_id'];
+          },
+        ];
+      };
+      wallets: {
+        Row: WalletRow;
+        Insert: Optional<WalletRow, 'id' | 'user_id' | 'name' | 'is_main' | 'icon' | 'tint' | 'position' | 'start_balance' | 'balance_since' | 'archived_at' | 'created_at'>;
+        Update: Partial<WalletRow>;
+        Relationships: [];
+      };
+      moves: {
+        Row: MoveRow;
+        Insert: Optional<MoveRow, 'id' | 'user_id' | 'note' | 'created_at' | 'updated_at'>;
+        Update: Partial<MoveRow>;
+        Relationships: [
+          { foreignKeyName: 'moves_from_fkey'; columns: ['from_wallet_id', 'user_id']; isOneToOne: false; referencedRelation: 'wallets'; referencedColumns: ['id', 'user_id'] },
+          { foreignKeyName: 'moves_to_fkey'; columns: ['to_wallet_id', 'user_id']; isOneToOne: false; referencedRelation: 'wallets'; referencedColumns: ['id', 'user_id'] },
         ];
       };
       activity: {
@@ -98,10 +147,24 @@ export type Database = {
         Returns: TransactionRow[];
         SetofOptions: { from: '*'; to: 'transactions'; isOneToOne: false; isSetofReturn: true };
       };
-      replace_all_data: {
-        Args: { p_categories: Json; p_transactions: Json };
-        Returns: undefined;
+      search_wallet_transactions: {
+        Args: {
+          p_text: string;
+          p_name_ids: string[];
+          p_category_ids: string[];
+          p_start: string | null;
+          p_end: string | null;
+          p_limit: number;
+          p_wallet: string | null;
+        };
+        Returns: TransactionRow[];
+        SetofOptions: { from: '*'; to: 'transactions'; isOneToOne: false; isSetofReturn: true };
       };
+      replace_all_data:
+        | { Args: { p_categories: Json; p_transactions: Json }; Returns: undefined }
+        | { Args: { p_categories: Json; p_transactions: Json; p_wallets: Json; p_moves: Json }; Returns: undefined };
+      ensure_main_wallet: { Args: never; Returns: string };
+      wallet_balances: { Args: never; Returns: { wallet_id: string; balance: number }[] };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

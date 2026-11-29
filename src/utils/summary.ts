@@ -6,7 +6,7 @@
  * default currency. Transactions in other currencies are listed per currency in `others`
  * ("not in totals") until conversion exists.
  */
-import type { Category, Id, TransactionWithCategory } from '@/types/models';
+import type { Category, Id, Move, TransactionWithCategory } from '@/types/models';
 import { localDayKey, periodKey, periodLastDay, periodStart, shiftPeriodKey } from '@/utils/format';
 import { CURRENCIES, type Currency } from '@/utils/money';
 
@@ -95,6 +95,34 @@ export function summarize(
     dailyAverage: days > 0 ? Math.round(main.spent / days) : 0,
     daysCounted: days,
   };
+}
+
+/** Moves seen from one wallet (0.7.0): what came in, what went out; for every wallet, what moved between them. */
+export interface MoveTotals {
+  in: number;
+  out: number;
+  /** Σ of every move (the "All wallets" view: money that only changed wallets). */
+  between: number;
+}
+
+export function moveTotals(moves: readonly Move[], walletId: Id | null): MoveTotals {
+  const totals: MoveTotals = { in: 0, out: 0, between: 0 };
+  for (const m of moves) {
+    totals.between += m.amount;
+    if (walletId !== null && m.to_wallet_id === walletId) totals.in += m.amount;
+    if (walletId !== null && m.from_wallet_id === walletId) totals.out += m.amount;
+  }
+  return totals;
+}
+
+/**
+ * One wallet's summary with its moves counted as spending (out) and income (in): the `countMoves` preference
+ * (§5, off by default). "Left" and the daily average follow; the categories don't (a move has none). Pure.
+ */
+export function withMoves(s: PeriodSummary, m: MoveTotals): PeriodSummary {
+  const spent = s.spent + m.out;
+  const income = s.income + m.in;
+  return { ...s, spent, income, left: income - spent, dailyAverage: s.daysCounted > 0 ? Math.round(spent / s.daysCounted) : 0 };
 }
 
 export interface DayGroup {
@@ -226,4 +254,31 @@ export function trendPoints(rows: readonly TransactionWithCategory[], currency: 
     const s = summarize(buckets.get(key)!, currency, { key, startDay });
     return { key, spent: s.spent, income: s.income };
   });
+}
+
+/** A row of a day's list (0.7.0): a transaction, or a move between wallets. */
+export type DayEntry = { kind: 'tx'; tx: TransactionWithCategory } | { kind: 'move'; move: Move };
+export interface DayEntries extends DayGroup {
+  entries: DayEntry[];
+}
+
+/**
+ * The day groups with moves added on their days (a day with only moves gets its own group). The day's figures stay
+ * the transactions' (a move isn't spending or income). Newest first, inside each day too. Pure.
+ */
+export function withMovesByDay(groups: readonly DayGroup[], moves: readonly Move[]): DayEntries[] {
+  const days: DayEntries[] = groups.map((g) => ({ ...g, entries: g.items.map((tx): DayEntry => ({ kind: 'tx', tx })) }));
+  for (const m of moves) {
+    const date = startOfDay(new Date(m.occurred_at));
+    const key = localDayKey(date);
+    let day = days.find((d) => d.key === key);
+    if (!day) {
+      day = { key, date, items: [], spent: 0, income: 0, entries: [] };
+      days.push(day);
+    }
+    day.entries.push({ kind: 'move', move: m });
+  }
+  const at = (e: DayEntry) => (e.kind === 'tx' ? e.tx.occurred_at : e.move.occurred_at);
+  for (const day of days) day.entries.sort((a, b) => at(b).localeCompare(at(a)));
+  return days.sort((a, b) => b.date.getTime() - a.date.getTime());
 }

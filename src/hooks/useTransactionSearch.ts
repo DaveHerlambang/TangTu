@@ -17,7 +17,11 @@ import { searchRange, type PickedDays, type SearchRangeChoice } from '@/utils/se
  * runs only once a filter differs from the defaults (text, a category, a date other than the shown period) —
  * until then the screen shows its own period list and nothing is read twice.
  */
-export function useTransactionSearch(shownKey: string, startDay: number, { panel = false }: { panel?: boolean } = {}) {
+export function useTransactionSearch(
+  shownKey: string,
+  startDay: number,
+  { panel = false, walletId }: { panel?: boolean; /** Only this wallet's (0.7.0); undefined = every wallet. */ walletId?: Id } = {},
+) {
   const [active, setActive] = useState(false);
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<Id[]>([]);
@@ -33,8 +37,8 @@ export function useTransactionSearch(shownKey: string, startDay: number, { panel
 
   const load = useCallback(
     (db: Db): Promise<TransactionWithCategory[] | null> =>
-      running ? searchTransactions(db, { text: query, nameMatchIds, categoryIds: picked, range: dateRange }) : Promise.resolve(null),
-    [running, query, nameMatchIds, picked, dateRange],
+      running ? searchTransactions(db, { text: query, nameMatchIds, categoryIds: picked, range: dateRange, walletId }) : Promise.resolve(null),
+    [running, query, nameMatchIds, picked, dateRange, walletId],
   );
   const { data, error, reload } = useDbQuery(load);
 

@@ -9,6 +9,7 @@ import { LoadError } from '@/components/LoadError';
 import type { Db } from '@/db/db';
 import { listTransactions } from '@/db/transactionsRepository';
 import { useDbQuery } from '@/hooks/useDbQuery';
+import { useWallets } from '@/hooks/useWallets';
 import { usePeriodSettings } from '@/hooks/usePeriodSettings';
 import { useTransactionActions } from '@/hooks/useTransactionActions';
 import { useT } from '@/i18n';
@@ -32,7 +33,12 @@ export default function DayScreen() {
   const { startDay } = usePeriodSettings();
   const currency = DEFAULT_CURRENCY;
 
-  const load = useCallback((db: Db) => (day ? listTransactions(db, dayRange(day)) : Promise.resolve([])), [day]);
+  // The shown wallet's (0.7.0), like the daily chart it is opened from.
+  const { walletId, ready } = useWallets();
+  const load = useCallback(
+    (db: Db) => (day && ready ? listTransactions(db, { ...dayRange(day), walletId }) : day ? Promise.resolve(undefined) : Promise.resolve([])),
+    [day, walletId, ready],
+  );
   const { data, error, reload } = useDbQuery(load);
   const actions = useTransactionActions();
   const rows = useMemo(() => data ?? [], [data]);

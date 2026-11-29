@@ -17,6 +17,7 @@ import { listTransactions } from '@/db/transactionsRepository';
 import { useDbQuery } from '@/hooks/useDbQuery';
 import { usePeriodSettings, useSelectedPeriod } from '@/hooks/usePeriodSettings';
 import { useSpendTrend } from '@/hooks/useSpendTrend';
+import { useWallets } from '@/hooks/useWallets';
 import { useTransactionActions } from '@/hooks/useTransactionActions';
 import { useT } from '@/i18n';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
@@ -44,15 +45,18 @@ export default function CategoryScreen() {
   const { key, setKey } = useSelectedPeriod();
   const currency = DEFAULT_CURRENCY;
 
+  // The shown wallet's (0.7.0), like Home and Charts.
+  const { walletId, ready } = useWallets();
   const load = useCallback(
     async (db: Db) => {
-      const [category, rows] = await Promise.all([getCategory(db, categoryId), listTransactions(db, periodRange(key, startDay))]);
+      if (!ready) return undefined;
+      const [category, rows] = await Promise.all([getCategory(db, categoryId), listTransactions(db, { ...periodRange(key, startDay), walletId })]);
       return { category, rows };
     },
-    [categoryId, key, startDay],
+    [categoryId, key, startDay, walletId, ready],
   );
   const { data, error, reload } = useDbQuery(load);
-  const { points, current } = useSpendTrend(key, categoryId);
+  const { points, current } = useSpendTrend(key, categoryId, { walletId, ready });
   const actions = useTransactionActions();
 
   const category = data?.category ?? null;

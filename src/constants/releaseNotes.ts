@@ -25,6 +25,60 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.8.0',
+    date: '2026-11-30',
+    en: {
+      summary: 'Amounts up to 999 trillion, four more colours, and paydays at the end of the month.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Amounts can now have up to 15 digits. From a billion up you see the amount in words, like “Rp 125.4 trillion”, with the exact number right under it, so a missing zero stands out.',
+            'Four more colours for your categories: red, lime, indigo and magenta.',
+          ],
+        },
+        {
+          heading: 'fixed',
+          items: [
+            'Long amounts are no longer cut off with “…”. While you type, the number shrinks a little to fit; Home does the same for big totals.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: [
+            'Paid on the last day of the month? In Settings → Month starts on, pick “Last day of the month”: 31 Oct starts November, 30 Nov starts December.',
+            'Settings now shows the dates of your current month or period, so you can see what your choice does.',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Nominal sampai 999 triliun, empat warna baru, dan gajian di akhir bulan.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Nominal sekarang bisa sampai 15 digit. Mulai satu miliar, nominalnya juga ditulis dengan kata, misalnya “Rp 125,4 triliun”, dengan angka lengkap tepat di bawahnya, jadi nol yang kurang langsung kelihatan.',
+            'Empat warna baru untuk kategorimu: merah, hijau limau, nila dan magenta.',
+          ],
+        },
+        {
+          heading: 'fixed',
+          items: [
+            'Angka yang panjang nggak lagi terpotong “…”. Saat mengetik, angkanya mengecil sedikit supaya muat; Beranda juga begitu untuk total yang besar.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: [
+            'Gajian di tanggal terakhir tiap bulan? Di Pengaturan → Bulan mulai tanggal, pilih “Tanggal terakhir tiap bulan”: 31 Okt mulai bulan November, 30 Nov mulai bulan Desember.',
+            'Pengaturan sekarang menunjukkan tanggal bulan atau periodemu yang sedang berjalan, jadi kamu langsung tahu hasil pilihanmu.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.7.2',
     date: '2026-11-29',
     en: {

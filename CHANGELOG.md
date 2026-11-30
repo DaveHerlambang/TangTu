@@ -5,6 +5,41 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.8.0 — 2026-11-30
+
+15-digit amounts, four more category colours, long amounts that fit, and "Last day of the month". MINOR: a new
+capability (amounts up to 999 trillion). **Has a migration: apply it (after a backup) before using 0.8.0.**
+
+**NEW**
+- Amounts up to 15 digits (Rp 999.999.999.999.999; 12 before). From a billion up, the add form shows the amount in
+  words, large ("Rp 125,4 triliun" / "Rp 125.4 trillion"), with the exact number under it; the wide quick entry
+  shows the words under its row.
+- Four more category colours (12): red, lime, indigo and magenta, in the same soft style; the picker is two rows of
+  six around the colour wheel.
+
+**FIXED**
+- A long amount is no longer cut off: in the add form, the 9th digit on turned "Rp 200.000.000.000" into
+  "Rp 200.000.0…" on the web. The "Rp" is smaller and the number steps down (44 → 30 px) to fit the screen, down to
+  320 px wide. Home had the same problem with big totals ("Rp 200.005.89…") and fits them too.
+
+**CHANGED**
+- The start-day sheet has "Last day of the month" under the grid (1–30), for pay on the last day: 31 Oct starts
+  November, 30 Nov starts December. It is start day 31, which always did this; nothing stored changed.
+- The start-day setting explains itself with real dates, in the theme's colour: the button lists the next start
+  days ("Starts 30 Nov, 31 Dec, 31 Jan, 28 Feb…") and the Settings row shows the period in force ("This period:
+  30 Nov – 30 Dec"); the sheet's text is one short line plus a note for days 29 and 30.
+
+**UNDER THE HOOD**
+- `entrySize` / `splitEntry` (money.ts), `fitFontSize` (utils/fitText.ts), `AmountText` fits on the web;
+  `AppText` exports `variantFontSize`; `formatPeriodStarts` (format.ts).
+- Everything an account holds must stay within what JavaScript adds up exactly (Rp 9.007 trillion): a save that
+  would pass it is refused calmly, and so is a backup over it. Migration `20261130000000_money_total.sql`
+  (`account_money_total()`), `moneyRepository`; skipped until the migration is applied.
+- `TINT_PICKER_ORDER` (the picker's layout) apart from `TINT_ORDER` (the order new categories take).
+- `compactAmount`, `formatCompactNumber`, `fitsExactTotal`, `MAX_EXACT_TOTAL` (money.ts). Tests: 217.
+
+---
+
 ## 0.7.2 — 2026-11-29
 
 The README becomes a public project page. PATCH: nothing changes in the app.

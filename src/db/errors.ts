@@ -14,6 +14,8 @@ export type DomainErrorCode =
   | 'backup.newer'
   | 'backup.damaged'
   | 'backup.empty'
+  | 'backup.tooLarge'
+  | 'money.tooLarge'
   | 'backup.noSharing'
   | 'backup.safetyCopy'
   | 'backup.nothingToUndo'

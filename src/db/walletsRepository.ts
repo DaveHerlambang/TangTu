@@ -13,6 +13,7 @@ import { FALLBACK_ICON, isCategoryIcon, type CategoryIcon } from '@/constants/ca
 import type { Database } from '@/db/database.types';
 import { fetchAll, iso, isId, isoOrNull, must, type Db } from '@/db/db';
 import { DomainError } from '@/db/errors';
+import { assertExactTotal } from '@/db/moneyRepository';
 import { NOTE_MAX_LENGTH } from '@/db/transactionsRepository';
 import { TINT_ORDER, type TintKey } from '@/theme/themes';
 import type { Id, Move, Wallet } from '@/types/models';
@@ -51,7 +52,10 @@ export const MOVE_COLUMNS = 'id, from_wallet_id, to_wallet_id, amount, note, occ
 
 /** The main wallet first, then the user's order. */
 export const sortWallets = (list: readonly Wallet[]): Wallet[] =>
-  [...list].sort((a, b) => Number(b.is_main) - Number(a.is_main) || a.position - b.position || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+  [...list].sort(
+    (a, b) =>
+      Number(b.is_main) - Number(a.is_main) || a.position - b.position || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+  );
 
 /** The account's wallets: active only, or archived ones too (Manage wallets). Main first. */
 export async function listWallets(db: Db, { includeArchived = false }: { includeArchived?: boolean } = {}): Promise<Wallet[]> {
@@ -126,10 +130,18 @@ export async function createWallet(db: Db, input: WalletInput): Promise<Id> {
   const all = await listWallets(db, { includeArchived: true });
   if (findWalletClash(name, all)) throw new DomainError('wallet.nameTaken', { name: name ?? '' });
   const position = all.reduce((max, w) => Math.max(max, w.position), 0) + 1;
+  await assertExactTotal(db, cleanStart(input.startBalance));
   const row = must(
     await db
       .from('wallets')
-      .insert({ name, icon: input.icon, tint: input.tint, position, start_balance: cleanStart(input.startBalance), balance_since: input.balanceSince })
+      .insert({
+        name,
+        icon: input.icon,
+        tint: input.tint,
+        position,
+        start_balance: cleanStart(input.startBalance),
+        balance_since: input.balanceSince,
+      })
       .select('id')
       .single(),
   );
@@ -142,6 +154,7 @@ export async function updateWallet(db: Db, id: Id, input: WalletInput): Promise<
   const name = cleanWalletName(input.name, current.is_main);
   const all = await listWallets(db, { includeArchived: true });
   if (findWalletClash(name, all, id)) throw new DomainError('wallet.nameTaken', { name: name ?? '' });
+  await assertExactTotal(db, cleanStart(input.startBalance), current.start_balance);
   must(
     await db
       .from('wallets')
@@ -230,11 +243,20 @@ export function cleanMove(input: MoveInput): { note: string } {
 
 export async function createMove(db: Db, input: MoveInput): Promise<Id> {
   const { note } = cleanMove(input);
+  await assertExactTotal(db, input.amount);
   const now = new Date().toISOString();
   const row = must(
     await db
       .from('moves')
-      .insert({ from_wallet_id: input.fromWalletId, to_wallet_id: input.toWalletId, amount: input.amount, note, occurred_at: input.occurredAt, created_at: now, updated_at: now })
+      .insert({
+        from_wallet_id: input.fromWalletId,
+        to_wallet_id: input.toWalletId,
+        amount: input.amount,
+        note,
+        occurred_at: input.occurredAt,
+        created_at: now,
+        updated_at: now,
+      })
       .select('id')
       .single(),
   );
@@ -249,12 +271,21 @@ export async function getMove(db: Db, id: Id): Promise<Move | null> {
 }
 
 export async function updateMove(db: Db, id: Id, input: MoveInput): Promise<void> {
-  if (!(await getMove(db, id))) throw new DomainError('move.notFound');
+  const before = await getMove(db, id);
+  if (!before) throw new DomainError('move.notFound');
   const { note } = cleanMove(input);
+  await assertExactTotal(db, input.amount, before.amount);
   must(
     await db
       .from('moves')
-      .update({ from_wallet_id: input.fromWalletId, to_wallet_id: input.toWalletId, amount: input.amount, note, occurred_at: input.occurredAt, updated_at: new Date().toISOString() })
+      .update({
+        from_wallet_id: input.fromWalletId,
+        to_wallet_id: input.toWalletId,
+        amount: input.amount,
+        note,
+        occurred_at: input.occurredAt,
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', id),
   );
 }

@@ -37,7 +37,8 @@ import { CATEGORY_KINDS, type CategoryKind, type Id, type Move, type Transaction
 import { categoryName } from '@/utils/categoryNames';
 import { errorAlert } from '@/utils/errorMessage';
 import { formatDayLabel, formatPeriodName, localDayKey, parseDayKey, periodLastDay, periodRange, periodStart } from '@/utils/format';
-import { DEFAULT_CURRENCY, currencySymbol, formatMoney, formatQuickAmount, maskMoney } from '@/utils/money';
+import { DEFAULT_CURRENCY, compactAmount, currencySymbol, formatCompactNumber, formatMoney, formatQuickAmount, maskMoney } from '@/utils/money';
+import { fitFontSize } from '@/utils/fitText';
 import { SEARCH_RANGE_CHOICES } from '@/utils/searchRange';
 import { groupByDay, moveTotals, summarize, totalsByCurrency, withMoves, withMovesByDay, type PeriodSummary } from '@/utils/summary';
 import { useWallets, type WalletsState } from '@/hooks/useWallets';
@@ -47,7 +48,7 @@ import { DomainError, unlessGone } from '@/db/errors';
 const currency = DEFAULT_CURRENCY;
 const invalidate = () => useAppStore.getState().invalidateData();
 /** Rupiah has no decimals; twelve digits is the number pad's limit too (§4). */
-const MAX_DIGITS = 12;
+const MAX_DIGITS = 15;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 /**
@@ -411,6 +412,9 @@ function QuickEntry({ amountRef, wallets }: { amountRef: React.RefObject<TextInp
   const categories = useMemo(() => (active ?? []).filter((cat) => cat.kind === kind), [active, kind]);
   const category = categories.find((cat) => cat.id === categoryId) ?? null;
   const amount = digits ? Number(digits) : 0;
+  // From a billion up (0.8.0): the amount in words under the row, and a smaller font so 15 digits fit the field.
+  const compact = compactAmount(amount);
+  const shownAmount = digits ? formatQuickAmount(amount, currency) : '';
 
   // A category made through "New" is selected when we come back (as in the phone form).
   useFocusEffect(
@@ -544,8 +548,12 @@ function QuickEntry({ amountRef, wallets }: { amountRef: React.RefObject<TextInp
           <TextField
             ref={amountRef}
             style={[{ width: 230, minHeight: FIELD_HEIGHT, borderRadius: radius.md }, missing === 'amount' ? { borderColor: c.primary } : null]}
-            inputStyle={{ fontFamily: fonts.extrabold, fontSize: 24, color: amount === 0 ? c.textMuted : kind === 'INCOME' ? c.success : c.text }}
-            value={digits ? formatQuickAmount(amount, currency) : ''}
+            inputStyle={{
+              fontFamily: fonts.extrabold,
+              fontSize: fitFontSize(shownAmount, 160, 24),
+              color: amount === 0 ? c.textMuted : kind === 'INCOME' ? c.success : c.text,
+            }}
+            value={shownAmount}
             onChangeText={(v) => setDigits(v.replace(/\D/g, '').replace(/^0+/, '').slice(0, MAX_DIGITS))}
             onSubmitEditing={() => void save()}
             inputMode="numeric"
@@ -687,6 +695,11 @@ function QuickEntry({ amountRef, wallets }: { amountRef: React.RefObject<TextInp
           />
         </View>
       </View>
+      {compact ? (
+        <AppText variant="label" style={{ color: c.primaryText }}>
+          {`${currencySymbol(currency)} ${t(`amount.${compact.unit}`, { n: formatCompactNumber(compact.value, lang) })}`}
+        </AppText>
+      ) : null}
       <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">
         {/* No categories yet (a new account starts with none, §7.3): say how to add one straight away, not only after Save. */}
         {move

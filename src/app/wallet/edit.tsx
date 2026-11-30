@@ -243,7 +243,7 @@ export default function WalletEditorScreen() {
           <TextField
             value={startShown}
             onChangeText={(v) => {
-              const digits = v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
+              const digits = v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 15);
               set({ start: /\d/.test(v) ? digits : '' });
             }}
             placeholder={t('wallet.start.placeholder')}

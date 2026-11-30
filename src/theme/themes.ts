@@ -1,8 +1,27 @@
 export type ThemeName = 'sakura' | 'light' | 'matcha' | 'latte' | 'dark' | 'black';
 
-/** Category badge tints (§7.1). Order matters: a new category takes the next one, so neighbours differ. */
-export const TINT_ORDER = ['rose', 'peach', 'amber', 'mint', 'teal', 'sky', 'lavender', 'slate'] as const;
+/**
+ * Category badge tints (§7.1), in the order new categories take them (the next one each time, so neighbours differ):
+ * the first eight, then the four added in 0.8.0. All soft: a pale fill and an icon colour readable on the page too.
+ */
+export const TINT_ORDER = ['rose', 'peach', 'amber', 'mint', 'teal', 'sky', 'lavender', 'slate', 'red', 'lime', 'indigo', 'magenta'] as const;
 export type TintKey = (typeof TINT_ORDER)[number];
+
+/** How the colour picker lays them out (0.8.0): two rows of six around the colour wheel, so neighbours read as a range. */
+export const TINT_PICKER_ORDER: readonly TintKey[] = [
+  'rose',
+  'red',
+  'peach',
+  'amber',
+  'lime',
+  'mint',
+  'teal',
+  'sky',
+  'indigo',
+  'lavender',
+  'magenta',
+  'slate',
+];
 
 /** A badge: the icon is drawn in `ink` on a `fill` square. Ink is ≥ 4.5:1 on its fill and on surface/background. */
 export interface Tint {
@@ -20,6 +39,10 @@ const LIGHT_TINTS: Record<TintKey, Tint> = {
   sky: { fill: '#DDE9FF', ink: '#2F5FCF' },
   lavender: { fill: '#EBE3FB', ink: '#6447BD' },
   slate: { fill: '#E7E9EF', ink: '#545C6C' },
+  red: { fill: '#FFDAD6', ink: '#B8261A' },
+  lime: { fill: '#E5F4BC', ink: '#4A6600' },
+  indigo: { fill: '#DEDFFC', ink: '#3B3AB0' },
+  magenta: { fill: '#F9DAF3', ink: '#9C1FA0' },
 };
 
 /** Shared by the dark themes: Dark, Pitch Black. */
@@ -32,6 +55,10 @@ const DARK_TINTS: Record<TintKey, Tint> = {
   sky: { fill: '#26365A', ink: '#9DB8FF' },
   lavender: { fill: '#352E55', ink: '#C3A6FA' },
   slate: { fill: '#313548', ink: '#B9BFD4' },
+  red: { fill: '#4F2522', ink: '#FF8F85' },
+  lime: { fill: '#354118', ink: '#C6E86B' },
+  indigo: { fill: '#2B2D5E', ink: '#A9AEFF' },
+  magenta: { fill: '#47203F', ink: '#F290E8' },
 };
 
 export interface Theme {

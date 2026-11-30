@@ -148,6 +148,10 @@ export const id = {
   'tint.sky': 'biru langit',
   'tint.lavender': 'lavender',
   'tint.slate': 'abu-abu',
+  'tint.red': 'merah',
+  'tint.lime': 'hijau limau',
+  'tint.indigo': 'nila',
+  'tint.magenta': 'magenta',
 
   'template.food': 'Makan & Minum',
   'template.groceries': 'Belanja Dapur',
@@ -181,6 +185,12 @@ export const id = {
   'error.category.inUse': 'Kategori ini sudah punya transaksi, jadi cuma bisa diarsipkan.',
 
   'error.transaction.amount': 'Isi nominalnya dulu, harus lebih dari nol.',
+  'error.money.tooLarge':
+    'Kalau disimpan, total di akun ini bakal lewat Rp 9.007 triliun, lebih dari yang bisa dihitung TangTu dengan tepat. Nggak ada yang disimpan.',
+  'error.backup.tooLarge':
+    'Total di backup ini lebih dari Rp 9.007 triliun, lebih dari yang bisa dihitung TangTu dengan tepat, jadi nggak bisa dipulihkan. Nggak ada yang diubah.',
+  'amount.billion': '{n} miliar',
+  'amount.trillion': '{n} triliun',
   'error.transaction.category': 'Pilih kategorinya dulu.',
   'error.transaction.notFound': 'Transaksi ini sudah nggak ada.',
 
@@ -374,7 +384,8 @@ export const id = {
   'home.stat.count.hint': 'Gulir ke daftar',
   // Your data: backup / restore (§11)
   'settings.data': 'Data kamu',
-  'settings.data.footer': 'Datamu tersimpan di project Supabase milikmu. Sesekali bikin backup (simpan di Drive atau Files): itu salinan yang kamu pegang sendiri. Waktu memulihkan backup, data kamu yang sekarang disimpan dulu selama {days} hari, jadi bisa dibatalkan.',
+  'settings.data.footer':
+    'Datamu tersimpan di project Supabase milikmu. Sesekali bikin backup (simpan di Drive atau Files): itu salinan yang kamu pegang sendiri. Waktu memulihkan backup, data kamu yang sekarang disimpan dulu selama {days} hari, jadi bisa dibatalkan.',
   'settings.backup': 'Bikin backup',
   'settings.backup.last': 'Backup terakhir: {age}',
   'settings.backup.shareTitle': 'Simpan backup TangTu',
@@ -437,9 +448,14 @@ export const id = {
 
   // Period start day (§3)
   'settings.startDay': 'Bulan mulai tanggal',
-  'settings.startDay.detail': 'Misalnya tanggal gajian',
   'settings.startDay.value': 'Tanggal {day}',
-  'settings.startDay.sheetHint': 'Riwayatmu langsung dikelompokkan ulang ke bulan yang baru; nggak ada yang diubah atau hilang. Tanggal 29–31 jatuh di hari terakhir bulan yang lebih pendek.',
+  'settings.startDay.now.month': 'Bulan ini: {range}',
+  'settings.startDay.now.period': 'Periode ini: {range}',
+  'settings.startDay.last': 'Tanggal terakhir tiap bulan',
+  'settings.startDay.lastShort': 'Akhir bulan',
+  'settings.startDay.lastDates': 'Mulai {dates}…',
+  'settings.startDay.sheetHint': 'Pilih tanggal gajianmu. Riwayatmu langsung dikelompokkan ulang; nggak ada data yang berubah atau hilang.',
+  'settings.startDay.shortNote': 'Tanggal 29 dan 30: bulan yang lebih pendek mulai di hari terakhirnya.',
 
   // The bell (§8.7)
   'bell.label': 'Notifikasi',
@@ -507,7 +523,8 @@ export const id = {
   'signIn.missing': 'Isi email dan password dulu.',
   'signIn.help': 'Belum punya akun, atau lupa password? Akun ditambahkan dan di-reset lewat dashboard project; di app nggak ada pendaftaran.',
   'signIn.notSetUp.title': 'TangTu belum disiapkan',
-  'signIn.notSetUp.body': 'Build ini belum terhubung ke project Supabase untuk menyimpan datamu. Ikuti langkah "Running your own TangTu" di README, lalu build ulang app-nya.',
+  'signIn.notSetUp.body':
+    'Build ini belum terhubung ke project Supabase untuk menyimpan datamu. Ikuti langkah "Running your own TangTu" di README, lalu build ulang app-nya.',
   'settings.account': 'Akun',
   'settings.account.signedInAs': 'Masuk sebagai {email}',
   'settings.account.signOut': 'Keluar',
@@ -515,13 +532,15 @@ export const id = {
   'dialog.signOut.title': 'Keluar dari akun?',
   'dialog.signOut.body': 'Datamu tetap aman di project Supabase. Masuk lagi untuk melihatnya.',
   'legacy.title': 'Data dari versi offline',
-  'legacy.body': 'HP ini masih menyimpan {transactions} dan {categories} dari sebelum TangTu online. Pindahkan ke akun ini? Salinan di HP ini tetap seperti semula.',
+  'legacy.body':
+    'HP ini masih menyimpan {transactions} dan {categories} dari sebelum TangTu online. Pindahkan ke akun ini? Salinan di HP ini tetap seperti semula.',
   'legacy.move': 'Pindahkan ke akun ini',
   'legacy.notNow': 'Nanti saja',
   'legacy.settings': 'Pindahkan data offline',
   'legacy.settings.detail': '{transactions} di HP ini',
   'dialog.legacy.replace.title': 'Ganti data di akun ini?',
-  'dialog.legacy.replace.body': 'Akun ini sudah punya data. Memindahkan akan menggantinya dengan {transactions} dari HP ini. Data akun yang sekarang disimpan dulu selama {days} hari.',
+  'dialog.legacy.replace.body':
+    'Akun ini sudah punya data. Memindahkan akan menggantinya dengan {transactions} dari HP ini. Data akun yang sekarang disimpan dulu selama {days} hari.',
   'toast.legacy.moved': 'Sudah dipindahkan ke akunmu',
 
   'error.wallet.nameEmpty': 'Beri nama dompetnya.',
@@ -546,7 +565,8 @@ export const id = {
   'wallet.start.placeholder': 'Isi saldo sekarang (boleh 0)',
   'wallet.start.needed': 'Isi saldo awal dulu (boleh 0).',
   'wallet.since': 'Mulai dihitung dari',
-  'wallet.since.hint': 'Saldo = saldo awal + semua transaksi sejak tanggal ini. Transaksi sebelumnya tetap tercatat, tapi tidak mengubah saldo: cocok untuk mulai dari nol.',
+  'wallet.since.hint':
+    'Saldo = saldo awal + semua transaksi sejak tanggal ini. Transaksi sebelumnya tetap tercatat, tapi tidak mengubah saldo: cocok untuk mulai dari nol.',
   'wallet.balance': 'Saldo',
   'wallet.archive': 'Arsipkan dompet',
   'wallet.delete': 'Hapus dompet',

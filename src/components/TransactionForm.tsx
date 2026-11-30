@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, BackHandler, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, Dimensions, View } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardController, KeyboardStickyView } from 'react-native-keyboard-controller';
 import Animated, {
   cancelAnimation,
@@ -43,18 +43,23 @@ import { useAppStore } from '@/store/useAppStore';
 import { showToast } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing } from '@/theme/themes';
-import { CATEGORY_KINDS, type Category, type CategoryKind, type Id, type Transaction , Move, Wallet } from '@/types/models';
+import { CATEGORY_KINDS, type Category, type CategoryKind, type Id, type Transaction, Move, Wallet } from '@/types/models';
 import { categoryName } from '@/utils/categoryNames';
 import { errorAlert } from '@/utils/errorMessage';
+import { fitFontSize } from '@/utils/fitText';
 import { hapticNudge, hapticSuccess, hapticTick } from '@/utils/haptics';
 import {
   DEFAULT_CURRENCY,
   EMPTY_ENTRY,
   entryToMinor,
+  compactAmount,
+  entrySize,
+  formatCompactNumber,
   formatEntry,
   formatMoney,
   minorToEntry,
   pressKey,
+  splitEntry,
   type AmountEntry,
   type Currency,
 } from '@/utils/money';
@@ -66,7 +71,6 @@ import { AmountText } from '@/components/AmountText';
 import { WalletSheet } from '@/components/WalletSheet';
 import { createMove, deleteMove, getMove, putMove, updateMove } from '@/db/walletsRepository';
 import { useWallets } from '@/hooks/useWallets';
-
 
 interface Form {
   kind: CategoryKind;
@@ -255,6 +259,8 @@ export function TransactionForm({
   }, [active, existing, kind]);
 
   const [padOpen, setPadOpen] = useState(false);
+  // Until the amount button reports its width, assume the window less the screen's side padding (no jump on open).
+  const [amountBoxWidth, setAmountBoxWidth] = useState(() => Dimensions.get('window').width - 2 * spacing.lg);
   const [sheet, setSheet] = useState<'date' | 'calendar' | null>(null);
   const [walletSheet, setWalletSheet] = useState<'from' | 'to' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -367,6 +373,14 @@ export function TransactionForm({
   const dayLabel =
     dateChoice === 'today' ? t('common.today') : dateChoice === 'yesterday' ? t('common.yesterday') : formatWeekdayDayMonth(f.day, lang);
   const amountColor = amount === 0 ? c.textMuted : f.kind === 'INCOME' ? c.success : c.text;
+  const amountText = splitEntry(f.entry, f.currency);
+  // The width the number may take: the amount button's width less its padding and the caret.
+  const amountRoom = Math.max(0, amountBoxWidth - 2 * spacing.md - 16);
+  // From a billion up (0.8.0, owner's option C): "Rp 125,4 triliun" large, the exact number small under it.
+  const compact = compactAmount(Number(f.entry.whole || '0'));
+  const amountBig = compact ? t(`amount.${compact.unit}`, { n: formatCompactNumber(compact.value, lang) }) : amountText.number;
+  const amountSize = entrySize(amountText.symbol, amountBig, amountRoom);
+  const amountExact = formatEntry(f.entry, f.currency);
 
   const fail = (e: unknown) => {
     const { title, message } = errorAlert(e, translator);
@@ -613,6 +627,7 @@ export function TransactionForm({
           accessibilityLabel={`${t('tx.amount')}: ${formatMoney(amount, f.currency)}`}
           accessibilityHint={t('tx.amount.a11yHint')}
           accessibilityState={{ expanded: padOpen }}
+          onLayout={(e) => setAmountBoxWidth(e.nativeEvent.layout.width)}
           style={({ pressed }) => ({
             alignItems: 'center',
             gap: spacing.sm,
@@ -628,28 +643,64 @@ export function TransactionForm({
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
+                // One height for every size, so the screen doesn't jump as the number steps down.
+                height: AMOUNT_SIZE + 8,
                 maxWidth: '100%',
               },
               amountShakeStyle,
             ]}
           >
-            <AppText
+            <View
+              accessible
               accessibilityLiveRegion="polite"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              maxFontSizeMultiplier={1.15}
-              style={{
-                flexShrink: 1,
-                fontFamily: fonts.extrabold,
-                fontSize: AMOUNT_SIZE,
-                lineHeight: AMOUNT_SIZE + 8,
-                color: amountColor,
-              }}
+              accessibilityLabel={amountExact}
+              style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 }}
             >
-              {formatEntry(f.entry, f.currency)}
-            </AppText>
+              {/* The symbol is smaller than the number (0.7.3) and the number steps down when it gets long:
+                  nothing is ever cut off with "…". */}
+              <AppText
+                maxFontSizeMultiplier={1.15}
+                style={{
+                  fontFamily: fonts.extrabold,
+                  fontSize: Math.round(amountSize * 0.55),
+                  lineHeight: AMOUNT_SIZE + 8,
+                  color: amountColor,
+                }}
+              >
+                {amountText.symbol}
+              </AppText>
+              <AppText
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.15}
+                style={{
+                  flexShrink: 1,
+                  fontFamily: fonts.extrabold,
+                  fontSize: amountSize,
+                  lineHeight: AMOUNT_SIZE + 8,
+                  color: amountColor,
+                }}
+              >
+                {amountBig}
+              </AppText>
+            </View>
             {padOpen ? <Caret color={c.primaryText} /> : null}
           </Animated.View>
+          {compact ? (
+            <AppText
+              importantForAccessibility="no"
+              accessibilityElementsHidden
+              numberOfLines={1}
+              style={{
+                marginTop: -spacing.xs,
+                fontFamily: fonts.bold,
+                fontSize: fitFontSize(amountExact, amountRoom, 15),
+                fontVariant: ['tabular-nums'],
+                color: c.textMuted,
+              }}
+            >
+              {amountExact}
+            </AppText>
+          ) : null}
           <View
             style={{
               width: '60%',

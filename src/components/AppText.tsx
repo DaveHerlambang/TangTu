@@ -20,6 +20,9 @@ const VARIANTS: Record<TextVariant, { fontFamily: string; fontSize: number; line
   caption: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
 };
 
+/** The font size of a variant (the amounts that must fit a column start from it). */
+export const variantFontSize = (variant: TextVariant): number => VARIANTS[variant].fontSize;
+
 const toneColor = (theme: Theme, tone: TextTone): string =>
   ({
     default: theme.colors.text,
@@ -39,11 +42,5 @@ export const MAX_FONT_SCALE = 1.3;
 
 export function AppText({ variant = 'body', tone = 'default', style, maxFontSizeMultiplier = MAX_FONT_SCALE, ...rest }: AppTextProps) {
   const { theme } = useTheme();
-  return (
-    <Text
-      {...rest}
-      maxFontSizeMultiplier={maxFontSizeMultiplier}
-      style={[VARIANTS[variant], { color: toneColor(theme, tone) }, style]}
-    />
-  );
+  return <Text {...rest} maxFontSizeMultiplier={maxFontSizeMultiplier} style={[VARIANTS[variant], { color: toneColor(theme, tone) }, style]} />;
 }

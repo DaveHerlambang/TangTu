@@ -25,8 +25,7 @@ const blank = (name: string, kind: CategoryInput['kind'] = 'EXPENSE'): CategoryI
   tint: 'amber',
 });
 
-const rejectsWith = async (p: Promise<unknown>, code: string) =>
-  assert.rejects(p, (e: unknown) => e instanceof DomainError && e.code === code);
+const rejectsWith = async (p: Promise<unknown>, code: string) => assert.rejects(p, (e: unknown) => e instanceof DomainError && e.code === code);
 
 describe('catalog', () => {
   test('every icon exists as an Ionicons outline glyph', () => {
@@ -50,7 +49,21 @@ describe('catalog', () => {
     for (const t of CATEGORY_TEMPLATES) assert.ok(ALL_CATEGORY_ICONS.includes(t.icon), t.key);
     assert.deepEqual(
       CATEGORY_TEMPLATES.map((t) => t.key),
-      ['food', 'groceries', 'transport', 'bills', 'shopping', 'health', 'fun', 'gifts', 'other_expense', 'salary', 'side_income', 'gift_income', 'other_income'],
+      [
+        'food',
+        'groceries',
+        'transport',
+        'bills',
+        'shopping',
+        'health',
+        'fun',
+        'gifts',
+        'other_expense',
+        'salary',
+        'side_income',
+        'gift_income',
+        'other_income',
+      ],
     );
   });
 });
@@ -111,7 +124,8 @@ describe('names', () => {
 describe('tints and unknown values', () => {
   test('a blank new category gets the tint after the last one', () => {
     assert.equal(tintAfter(null), 'rose');
-    assert.equal(tintAfter('slate'), 'rose');
+    assert.equal(tintAfter('slate'), 'red', 'the four added in 0.8.0 follow');
+    assert.equal(tintAfter('magenta'), 'rose', 'and wraps back to the first');
     assert.equal(tintAfter('amber'), 'mint');
     assert.equal(tintAfter('neon'), 'rose');
   });

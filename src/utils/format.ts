@@ -89,6 +89,12 @@ export const formatPeriodName = (key: string, lang: Language): string => {
 export const formatPeriodShort = (key: string, lang: Language): string => MONTHS_SHORT[lang][parseKey(key)[1]];
 
 /** The dates a period covers, e.g. "25 Sep – 24 Oct". */
+/** The day the current period started and the next ones: "30 Nov, 31 Dec, 31 Jan, 28 Feb" (start day 31, 0.7.3). */
+export const formatPeriodStarts = (now: Date, startDay: number, lang: Language, count = 4): string => {
+  const key = periodKey(now, startDay);
+  return Array.from({ length: count }, (_, i) => formatDayMonth(periodStart(shiftPeriodKey(key, i), startDay), lang)).join(', ');
+};
+
 export const formatPeriodRange = (key: string, startDay: number, lang: Language): string =>
   `${formatDayMonth(periodStart(key, startDay), lang)} – ${formatDayMonth(periodLastDay(key, startDay), lang)}`;
 

@@ -301,11 +301,29 @@ can go into another while the first still has its rows. Ties in an order fall ba
   0.5.0 it runs in TypeScript over the rows fetched for the range, not as separate sums per screen. Since 0.7.0
   the totals are the shown wallet's (or all wallets'), and moves stay out of them unless "Count moves" is on (§5).
 - Money format: `Rp 1.250.000` (dot thousands, TracKar's hand-rolled formatter), negatives `-Rp 15.000`.
+- **An amount has up to 15 digits** (0.8.0, owner: "we can't assume how rich someone is"; 12 before, a TracKar
+  leftover): Rp 999.999.999.999.999. The database holds `bigint` (19 digits).
+- **Everything the account holds stays exact** (0.8.0): the app adds money up in JavaScript numbers, exact only up to
+  2^53 − 1 = Rp 9.007.199.254.740.991. Every transaction, move and starting balance together must stay at or under
+  it, so no total, balance or chart is ever off by a rupiah. A save that would pass it is refused calmly
+  (`money.tooLarge`, "Nothing was saved"); an edit counts only the difference. The sum comes from
+  `account_money_total()` (exact, as text); a database without that migration skips the check rather than block
+  every save. A backup over the limit is refused (`backup.tooLarge`).
 
 ### Periods
 - A **period** is a month that starts on a **user-chosen start day** (default **1**; many people use
   payday, e.g. the 25th). Start day 25 → "October" = 25 Sep – 24 Oct. Key = the month it **ends** in
   (`"2026-10"`, TracKar's convention). Start days 29–31 clamp to the month's last day.
+- **"Last day of the month"** (0.7.3, owner: for pay on the last day of each month) is start day **31**, shown by
+  that name: no month has more than 31 days, so 31 always lands on the final day. 31 Oct starts
+  November (31 Oct – 29 Nov) and 30 Nov starts December (30 Nov – 30 Dec); February starts on the 28th (29th in a
+  leap year). Stored as 31, so nothing in a backup or in the preferences changed.
+- **The start-day setting explains itself with real dates** (0.7.3, owner: make it clearer). The sheet: one short
+  line ("Pick your payday. Your history is regrouped right away; nothing is changed or lost."), the grid of 1–30, a
+  small note for 29 and 30, and a "Last day of the month" button whose second line lists the start days in the
+  theme's primary text colour ("Starts 30 Nov, 31 Dec, 31 Jan, 28 Feb…", counted from today). The Settings row shows
+  the period the choice gives, in the same colour: "This period: 30 Nov – 30 Dec" ("This month: …" for day 1); its
+  value reads "Day 25" or "Last day".
 - Changing the start day re-buckets history (a view setting, nothing stored per period); the setting says so.
 - UI says **"month" / "bulan"** when the start day is 1, **"period" / "periode"** otherwise.
 - Test period maths for start days 1, 25 and 31, including Dec → Jan and February.
@@ -387,7 +405,8 @@ the figures must catch the eye; it replaced "the totals in one line") — captio
 over), Daily average and Transactions, which move to the next line together on a narrower window; while
 filtering, the same card with what the filters found (spent, count). Then the **quick-entry card** (roomier
 since 0.6.2): the title with Expense | Income on its right; fields 56 px high — the amount large (24 px, in the
-kind's colour: `Rp`, dot grouping, up to 12 digits), the category (the browser's own list: most-used first; type a
+kind's colour: `Rp`, dot grouping, up to 15 digits since 0.8.0, the font smaller for long ones, and the amount in
+words under the row from a billion up), the category (the browser's own list: most-used first; type a
 letter to jump; drawn with TangTu's chevron and the chosen category's badge inside) and **New** for a new one; then
 the note (stretching), the day (the browser's date field, today by default) and Save. The two groups wrap whole on
 a narrower window. **Tab** moves between them and **Enter** in any field saves. With no categories yet (a new
@@ -413,7 +432,14 @@ Top to bottom, in the order you think it (layout since 0.2.0, owner-approved):
 2. **Amount**, big and **centred** (like a payment screen), `Rp` and live dot grouping, an underline, and a
    muted hint "Tap to enter the amount" / "Tap to change". **The number pad is closed when the screen opens**
    (new and edit alike — owner, 0.2.0: see the whole screen first, open the pad yourself). Tapping the amount
-   slides the in-app pad up above Save (blinking caret; steady with reduced motion); it has **000** and
+   slides the in-app pad up above Save (blinking caret; steady with reduced motion). **A long amount steps down
+   instead of being cut off** (0.7.3): the symbol ("Rp") is drawn smaller than the number, and the number goes
+   44 → 36 → 30 → 26 → 22 px as digits are added, to the largest size that fits the screen (on a 390 px phone 9
+   digits keep 44 px, 12 digits get 30 px). Before this, from the 9th digit the web showed "Rp 200.000.0…", which hid
+   what the amount was. **From a billion up (10–15 digits, 0.8.0, owner's option C)** the large line reads the amount
+   in words — "Rp 125,4 triliun" / "Rp 125.4 trillion" (miliar/billion, triliun/trillion; floored to one decimal, so
+   it never says more than was typed) — and the exact number sits small under it, so a missing or extra zero is
+   easy to spot. The pad has **000** and
    **⌫** keys, **quick amount** chips (10.000 · 20.000 · 50.000 · 100.000 — number only, one size) and **⌄** to hide it. The pad also
    steps aside when a category is picked, the day chip or the note is touched, or Back is pressed. The pad and
    the keyboard never share the screen: opening the pad (by tapping the amount or by Save's nudge) closes the
@@ -637,7 +663,7 @@ font size up to **1.3×**; text boxes use `minHeight`, never `height`; big numbe
 Every category = **icon badge** (Ionicons outline glyph in the tint's *ink*, on the tint's *fill*, 38 pt
 rounded square radius 12 — TracKar's task-card badge) + name. Identity never relies on colour alone.
 
-### 7.1 Tints (8, contrast-checked: ink ≥ 4.5:1 on its fill **and** on `surface`/`background`)
+### 7.1 Tints (12 since 0.8.0, contrast-checked: ink ≥ 4.5:1 on its fill **and** on `surface`/`background`)
 | Key | Light & Cherry Blossom — fill / ink | Dark — fill / ink |
 |---|---|---|
 | `rose` | `#FDE2EC` / `#B23A68` | `#4A2B3B` / `#F7A1C0` |
@@ -648,9 +674,24 @@ rounded square radius 12 — TracKar's task-card badge) + name. Identity never r
 | `sky` | `#DDE9FF` / `#2F5FCF` | `#26365A` / `#9DB8FF` |
 | `lavender` | `#EBE3FB` / `#6447BD` | `#352E55` / `#C3A6FA` |
 | `slate` | `#E7E9EF` / `#545C6C` | `#313548` / `#B9BFD4` |
+| `red` *(0.8.0)* | `#FFDAD6` / `#B8261A` | `#4F2522` / `#FF8F85` |
+| `lime` *(0.8.0)* | `#E5F4BC` / `#4A6600` | `#354118` / `#C6E86B` |
+| `indigo` *(0.8.0)* | `#DEDFFC` / `#3B3AB0` | `#2B2D5E` / `#A9AEFF` |
+| `magenta` *(0.8.0)* | `#F9DAF3` / `#9C1FA0` | `#47203F` / `#F290E8` |
 
 Measured: light inks 4.56–5.66:1 on their fill, 5.50–6.72:1 on white; dark inks 6.07–7.06:1 on their
-fill, 7.04–9.45:1 on `#24283B`. **Tints are for badges, not chart colours:** as a chart palette they fail
+fill, 7.04–9.45:1 on `#24283B`. The four added in 0.8.0 keep the same soft style and the same rule: at least
+4.88:1 in every light theme and 5.88:1 in every dark one.
+
+**Twelve, not sixteen (0.8.0, owner).** The owner asked for more colours the eye can tell apart. Two tries were
+rejected: eight more pastels (each next to an old hue: cherry by rose, grape by lavender, stone by slate), which
+looked alike; then a bold row (strong fills, white icons), which told apart well but broke TangTu's soft,
+transparent look, made some categories look more important than others, and put an alarm-red badge next to
+expenses (§5: nothing shames, no red). Past about ten to twelve colours people can't tell swatches apart at a glance
+in any style, and every category also has its icon, so four soft hues fill the gaps the first eight left: red, lime,
+indigo and magenta. New categories take them after the first eight (`TINT_ORDER`); the picker lays all twelve out
+as two rows of six around the colour wheel (`TINT_PICKER_ORDER`). An app older than 0.8.0 shows an unknown tint as
+`slate`. **Tints are for badges, not chart colours:** as a chart palette they fail
 colour-blind separation (amber↔peach, mint↔teal), so charts use one hue (§9).
 
 ### 7.2 Icon catalog (names verified in Ionicons; use the `-outline` variant)
@@ -875,7 +916,8 @@ language and announced in the bell. `CHANGELOG.md` is the developer-facing recor
   for the same 7 days, and goes on sign-out like on the phone.
 - **Restore** treats files as untrusted: reject non-app files, newer schemas, damaged tables, empty
   backups and (since 0.4.1) any transaction whose `amount` isn't a positive whole number or whose
-  `occurred_at` isn't an ISO date — a currency other than IDR from 0.1.x is still accepted; apply only
+  `occurred_at` isn't an ISO date, (since 0.8.0) an amount JSON can't hold exactly, or a file whose amounts and
+  starting balances add up past Rp 9.007 triliun (§3) — a currency other than IDR from 0.1.x is still accepted; apply only
   known, valid preferences; map columns by name.
 - The export file and the picked file are temporary copies of all the data in the app's cache: the picked
   copy is deleted once read; older export files are deleted at the next export (the newest stays, since the
@@ -1526,3 +1568,50 @@ Still open:
   template the project started from. MIT fits the README's invitation to run your own TangTu; code copied from
   TracKar (same owner) is covered too. `package.json` has `"license": "MIT"` (still `"private": true`, so it is never
   published to npm). Not changed: the app.
+
+**2026-11-30 — release 0.8.0 (MINOR): 15-digit amounts, more colours; long amounts, "Last day of the month"**
+- Planned as 0.7.3 (PATCH) for the first two items below; the owner then asked for 15-digit amounts and more category
+  colours and chose to ship everything as one release. 15 digits is a new capability (a changed limit in §3/§4), so
+  MINOR. The 0.7.3 notes follow, then the 0.8.0 additions.
+- Owner: from the 9th digit the amount in the add form read "Rp 200.000.0…". Measured in Chrome on the 0.7.2 export:
+  the form's amount used `adjustsFontSizeToFit`, which the web ignores, so `numberOfLines={1}` cut it with an
+  ellipsis (12 digits: "Rp 200.000.0…"). Options proposed (steps by digits, a smaller "Rp", spoken words under
+  the number); the owner chose steps + a smaller "Rp".
+- The form: the symbol at 55% of the size, the number stepping down 44/36/30/26/22 px by the **width the amount
+  button has** (`entrySize` in `money.ts`, an estimate of 0.57 em per character, a little long on purpose), one
+  fixed height so nothing jumps. A first version stepped by character count alone and still cut the amount at
+  320 px (even 8 digits), which the measurement showed; the width-based version fits at 390, 360 and 320 px.
+- Home had the same bug: with a 12-digit expense, Spent read "Rp 200.005.89…" and the daily average "Rp 6.666.863…".
+  `AmountText` now picks its size from its column on the web (`fitFontSize`, `utils/fitText.ts`, never below 11 px);
+  the phone's own `adjustsFontSizeToFit` still works and is left alone.
+- Not fixed, said plainly: at 320 px a 12-digit amount in a list row and the daily-average column can still end in
+  "…" (rows use `adjustsFontSizeToFit` too; the amounts are far beyond real use). The wallet pill ends in "…" for
+  a long wallet name on a narrow phone.
+- Pay on the last day: the owner asked to set the period to start on the last day of each month. Start day 31 already
+  did exactly that (§3, checked against the owner's examples: 31 Oct → November, 30 Nov → December), so no new
+  capability and no new stored value: the start-day sheet now offers "Last day of the month" and Settings says
+  "Last day", instead of leaving people to guess that 31 means it. PATCH, since behaviour and data are unchanged.
+- Then the owner asked for clearer wording, maybe in the theme's secondary colour. Proposed: colour alone (a long
+  paragraph stays long), short lines + one coloured example, real start dates on the button, and the period in
+  force on the Settings row; the owner chose the last two with the short lines. The colour is `primaryText` (gold
+  in Pitch Black), which is contrast-checked for text in every theme; `accentAlt` is not. "For example your payday"
+  moved into the sheet ("Pick your payday"). `formatPeriodStarts` (format.ts) lists the start days.
+- Checked: typecheck, 209 tests, lint, expo-doctor, the npm 10 lockfile, web and Android exports; in Chrome on the
+  export: the add form at 390/360/320 px with 8–12 digits, Home with a 12-digit expense, the start-day sheet and the
+  period it gives today (30 Nov – 30 Dec). Not checked: a phone or the APK (the phone path keeps its native fitting).
+- **15 digits** (owner: don't assume how rich anyone is). Three designs were compared on an interactive page (smaller
+  and smaller; wrapping to two lines; words + exact number); the owner chose words + exact number, with "billion" and
+  "trillion" in English. `maxWhole` 15 for rupiah (the form, the wide quick entry, a wallet's starting balance);
+  `compactAmount` / `formatCompactNumber` (money.ts). The wide quick entry shrinks the font to fit and shows the words
+  under the row.
+- **The exact-total guard** (owner chose it over "leave it" and "BigInt everywhere"): migration
+  `20261130000000_money_total.sql` adds `account_money_total()` (exact sum as text, security invoker, tested on PGlite
+  past 2^53); `moneyRepository.assertExactTotal` runs before creating or editing a transaction, a move or a wallet's
+  starting balance; `validateBackup` refuses a file over the limit and an amount that isn't a safe integer. Undo puts
+  rows back unchecked (they fitted before). **The migration must be applied before 0.8.0 is used**; until then the
+  check is skipped (PGRST202), nothing breaks.
+- **Category colours:** 12 instead of 8: red, lime, indigo, magenta (§7.1, with the two rejected tries and why).
+- Checked: typecheck, 217 tests (contrast for all twelve tints in six themes; the money total on PGlite), lint,
+  expo-doctor, the npm 10 lockfile, web and Android exports; in Chrome on the export: the add form with 8–15 digits at
+  390 and 320 px, the wide quick entry with 15 digits, the colour picker in Light, Cherry Blossom, Dark and Pitch Black. Not checked: the
+  guard against the live project (its migration isn't applied yet), a phone or the APK.

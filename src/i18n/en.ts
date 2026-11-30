@@ -164,6 +164,10 @@ export const en = {
   'tint.sky': 'Sky',
   'tint.lavender': 'Lavender',
   'tint.slate': 'Slate',
+  'tint.red': 'Red',
+  'tint.lime': 'Lime',
+  'tint.indigo': 'Indigo',
+  'tint.magenta': 'Magenta',
 
   // Templates (§7.3): the names untouched template categories show
   'template.food': 'Food & Drinks',
@@ -198,6 +202,11 @@ export const en = {
   'error.category.inUse': 'This category has transactions, so it can only be archived.',
 
   'error.transaction.amount': 'Enter an amount above zero.',
+  'error.money.tooLarge': 'That would take this account past Rp 9,007 trillion in total, more than TangTu can add up exactly. Nothing was saved.',
+  'error.backup.tooLarge':
+    "This backup adds up to more than Rp 9,007 trillion, more than TangTu can add up exactly, so it can't be restored. Nothing was changed.",
+  'amount.billion': '{n} billion',
+  'amount.trillion': '{n} trillion',
   'error.transaction.category': 'Pick a category first.',
   'error.transaction.notFound': 'This transaction no longer exists.',
 
@@ -394,7 +403,8 @@ export const en = {
   'home.stat.count.hint': 'Scrolls to the list',
   // Your data: backup / restore (§11)
   'settings.data': 'Your data',
-  'settings.data.footer': 'Your data lives in your Supabase project. Export a backup now and then (save it to Drive or Files): it is the copy you keep yourself. Restoring keeps a safety copy of your current data for {days} days, so it can be undone.',
+  'settings.data.footer':
+    'Your data lives in your Supabase project. Export a backup now and then (save it to Drive or Files): it is the copy you keep yourself. Restoring keeps a safety copy of your current data for {days} days, so it can be undone.',
   'settings.backup': 'Export backup',
   'settings.backup.last': 'Last backup: {age}',
   'settings.backup.shareTitle': 'Save TangTu backup',
@@ -458,9 +468,14 @@ export const en = {
 
   // Period start day (§3)
   'settings.startDay': 'Month starts on',
-  'settings.startDay.detail': 'For example your payday',
   'settings.startDay.value': 'Day {day}',
-  'settings.startDay.sheetHint': 'Your history is regrouped into the new months right away; nothing is changed or lost. Days 29–31 fall on the last day of shorter months.',
+  'settings.startDay.now.month': 'This month: {range}',
+  'settings.startDay.now.period': 'This period: {range}',
+  'settings.startDay.last': 'Last day of the month',
+  'settings.startDay.lastShort': 'Last day',
+  'settings.startDay.lastDates': 'Starts {dates}…',
+  'settings.startDay.sheetHint': 'Pick your payday. Your history is regrouped right away; nothing is changed or lost.',
+  'settings.startDay.shortNote': 'On days 29 and 30, shorter months start on their last day.',
 
   // The bell (§8.7)
   'bell.label': 'Notifications',
@@ -528,7 +543,8 @@ export const en = {
   'signIn.missing': 'Enter your email and password.',
   'signIn.help': "No account, or forgot the password? Accounts are added and reset in the project's dashboard; the app has no sign-up.",
   'signIn.notSetUp.title': "TangTu isn't set up yet",
-  'signIn.notSetUp.body': 'This build has no Supabase project to keep your data in. Follow "Running your own TangTu" in the README, then build the app again.',
+  'signIn.notSetUp.body':
+    'This build has no Supabase project to keep your data in. Follow "Running your own TangTu" in the README, then build the app again.',
   'settings.account': 'Account',
   'settings.account.signedInAs': 'Signed in as {email}',
   'settings.account.signOut': 'Sign out',
@@ -536,13 +552,15 @@ export const en = {
   'dialog.signOut.title': 'Sign out?',
   'dialog.signOut.body': 'Your data stays in your Supabase project. Sign in again to see it.',
   'legacy.title': 'Data from the offline version',
-  'legacy.body': 'This phone still has {transactions} and {categories} from before TangTu went online. Move them to this account? The copy on this phone stays as it is.',
+  'legacy.body':
+    'This phone still has {transactions} and {categories} from before TangTu went online. Move them to this account? The copy on this phone stays as it is.',
   'legacy.move': 'Move to this account',
   'legacy.notNow': 'Not now',
   'legacy.settings': 'Move offline data',
   'legacy.settings.detail': '{transactions} on this phone',
   'dialog.legacy.replace.title': "Replace this account's data?",
-  'dialog.legacy.replace.body': "This account already has data. Moving replaces it with the {transactions} from this phone. A safety copy of the account's data is kept for {days} days.",
+  'dialog.legacy.replace.body':
+    "This account already has data. Moving replaces it with the {transactions} from this phone. A safety copy of the account's data is kept for {days} days.",
   'toast.legacy.moved': 'Moved to your account',
 
   // 0.7.0: wallets and moving money between them (§3, §4).
@@ -568,7 +586,8 @@ export const en = {
   'wallet.start.placeholder': 'What is in it now (0 is fine)',
   'wallet.start.needed': 'Enter the starting balance (0 is fine).',
   'wallet.since': 'Counted from',
-  'wallet.since.hint': 'Balance = starting balance + every transaction from this day on. Earlier ones stay in the list but don\u2019t change the balance: handy for a fresh start.',
+  'wallet.since.hint':
+    'Balance = starting balance + every transaction from this day on. Earlier ones stay in the list but don\u2019t change the balance: handy for a fresh start.',
   'wallet.balance': 'Balance',
   'wallet.archive': 'Archive wallet',
   'wallet.delete': 'Delete wallet',

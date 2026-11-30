@@ -11,6 +11,7 @@ import { fetchAll, isConnectionFailure, isSignedOutFailure, type Db } from '@/db
 import { DomainError } from '@/db/errors';
 import { MOVE_COLUMNS, WALLET_COLUMNS } from '@/db/walletsRepository';
 import type { PersistedPrefs } from '@/store/useAppStore';
+import { MAX_EXACT_TOTAL } from '@/utils/money';
 
 /**
  * The file's marker. A fixed string, not `BRAND.name`: renaming the app must not orphan old backups.
@@ -77,10 +78,17 @@ export function makeBackup(tables: BackupFile['tables'], prefs: Partial<Persiste
 export async function createBackup(db: Db, prefs: Partial<PersistedPrefs>, now: Date = new Date()): Promise<BackupFile> {
   const wallets = await fetchAll((from, to) => db.from('wallets').select(WALLET_COLUMNS).order('created_at').order('id').range(from, to));
   const categories = await fetchAll((from, to) => db.from('categories').select(CATEGORY_COLUMNS).order('created_at').order('id').range(from, to));
-  const transactions = await fetchAll((from, to) => db.from('transactions').select(TRANSACTION_COLUMNS).order('created_at').order('id').range(from, to));
+  const transactions = await fetchAll((from, to) =>
+    db.from('transactions').select(TRANSACTION_COLUMNS).order('created_at').order('id').range(from, to),
+  );
   const moves = await fetchAll((from, to) => db.from('moves').select(MOVE_COLUMNS).order('created_at').order('id').range(from, to));
   return makeBackup(
-    { Wallets: wallets.map(asFileRow), Categories: categories.map(asFileRow), Transactions: transactions.map(asFileRow), Moves: moves.map(asFileRow) },
+    {
+      Wallets: wallets.map(asFileRow),
+      Categories: categories.map(asFileRow),
+      Transactions: transactions.map(asFileRow),
+      Moves: moves.map(asFileRow),
+    },
     prefs,
     now,
   );
@@ -89,7 +97,7 @@ export async function createBackup(db: Db, prefs: Partial<PersistedPrefs>, now: 
 const isCell = (v: unknown) => v === null || typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v));
 const isRow = (r: unknown): r is BackupRow => !!r && typeof r === 'object' && !Array.isArray(r) && Object.values(r).every(isCell);
 /** Money is a positive whole number in the smallest unit (§3). */
-const isAmount = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v > 0;
+const isAmount = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
 /** Dates are ISO UTC strings, as `toISOString()` writes them (§3). */
 const isIsoDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) && !Number.isNaN(Date.parse(v));
 
@@ -121,12 +129,18 @@ export function validateBackup(parsed: unknown, currentSchemaVersion: number = B
   }
   for (const row of b.tables.Wallets ?? []) {
     const start = row.start_balance ?? 0;
-    if (typeof start !== 'number' || !Number.isInteger(start) || start < 0) throw new DomainError('backup.damaged');
+    if (typeof start !== 'number' || !Number.isSafeInteger(start) || start < 0) throw new DomainError('backup.damaged');
     if (row.balance_since !== undefined && row.balance_since !== null && !isIsoDate(row.balance_since)) throw new DomainError('backup.damaged');
   }
+  // Everything together must stay within what the app adds up exactly (0.8.0, §3), like every save.
+  let total = 0n;
+  for (const row of [...(b.tables.Transactions ?? []), ...(b.tables.Moves ?? [])]) total += BigInt(row.amount as number);
+  for (const row of b.tables.Wallets ?? []) total += BigInt((row.start_balance ?? 0) as number);
+  if (total > BigInt(MAX_EXACT_TOTAL)) throw new DomainError('backup.tooLarge');
   // Restoring replaces everything, so an empty file would silently wipe the account. Wallets alone don't count:
   // every account has its main wallet.
-  if ((['Categories', 'Transactions', 'Moves'] as const).every((table) => (b.tables![table]?.length ?? 0) === 0)) throw new DomainError('backup.empty');
+  if ((['Categories', 'Transactions', 'Moves'] as const).every((table) => (b.tables![table]?.length ?? 0) === 0))
+    throw new DomainError('backup.empty');
   return { ...b, prefs: b.prefs && typeof b.prefs === 'object' ? b.prefs : {} } as BackupFile;
 }
 

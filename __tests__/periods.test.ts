@@ -5,6 +5,7 @@ import { describe, test } from 'node:test';
 import {
   formatPeriodName,
   formatPeriodRange,
+  formatPeriodStarts,
   periodEnd,
   periodKey,
   periodLastDay,
@@ -14,8 +15,7 @@ import {
 } from '@/utils/format';
 
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
-const ymd = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const ymd = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 /** Every day of `year` belongs to exactly one period, and the periods tile without gaps. */
 function assertTiles(startDay: number, year: number) {
@@ -95,6 +95,21 @@ describe('start day 31 (clamps to short months)', () => {
     assert.equal(periodKey(d(2026, 12, 31), 31), '2027-01');
     assert.equal(periodKey(d(2026, 12, 30), 31), '2026-12');
     assert.equal(ymd(periodLastDay('2027-01', 31)), '2027-01-30');
+  });
+  test('"last day of the month" (0.7.3): paid on the last day, 31 Oct starts November and 30 Nov starts December', () => {
+    assert.equal(periodKey(d(2026, 10, 30), 31), '2026-10');
+    assert.equal(periodKey(d(2026, 10, 31), 31), '2026-11');
+    assert.equal(ymd(periodStart('2026-11', 31)), '2026-10-31');
+    assert.equal(ymd(periodLastDay('2026-11', 31)), '2026-11-29');
+    assert.equal(periodKey(d(2026, 11, 29), 31), '2026-11');
+    assert.equal(periodKey(d(2026, 11, 30), 31), '2026-12');
+    assert.equal(ymd(periodStart('2026-12', 31)), '2026-11-30');
+    assert.equal(ymd(periodLastDay('2026-12', 31)), '2026-12-30');
+    assert.equal(periodWord(31), 'period');
+    // What the start-day sheet lists under "Last day of the month".
+    assert.equal(formatPeriodStarts(d(2026, 11, 30), 31, 'en'), '30 Nov, 31 Dec, 31 Jan, 28 Feb');
+    assert.equal(formatPeriodStarts(d(2026, 11, 30), 31, 'id'), '30 Nov, 31 Des, 31 Jan, 28 Feb');
+    assert.equal(formatPeriodStarts(d(2027, 12, 5), 31, 'en'), '30 Nov, 31 Dec, 31 Jan, 29 Feb', 'a leap February');
   });
   test('tiles every day', () => {
     assertTiles(31, 2026);

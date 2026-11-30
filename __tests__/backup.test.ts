@@ -325,3 +325,38 @@ describe('wallets in the file (0.7.0, schemaVersion 5)', () => {
     throwsCode(() => validateBackup(b), 'backup.empty');
   });
 });
+
+test('a backup that adds up past what the app counts exactly is refused (0.8.0)', () => {
+  const at = '2026-11-20T03:00:00.000Z';
+  const category = {
+    id: 1,
+    name: 'Rumah',
+    template_key: null,
+    kind: 'EXPENSE',
+    icon: 'home',
+    tint: 'sky',
+    position: 0,
+    archived_at: null,
+    created_at: at,
+  };
+  const tx = (id: number, amount: number) => ({
+    id,
+    kind: 'EXPENSE',
+    amount,
+    currency: 'IDR',
+    category_id: 1,
+    note: '',
+    occurred_at: at,
+    created_at: at,
+    updated_at: at,
+  });
+  const big = 999_999_999_999_999;
+  // 9 × 999 trillion is under 2^53; a tenth passes it.
+  const nine = makeBackup({ Categories: [category], Transactions: Array.from({ length: 9 }, (_, i) => tx(i + 1, big)) }, {});
+  assert.equal(validateBackup(nine).tables.Transactions?.length, 9);
+  const ten = makeBackup({ Categories: [category], Transactions: Array.from({ length: 10 }, (_, i) => tx(i + 1, big)) }, {});
+  throwsCode(() => validateBackup(ten), 'backup.tooLarge');
+  // An amount JSON can't hold exactly is damaged, not rounded.
+  const inexact = makeBackup({ Categories: [category], Transactions: [tx(1, 2 ** 53 + 2)] }, {});
+  throwsCode(() => validateBackup(inexact), 'backup.damaged');
+});

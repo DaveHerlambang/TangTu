@@ -10,7 +10,7 @@ import { AppText } from '@/components/AppText';
 import { Card } from '@/components/Card';
 import { Icon, type IconName } from '@/components/Icon';
 import { ChoiceSheet } from '@/components/ChoiceSheet';
-import { StartDaySheet } from '@/components/StartDaySheet';
+import { LAST_DAY, StartDaySheet } from '@/components/StartDaySheet';
 import { ThemeSwatch } from '@/components/ThemeSwatch';
 import { Touchable } from '@/components/Touchable';
 import { BRAND } from '@/constants/brand';
@@ -26,7 +26,7 @@ import { showToast } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { THEME_ORDER, radius, spacing, themes, type ThemeName } from '@/theme/themes';
 import { errorAlert } from '@/utils/errorMessage';
-import { formatBackupAge } from '@/utils/format';
+import { formatBackupAge, formatPeriodRange, periodKey, periodWord } from '@/utils/format';
 import { showAlert } from '@/store/useDialogStore';
 
 const THEME_LABEL: Record<ThemeName, MessageKey> = {
@@ -178,18 +178,17 @@ export default function SettingsScreen() {
           onPress={() => router.push('/categories')}
         />
         <Divider />
-        <Row
-          icon="wallet-outline"
-          label={t('settings.wallets')}
-          detail={t('settings.wallets.detail')}
-          onPress={() => router.push('/wallets')}
-        />
+        <Row icon="wallet-outline" label={t('settings.wallets')} detail={t('settings.wallets.detail')} onPress={() => router.push('/wallets')} />
         <Divider />
         <Row
           icon="calendar-outline"
           label={t('settings.startDay')}
-          detail={t('settings.startDay.detail')}
-          value={t('settings.startDay.value', { day: startDay })}
+          // What the choice gives, in real dates (0.7.3): "This period: 30 Nov – 30 Dec".
+          detail={t(periodWord(startDay) === 'month' ? 'settings.startDay.now.month' : 'settings.startDay.now.period', {
+            range: formatPeriodRange(periodKey(new Date(), startDay), startDay, lang),
+          })}
+          detailTone="primary"
+          value={startDay === LAST_DAY ? t('settings.startDay.lastShort') : t('settings.startDay.value', { day: startDay })}
           onPress={() => setSheet('startDay')}
         />
       </Section>
@@ -269,7 +268,12 @@ export default function SettingsScreen() {
       </Section>
 
       <Section title={t('settings.about')}>
-        <Row icon="sparkles-outline" label={t('settings.whatsNew')} detail={t('settings.whatsNew.detail')} onPress={() => router.push('/whats-new')} />
+        <Row
+          icon="sparkles-outline"
+          label={t('settings.whatsNew')}
+          detail={t('settings.whatsNew.detail')}
+          onPress={() => router.push('/whats-new')}
+        />
       </Section>
 
       <View style={{ alignItems: 'center', gap: 2 }}>
@@ -387,6 +391,7 @@ function Row({
   icon,
   label,
   detail,
+  detailTone = 'muted',
   value,
   onPress,
   busy,
@@ -395,6 +400,8 @@ function Row({
   icon: IconName;
   label: string;
   detail: string;
+  /** "primary": the theme's primary text colour, for a detail worth noticing (the period in force, 0.7.3). */
+  detailTone?: 'muted' | 'primary';
   value?: string;
   onPress: () => void;
   /** Working on it: a spinner instead of the chevron. */
@@ -422,7 +429,7 @@ function Row({
       <RowIcon icon={icon} />
       <View style={{ flex: 1 }}>
         <AppText variant="label">{label}</AppText>
-        <AppText variant="caption" tone="muted">
+        <AppText variant="caption" tone="muted" style={detailTone === 'primary' ? { color: theme.colors.primaryText } : null}>
           {detail}
         </AppText>
       </View>

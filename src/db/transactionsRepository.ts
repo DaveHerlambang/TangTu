@@ -6,6 +6,7 @@ import { CATEGORY_COLUMNS, getCategory, toCategory, type CategoryRow } from '@/d
 import type { Database } from '@/db/database.types';
 import { fetchAll, iso, isId, must, type Db } from '@/db/db';
 import { DomainError } from '@/db/errors';
+import { assertExactTotal } from '@/db/moneyRepository';
 import type { Category, CategoryKind, Id, Transaction, TransactionWithCategory } from '@/types/models';
 import { DEFAULT_CURRENCY, isCurrency, type Currency } from '@/utils/money';
 
@@ -60,6 +61,7 @@ export function cleanTransaction(input: TransactionInput, category: Pick<Categor
 
 export async function createTransaction(db: Db, input: TransactionInput): Promise<Id> {
   const { note } = cleanTransaction(input, await getCategory(db, input.categoryId));
+  await assertExactTotal(db, input.amount);
   const now = new Date().toISOString();
   const row = must(
     await db
@@ -83,8 +85,10 @@ export async function createTransaction(db: Db, input: TransactionInput): Promis
 }
 
 export async function updateTransaction(db: Db, id: Id, input: TransactionInput): Promise<void> {
-  if (!(await getTransaction(db, id))) throw new DomainError('transaction.notFound');
+  const before = await getTransaction(db, id);
+  if (!before) throw new DomainError('transaction.notFound');
   const { note } = cleanTransaction(input, await getCategory(db, input.categoryId));
+  await assertExactTotal(db, input.amount, before.amount);
   must(
     await db
       .from('transactions')
@@ -112,7 +116,10 @@ export async function getTransaction(db: Db, id: Id): Promise<TransactionWithCat
  * Transactions with `start <= occurred_at < end` (ISO UTC), newest first; only `categoryId`'s if given, only
  * `walletId`'s if given (0.7.0; absent = every wallet).
  */
-export async function listTransactions(db: Db, range: { start: string; end: string; categoryId?: Id; walletId?: Id }): Promise<TransactionWithCategory[]> {
+export async function listTransactions(
+  db: Db,
+  range: { start: string; end: string; categoryId?: Id; walletId?: Id },
+): Promise<TransactionWithCategory[]> {
   if (range.categoryId !== undefined && !isId(range.categoryId)) return [];
   if (range.walletId !== undefined && !isId(range.walletId)) return [];
   const rows = await fetchAll((from, to) => {

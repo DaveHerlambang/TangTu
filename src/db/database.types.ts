@@ -103,7 +103,10 @@ export type Database = {
       };
       wallets: {
         Row: WalletRow;
-        Insert: Optional<WalletRow, 'id' | 'user_id' | 'name' | 'is_main' | 'icon' | 'tint' | 'position' | 'start_balance' | 'balance_since' | 'archived_at' | 'created_at'>;
+        Insert: Optional<
+          WalletRow,
+          'id' | 'user_id' | 'name' | 'is_main' | 'icon' | 'tint' | 'position' | 'start_balance' | 'balance_since' | 'archived_at' | 'created_at'
+        >;
         Update: Partial<WalletRow>;
         Relationships: [];
       };
@@ -112,8 +115,20 @@ export type Database = {
         Insert: Optional<MoveRow, 'id' | 'user_id' | 'note' | 'created_at' | 'updated_at'>;
         Update: Partial<MoveRow>;
         Relationships: [
-          { foreignKeyName: 'moves_from_fkey'; columns: ['from_wallet_id', 'user_id']; isOneToOne: false; referencedRelation: 'wallets'; referencedColumns: ['id', 'user_id'] },
-          { foreignKeyName: 'moves_to_fkey'; columns: ['to_wallet_id', 'user_id']; isOneToOne: false; referencedRelation: 'wallets'; referencedColumns: ['id', 'user_id'] },
+          {
+            foreignKeyName: 'moves_from_fkey';
+            columns: ['from_wallet_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'wallets';
+            referencedColumns: ['id', 'user_id'];
+          },
+          {
+            foreignKeyName: 'moves_to_fkey';
+            columns: ['to_wallet_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'wallets';
+            referencedColumns: ['id', 'user_id'];
+          },
         ];
       };
       activity: {
@@ -164,6 +179,7 @@ export type Database = {
         | { Args: { p_categories: Json; p_transactions: Json }; Returns: undefined }
         | { Args: { p_categories: Json; p_transactions: Json; p_wallets: Json; p_moves: Json }; Returns: undefined };
       ensure_main_wallet: { Args: never; Returns: string };
+      account_money_total: { Args: never; Returns: string };
       wallet_balances: { Args: never; Returns: { wallet_id: string; balance: number }[] };
     };
     Enums: { [_ in never]: never };

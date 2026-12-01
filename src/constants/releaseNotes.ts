@@ -25,6 +25,36 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.8.1',
+    date: '2026-12-01',
+    en: {
+      summary: 'Your recaps and reminders are easier to read.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'Open a recap from the bell to see your month at a glance: spent, income and what’s left in tiles, your top categories as bars, and your biggest purchase.',
+            '“Tanggal tua” shows how much is left, about how much a day, and how far the month has gone.',
+          ],
+        },
+        { heading: 'fixed', items: ['On the last day of the month, “tanggal tua” no longer repeats the same amount as “per day”.'] },
+      ],
+    },
+    id: {
+      summary: 'Rekap dan pengingatmu sekarang lebih gampang dibaca.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'Buka rekap dari lonceng untuk melihat bulanmu sekilas: pengeluaran, pemasukan dan sisa dalam kotak, kategori teratas sebagai bar, dan belanja terbesarmu.',
+            '“Tanggal tua” menunjukkan sisa uangmu, kira-kira berapa per hari, dan sudah sejauh mana bulannya berjalan.',
+          ],
+        },
+        { heading: 'fixed', items: ['Di hari terakhir bulan, “tanggal tua” nggak lagi mengulang angka yang sama sebagai “per hari”.'] },
+      ],
+    },
+  },
+  {
     version: '0.8.0',
     date: '2026-11-30',
     en: {

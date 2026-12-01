@@ -775,6 +775,18 @@ a template brings its own tint. Editing an existing category uses the same edito
    - Past the income, the recap's first line reads "Spent X · income Y · Z more than your income" (as on
      Home), never a minus.
    - **"Backup restored"**, **"Restore undone"**, **"What's new in x.y.z"**.
+   - On the last day of a period "tanggal tua" reads "Last day of November 2026: you have Rp X left." (0.8.1): "about
+     X a day" would only repeat what's left.
+   - **The detail sheet** (0.8.1, owner's choice of five designs, option B) shows figures, not a paragraph: number
+     tiles like Home's summary card (Spent in the money colour, Income in `success`, "Left" or a muted "More than
+     your income", Transactions; the font steps down to fit a tile), the top categories as bars like Charts (badge,
+     amount, % of spending), the biggest purchase in a card with its category badge, "Higher / Lower than usual"
+     as chips, and the period labelled at the bottom ("Month: 1 Oct – 31 Oct"). "Tanggal tua": Left and About per
+     day (not on the last day) and a bar of how far the period has gone ("5 days left", "Last day"). The year
+     recap: Spent, Income, Biggest month, Quietest month, bars, biggest purchase, the count. "Backup restored":
+     categories and transactions, the backup's date and, highlighted, the date it can be undone until. Badges use
+     the category as it is now (archived too), else its template's look. What's new opens its own page as
+     before. Built by `activityDetail` (pure, tested) and drawn by `ActivityDetailView`.
    - Not in the bell, on purpose (§5): budget alerts, streaks, "you haven't logged today", backup reminders.
 8. **Pull to refresh** on lists.
 
@@ -1615,3 +1627,17 @@ Still open:
   expo-doctor, the npm 10 lockfile, web and Android exports; in Chrome on the export: the add form with 8–15 digits at
   390 and 320 px, the wide quick entry with 15 digits, the colour picker in Light, Cherry Blossom, Dark and Pitch Black. Not checked: the
   guard against the live project (its migration isn't applied yet), a phone or the APK.
+
+**2026-12-01 — release 0.8.1 (PATCH): the bell's detail sheets**
+- Owner, from the phone: the sheets were one long paragraph ("Spent Rp 11.686.000 · income Rp 9.732.500 · Rp
+  1.953.500 more than your income", the period's dates stuck at the end, and "1 day left… about Rp 1.913.010 a day"
+  repeating what's left). Five designs were compared on an interactive page (clean list, number tiles, story,
+  receipt, visual); the owner chose number tiles (B), the same shapes as Home's summary card and Charts' bars. §8.7.
+- No new data: every figure comes from what the rows already store. The list's preview text is unchanged except the
+  last-day "tanggal tua".
+- Found on the way: a local web export carried `version: 0.6.5` in expo-constants' web manifest (Metro's cache kept
+  an old transform after app.json changed), so the test account got a "What's new in 0.6.5" row. Production was not
+  affected (the live bundle reads 0.8.0, checked); exports for checks now use `--clear`.
+- Checked: typecheck, 225 tests (`activity-detail.test.ts`), lint, expo-doctor, the npm 10 lockfile, web and Android
+  exports; in Chrome on the export, signed in to test account A with one message of each kind added: every sheet in
+  Pitch Black and Light. Not checked: a phone or the APK.

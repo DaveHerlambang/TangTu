@@ -5,6 +5,22 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.8.1 — 2026-12-01
+
+**CHANGED**
+- The bell's detail sheets show figures instead of one long paragraph: number tiles like Home's summary card, the
+  top categories as bars like Charts, the biggest purchase in its own card, "higher / lower than usual" as chips,
+  and the period labelled. "Tanggal tua" shows what's left, about per day and how far the period has gone; the year
+  recap its biggest and quietest month; a restored backup its dates, with the undo date highlighted.
+
+**FIXED**
+- On the last day of a period, "tanggal tua" no longer says "about Rp X a day" with the same amount as what's left.
+
+**UNDER THE HOOD**
+- `activityDetail` (utils, pure) and `ActivityDetailView` (component). Tests: 225.
+
+---
+
 ## 0.8.0 — 2026-11-30
 
 15-digit amounts, four more category colours, long amounts that fit, and "Last day of the month". MINOR: a new

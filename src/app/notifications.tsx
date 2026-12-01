@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, SectionList, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ActivityDetailView } from '@/components/ActivityDetailView';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
@@ -15,6 +16,7 @@ import { useT } from '@/i18n';
 import { useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
+import { activityDetail } from '@/utils/activityDetail';
 import { describeActivity, formatActivityTime } from '@/utils/activityText';
 import { formatAgo } from '@/utils/format';
 import { LoadError } from '@/components/LoadError';
@@ -81,7 +83,9 @@ export default function NotificationsScreen() {
               accessibilityLabel={`${title}. ${body.split('\n')[0]}`}
               style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }] })}
             >
-              <Card style={{ flexDirection: 'row', gap: spacing.md, padding: spacing.md, borderWidth: isNew(item) ? 1.5 : 0, borderColor: c.primary }}>
+              <Card
+                style={{ flexDirection: 'row', gap: spacing.md, padding: spacing.md, borderWidth: isNew(item) ? 1.5 : 0, borderColor: c.primary }}
+              >
                 <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: c.track }}>
                   <Icon name={ICONS[item.kind]} size={19} color={c.text} />
                 </View>
@@ -146,6 +150,8 @@ function DetailSheet({ item, onClose }: { item: Activity; onClose: () => void })
   const { t, lang } = translator;
   const { height } = useWindowDimensions();
   const { title, body } = describeActivity(item, translator);
+  // Tiles, bars and chips instead of one paragraph (0.8.1); the text stays for anything without a layout.
+  const detail = activityDetail(item, translator);
 
   const go = (run: () => void) => {
     onClose();
@@ -168,8 +174,8 @@ function DetailSheet({ item, onClose }: { item: Activity; onClose: () => void })
           </View>
         </View>
 
-        <ScrollView style={{ maxHeight: height * 0.4 }} showsVerticalScrollIndicator={false}>
-          <AppText selectable>{body}</AppText>
+        <ScrollView style={{ maxHeight: height * 0.55 }} showsVerticalScrollIndicator={false}>
+          {detail ? <ActivityDetailView detail={detail} /> : <AppText selectable>{body}</AppText>}
         </ScrollView>
 
         {item.kind === 'recap' ? (

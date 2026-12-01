@@ -54,12 +54,15 @@ export function describeActivity(a: Activity, translator: Translator): ActivityT
       return {
         title: t('activity.tanggalTua.title'),
         body: [
-          t('activity.tanggalTua.body', {
-            days: tp('count.days', p.daysLeft),
-            period: formatPeriodName(p.period, lang),
-            left: money(p.left),
-            perDay: money(p.perDay),
-          }),
+          // On the last day "about X a day" would only repeat what's left (0.8.1).
+          p.daysLeft <= 1
+            ? t('activity.tanggalTua.bodyLast', { period: formatPeriodName(p.period, lang), left: money(p.left) })
+            : t('activity.tanggalTua.body', {
+                days: tp('count.days', p.daysLeft),
+                period: formatPeriodName(p.period, lang),
+                left: money(p.left),
+                perDay: money(p.perDay),
+              }),
           formatPeriodRange(p.period, p.startDay, lang),
         ].join('\n'),
       };

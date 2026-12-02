@@ -950,7 +950,8 @@ language and announced in the bell. `CHANGELOG.md` is the developer-facing recor
   (`auth.updateUser`, key `tangtu_prefs`: the four values and when they were changed; no table, no migration; only
   the user can change their own metadata). On sign-in and whenever the app comes back, the newer side wins: a
   device that never changed its own takes the account's, an account without any takes the device's, and a change
-  on the device is saved about a second later. Offline, nothing breaks: the device's change stays the newer one and
+  on the device is saved at once (0.9.1; one save at a time, the latest values right after; again when the app goes
+  to the background if one is still pending). Offline, nothing breaks: the device's change stays the newer one and
   goes up on the next open. The account's copy is validated like a backup's (`sanitizePrefs`). Not synced: the dev
   tools switch, and the last email (the sign-in screen needs it before anyone is signed in), so the sign-in screen
   itself shows the default theme until signing in. The session stays on the device, so a reinstalled app asks to
@@ -1682,3 +1683,15 @@ Still open:
   exports (`--clear`); in Chrome on the export with test account A, its preferences cleared first: device 1 picked
   Pitch Black and the last day; a brand-new device 2 signed in and showed both; device 2 picked Light and device 1
   showed it after reopening; no page errors. Not checked: the iPhone Home Screen app itself, or the APK.
+
+**2026-12-02 — release 0.9.1 (PATCH): a changed theme is saved at once**
+- Owner, on the real account: after 0.9.0 the start day came back on a reinstalled iPhone app, the theme didn't.
+  Reproduced in Chrome on test account B (not the owner's account, not A, which the owner's tests also touched): set
+  the start day, wait, pick Pitch Black and close the page 0.5 s later; a fresh device got the start day and Dark.
+  Cause: 0.9.0 waited 0.8 s after the last change before saving, and an iPhone stops a closed app's page at once.
+- Now a change is saved at once, one save at a time with the latest values sent right after, and a pending one goes
+  when the app moves to the background. Same test after: closed 0.5 s and 0.3 s after picking, the fresh device got
+  Pitch Black and the last day. A change still needs a moment of network: closing the app the instant you tap can
+  lose it, and that device's next open sends it (unless the app was removed).
+- Checked: typecheck, 231 tests, lint, expo-doctor, the npm 10 lockfile, web and Android exports (`--clear`); the
+  test above in Chrome. Not checked on the owner's iPhone.

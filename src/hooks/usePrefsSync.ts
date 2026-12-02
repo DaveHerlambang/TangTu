@@ -6,13 +6,12 @@ import { useDb } from '@/hooks/useDbQuery';
 import { useAppStore } from '@/store/useAppStore';
 import { pickSynced, planPrefsSync } from '@/utils/prefsSync';
 
-/** Changes within this time are sent together (a few taps through the themes is one save). */
-const SAVE_DELAY_MS = 800;
-
 /**
  * Keeps the preferences that follow the account in step with it (0.9.0, §11): on sign-in and whenever the app comes
  * back, the newer side wins (a fresh install takes the account's; an account without any takes this device's); a
- * change here is saved to the account shortly after. Offline, nothing breaks: the next open tries again, since this
+ * change here is saved to the account at once (0.9.1: it waited 0.8 s, and an iPhone app closed right after picking
+ * a theme never sent it), again when the app goes to the background if one is still pending, and changes made while
+ * a save is on its way follow right after it. Offline, nothing breaks: the next open tries again, since this
  * device's change stays the newer one. Runs only while someone is signed in.
  */
 export function usePrefsSync() {
@@ -22,7 +21,9 @@ export function usePrefsSync() {
     let alive = true;
     // The account's copy as last seen or sent, so applying it doesn't send it straight back.
     let inStep: string | null = null;
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    // One save at a time; a change made meanwhile is sent as soon as it finishes (always the latest values).
+    let saving: Promise<void> | null = null;
+    let again = false;
 
     const push = async () => {
       const state = useAppStore.getState();
@@ -54,21 +55,43 @@ export function usePrefsSync() {
       }
     };
 
+    const save = () => {
+      if (saving) {
+        again = true;
+        return;
+      }
+      saving = push()
+        .catch(() => {
+          // Offline: this device's change stays the newer one and goes up on the next open.
+        })
+        .finally(() => {
+          saving = null;
+          if (again && alive) {
+            again = false;
+            save();
+          }
+        });
+    };
+    const pending = () => {
+      const at = useAppStore.getState().prefsUpdatedAt;
+      return at !== null && at !== inStep;
+    };
+
     void sync();
     const appState = AppState.addEventListener('change', (next) => {
       if (next === 'active') void sync();
+      // Leaving the app: send what hasn't gone yet (an iPhone may stop the page any moment now).
+      else if (pending()) save();
     });
     const unsubscribe = useAppStore.subscribe((state, prev) => {
       const at = state.prefsUpdatedAt;
       if (at === prev.prefsUpdatedAt || at === null || at === inStep) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void push().catch(() => {}), SAVE_DELAY_MS);
+      save();
     });
     return () => {
       alive = false;
       appState.remove();
       unsubscribe();
-      if (timer) clearTimeout(timer);
     };
   }, [db]);
 }

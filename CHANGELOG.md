@@ -5,6 +5,15 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.9.1 — 2026-12-02
+
+**FIXED**
+- A theme (or any setting) changed just before closing the app is saved to the account: 0.9.0 waited 0.8 s before
+  saving, so an iPhone app closed right after picking a theme never sent it, and the reinstalled app came back with
+  Dark. Now a change is saved at once, and a pending one is sent when the app goes to the background.
+
+---
+
 ## 0.9.0 — 2026-12-02
 
 Preferences follow the account, and smoother scrolling on the phone. MINOR: a new capability. No migration.

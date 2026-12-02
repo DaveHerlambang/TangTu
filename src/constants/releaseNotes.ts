@@ -25,6 +25,28 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.9.1',
+    date: '2026-12-02',
+    en: {
+      summary: 'Your theme is saved to your account right away.',
+      sections: [
+        {
+          heading: 'fixed',
+          items: ['A theme picked just before closing TangTu now reaches your account, so it comes back on your other devices too.'],
+        },
+      ],
+    },
+    id: {
+      summary: 'Temamu langsung tersimpan di akunmu.',
+      sections: [
+        {
+          heading: 'fixed',
+          items: ['Tema yang dipilih sesaat sebelum TangTu ditutup sekarang ikut tersimpan di akunmu, jadi ikut kembali di perangkat lain.'],
+        },
+      ],
+    },
+  },
+  {
     version: '0.9.0',
     date: '2026-12-02',
     en: {

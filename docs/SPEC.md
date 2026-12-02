@@ -226,9 +226,10 @@ went online (§14.9–12).*
     docs** (`https://docs.expo.dev/versions/v<major>.0.0/`); never code Expo APIs from memory.
   - Always add packages with `npx expo install <pkg>`; run `npx expo install --fix` before every release.
 - **Data (since 0.5.0):** **Supabase** (Postgres + Auth) is the single source of truth, through
-  `@supabase/supabase-js`. On the device only: Zustand (UI preferences, device markers) persisted to
+  `@supabase/supabase-js`. On the device: Zustand (UI preferences, device markers) persisted to
   `expo-sqlite/kv-store`, and the signed-in session in `expo-sqlite`'s `localStorage` (as in Supabase's Expo
-  guide); in the web app both are the browser's `localStorage` (0.6.0). Set the client up from Supabase's **current** Expo guide (URL polyfill, auth storage,
+  guide); in the web app both are the browser's `localStorage` (0.6.0). Since 0.9.0 the theme, language, start
+  day and "count moves" also follow the account (§11). Set the client up from Supabase's **current** Expo guide (URL polyfill, auth storage,
   `detectSessionInUrl: false`), never from memory.
 - **Config:** `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, from `.env` (git-ignored;
   `.env.example` is in the repo) or EAS environment variables. A build without them opens a "not set up yet"
@@ -488,6 +489,10 @@ the kind can't change; Delete confirms, then offers Undo.
   calmly ("Rp 50.000 over", in `text`, not `danger`).
 - **Swipe left** on a row → **Again** (log the same amount and category now) · **Edit** · **Delete**;
   **long-press** → a small sheet with the same actions (TracKar's notes pattern).
+  Scrolling always wins (0.9.0): a swipe starts only after 15 pt sideways before 10 pt up or down, a scroll that starts
+  on a row scrolls the list, only one row is open at a time, and an open row closes when the list scrolls or the row is
+  tapped (the tap doesn't open the transaction). `SwipeActions` is TangTu's own since 0.9.0: the library's swipeable
+  row left `touch-action: none` on every row in the web app.
 - **Search** (on Home since 0.3.0): by note or category name, with date chips and category chips.
 - **Moves aren't spending or income** (0.7.0, owner): moving money between your own wallets changes their
   balances, not what you spent or earned, so the monthly figures stay true. **Count moves** (Manage wallets, off
@@ -604,7 +609,8 @@ font size up to **1.3×**; text boxes use `minHeight`, never `height`; big numbe
 **Behaviour**
 - Settings → **Language**: **System default** (default) · English · Bahasa Indonesia. "System default" picks
   Indonesian when the phone's first language is Indonesian, English otherwise. Switching applies at once,
-  no restart, and the choice travels in backups (`language` preference, validated by `sanitizePrefs`).
+  no restart, and the choice travels in backups (`language` preference, validated by `sanitizePrefs`) and,
+  since 0.9.0, with the account (§11).
 - **Brand lines never change:** TangTu and Tanggal Tua, in both languages; the tagline "Selamat Datang di Tanggal
   Tua" in Indonesian and "Welcome to Tanggal Tua" in English (0.6.5) — "Tanggal Tua" is never translated.
 - **Tone:** Indonesian is casual and warm — **"kamu"**, never "Anda" — with a light Gen Z touch that never
@@ -938,6 +944,18 @@ language and announced in the bell. `CHANGELOG.md` is the developer-facing recor
 - **Safety copy + Undo restore** for 7 days: the current online data is downloaded into
   `pre-restore-backup.json` in the document directory and verified before anything is replaced; refuse the
   restore if it can't be written.
+- **Preferences follow the account** (0.9.0, owner: on the iPhone, removing the Home Screen icon and adding it
+  again wiped the theme and the start day, which lived only on the device). The theme, language, start day and
+  "count moves" are saved in the signed-in user's metadata in the account's own Supabase project
+  (`auth.updateUser`, key `tangtu_prefs`: the four values and when they were changed; no table, no migration; only
+  the user can change their own metadata). On sign-in and whenever the app comes back, the newer side wins: a
+  device that never changed its own takes the account's, an account without any takes the device's, and a change
+  on the device is saved about a second later. Offline, nothing breaks: the device's change stays the newer one and
+  goes up on the next open. The account's copy is validated like a backup's (`sanitizePrefs`). Not synced: the dev
+  tools switch, and the last email (the sign-in screen needs it before anyone is signed in), so the sign-in screen
+  itself shows the default theme until signing in. The session stays on the device, so a reinstalled app asks to
+  sign in again. Device marker `prefsUpdatedAt` (cleared on sign-out, so the next account's own preferences win).
+  `utils/prefsSync.ts` (pure, tested), `db/prefsRepository.ts`, `hooks/usePrefsSync.ts`.
 - Device markers (last backup, bell seen, last recap) never travel in backups, and are cleared on sign-out; so
   is the safety copy, so "Undo restore" can never put one account's data into the next one signed in.
 - The session lives on the device (§2); signing out removes it.
@@ -1641,3 +1659,26 @@ Still open:
 - Checked: typecheck, 225 tests (`activity-detail.test.ts`), lint, expo-doctor, the npm 10 lockfile, web and Android
   exports; in Chrome on the export, signed in to test account A with one message of each kind added: every sheet in
   Pitch Black and Light. Not checked: a phone or the APK.
+
+**2026-12-02 — release 0.9.0 (MINOR): preferences follow the account**
+- Owner: "Month starts on" kept going back to day 1 and the theme to Dark. Cause: the preferences lived only on the
+  device (localStorage on the web), and on the iPhone removing the Home Screen icon removes its storage, the session
+  with it. Nothing was in the database: its tables are categories, transactions, activity, wallets and moves. MINOR:
+  a new capability (preferences that travel with the account).
+- Chosen with the owner: the account's user metadata, not a new table, so there is no migration to run; the newer
+  change wins (§11). Also told the owner the icon needn't be removed to update: pages load network-first, and on
+  the iPhone a fully closed app (swiped away) opens the new version; not confirmed on the owner's phone.
+- Also in 0.9.0, owner: scrolling felt stiff on the phone, and after an accidental swipe on a row it stopped working
+  for a moment. Confirmed with real touch input in Chrome (phone size): a scroll that started on a transaction row
+  moved the list 0 px (from the summary card it moved ~300 px). Cause: react-native-gesture-handler 3.3's
+  `ReanimatedSwipeable` passes `touchAction="pan-y"` only to its detector, and the web handler resets its config to
+  `touch-action: none` on every config update, so each row blocked the browser's scroll; it also opened on 10 pt of
+  sideways drift with no vertical limit. `SwipeActions` is now TangTu's own (Gesture.Pan with `activeOffsetX` ±15,
+  `failOffsetY` ±10, `touchAction="pan-y"`; one open row; closes on scroll or tap; §5). Measured after: scrolls that
+  start on a row, start a little sideways, or follow a swipe move the list 519–628 px; a flat 120 px swipe opens the
+  buttons without scrolling; tapping the open row closes it; Edit on the open row opens the editor. Not checked on a
+  phone: the iPhone Home Screen app, and the APK (where `touch-action` doesn't apply, but the stricter start does).
+- Checked: typecheck, 231 tests (`prefs-sync.test.ts`), lint, expo-doctor, the npm 10 lockfile, web and Android
+  exports (`--clear`); in Chrome on the export with test account A, its preferences cleared first: device 1 picked
+  Pitch Black and the last day; a brand-new device 2 signed in and showed both; device 2 picked Light and device 1
+  showed it after reopening; no page errors. Not checked: the iPhone Home Screen app itself, or the APK.

@@ -25,6 +25,46 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.9.0',
+    date: '2026-12-02',
+    en: {
+      summary: 'Your settings now stay with your account.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Your theme, language, “Month starts on” and “Count moves” are saved to your account. Sign in on another phone, or add TangTu to your Home Screen again, and they come back.',
+            'Change a setting on one device and the others pick it up the next time they open.',
+          ],
+        },
+        {
+          heading: 'fixed',
+          items: [
+            'Scrolling is smooth again: the list scrolls wherever you put your finger, and a row only slides open when you clearly swipe it sideways.',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Pengaturanmu sekarang tersimpan di akunmu.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Tema, bahasa, “Bulan mulai tanggal” dan “Hitung pindah uang” tersimpan di akunmu. Masuk di HP lain, atau tambahkan TangTu lagi ke Home Screen, dan semuanya kembali.',
+            'Ubah pengaturan di satu perangkat, perangkat lain ikut berubah saat dibuka berikutnya.',
+          ],
+        },
+        {
+          heading: 'fixed',
+          items: [
+            'Scroll lancar lagi: daftar bisa digulir dari mana pun jarimu mulai, dan baris baru terbuka kalau kamu jelas menggesernya ke samping.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.8.1',
     date: '2026-12-01',
     en: {

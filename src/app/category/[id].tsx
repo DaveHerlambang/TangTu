@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { closeOpenSwipe } from '@/components/SwipeActions';
 import { AppText } from '@/components/AppText';
 import { Card } from '@/components/Card';
 import { CategoryBadge } from '@/components/CategoryBadge';
@@ -97,13 +98,15 @@ export default function CategoryScreen() {
   const header = category ? (
     <View style={{ gap: spacing.lg, marginBottom: spacing.xs }}>
       <MonthSwitcher month={key} onChange={setKey} />
-      {error ? (
-        <LoadError onRetry={() => void reload()} />
-      ) : null}
+      {error ? <LoadError onRetry={() => void reload()} /> : null}
       <Card style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <CategoryBadge icon={category.icon} tint={category.tint} size={44} dimmed={category.archived_at !== null} />
-          <View style={{ flex: 1, gap: 2 }} accessible accessibilityLabel={`${t(isIncome ? 'category.incomeIn' : 'category.spentIn', { period: periodName })}: ${formatMoney(total, currency)}`}>
+          <View
+            style={{ flex: 1, gap: 2 }}
+            accessible
+            accessibilityLabel={`${t(isIncome ? 'category.incomeIn' : 'category.spentIn', { period: periodName })}: ${formatMoney(total, currency)}`}
+          >
             <AppText variant="caption" tone="muted">
               {t(isIncome ? 'category.incomeIn' : 'category.spentIn', { period: periodName })}
             </AppText>
@@ -133,7 +136,9 @@ export default function CategoryScreen() {
           ) : null}
         </View>
       </Card>
-      {points ? <SpendTrend points={points} selected={key} current={current} measure={isIncome ? 'income' : 'spent'} currency={currency} onSelect={setKey} /> : null}
+      {points ? (
+        <SpendTrend points={points} selected={key} current={current} measure={isIncome ? 'income' : 'spent'} currency={currency} onSelect={setKey} />
+      ) : null}
       {data && mine.length === 0 ? (
         <Card>
           <AppText variant="caption" tone="muted">
@@ -165,6 +170,9 @@ export default function CategoryScreen() {
         }}
       />
       <SectionList
+        // An open row closes as soon as the list moves (0.9.0).
+        onScroll={closeOpenSwipe}
+        scrollEventThrottle={64}
         sections={sections}
         keyExtractor={(r) => String(r.id)}
         ListHeaderComponent={header}

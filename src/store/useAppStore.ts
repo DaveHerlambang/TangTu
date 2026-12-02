@@ -48,6 +48,11 @@ export interface DeviceMarkers {
    * screen starts with it. Kept on sign-out (that's when it's needed); never the password, never in a backup.
    */
   lastEmail: string | null;
+  /**
+   * When this device last changed a preference that follows the account (0.9.0, ISO): compared with the account's
+   * copy to see which is newer. null = never changed here (a fresh install takes the account's).
+   */
+  prefsUpdatedAt: string | null;
 }
 
 type PersistedState = PersistedPrefs & DeviceMarkers;
@@ -90,8 +95,12 @@ interface AppState extends PersistedState {
   setLanguage: (language: LanguagePref) => void;
   setPeriodStartDay: (day: number) => void;
   setDevToolsHidden: (hidden: boolean) => void;
-  /** Applies preferences from a restored backup (already sanitized). */
+  /** Applies preferences from a restored backup (already sanitized); a change made here, so it goes to the account. */
   applyPrefs: (prefs: Partial<PersistedPrefs>) => void;
+  /** Applies the account's preferences (0.9.0), keeping the account's time so they aren't sent straight back. */
+  applyAccountPrefs: (prefs: Partial<PersistedPrefs>, updatedAt: string) => void;
+  /** This device's preferences were saved to the account without a change here (a first sync). */
+  setPrefsUpdatedAt: (iso: string) => void;
   /** The bell was opened: everything in the history counts as seen. */
   markNotificationsSeen: () => void;
   setLastAnnouncedVersion: (version: string) => void;
@@ -107,6 +116,13 @@ interface AppState extends PersistedState {
    */
   clearAccountMarkers: () => void;
   invalidateData: () => void;
+}
+
+/** Preferences applied over the state; a new start day moves the recap marker to the new rule (§8.7). */
+function withPrefs(s: PersistedPrefs, prefs: Partial<PersistedPrefs>): Partial<PersistedState> {
+  return prefs.periodStartDay !== undefined && prefs.periodStartDay !== s.periodStartDay
+    ? { ...prefs, lastRecapPeriod: recapHandledThrough(prefs.periodStartDay) }
+    : prefs;
 }
 
 /**
@@ -125,28 +141,31 @@ export const useAppStore = create<AppState>()(
       legacyMoved: false,
       legacyOfferDismissed: false,
       lastEmail: null,
+      prefsUpdatedAt: null,
       dataVersion: 0,
       amountsVisible: false,
       selectedPeriod: null,
       setSelectedPeriod: (selectedPeriod) => set({ selectedPeriod }),
       selectedWallet: null,
       setSelectedWallet: (selectedWallet) => set({ selectedWallet }),
-      setCountMoves: (countMoves) => set({ countMoves }),
+      // Preferences that follow the account note when they changed here (0.9.0), so the newer side wins.
+      setCountMoves: (countMoves) => set({ countMoves, prefsUpdatedAt: new Date().toISOString() }),
       pickedCategoryId: null,
       setPickedCategoryId: (pickedCategoryId) => set({ pickedCategoryId }),
       setAmountsVisible: (amountsVisible) => set({ amountsVisible }),
-      setDefaultTheme: (defaultTheme) => set({ defaultTheme }),
-      setLanguage: (language) => set({ language }),
+      setDefaultTheme: (defaultTheme) => set({ defaultTheme, prefsUpdatedAt: new Date().toISOString() }),
+      setLanguage: (language) => set({ language, prefsUpdatedAt: new Date().toISOString() }),
       // Period keys mean other dates under another start day: the recap marker moves to the new rule (§8.7).
       setPeriodStartDay: (periodStartDay) =>
-        set((s) => (s.periodStartDay === periodStartDay ? {} : { periodStartDay, lastRecapPeriod: recapHandledThrough(periodStartDay) })),
-      setDevToolsHidden: (devToolsHidden) => set({ devToolsHidden }),
-      applyPrefs: (prefs) =>
         set((s) =>
-          prefs.periodStartDay !== undefined && prefs.periodStartDay !== s.periodStartDay
-            ? { ...prefs, lastRecapPeriod: recapHandledThrough(prefs.periodStartDay) }
-            : prefs,
+          s.periodStartDay === periodStartDay
+            ? {}
+            : { periodStartDay, lastRecapPeriod: recapHandledThrough(periodStartDay), prefsUpdatedAt: new Date().toISOString() },
         ),
+      setDevToolsHidden: (devToolsHidden) => set({ devToolsHidden }),
+      applyPrefs: (prefs) => set((s) => ({ ...withPrefs(s, prefs), prefsUpdatedAt: new Date().toISOString() })),
+      applyAccountPrefs: (prefs, updatedAt) => set((s) => ({ ...withPrefs(s, prefs), prefsUpdatedAt: updatedAt })),
+      setPrefsUpdatedAt: (prefsUpdatedAt) => set({ prefsUpdatedAt }),
       markNotificationsSeen: () => set({ notificationsSeenAt: new Date().toISOString() }),
       setLastAnnouncedVersion: (lastAnnouncedVersion) => set({ lastAnnouncedVersion }),
       setLastRecapPeriod: (lastRecapPeriod) => set({ lastRecapPeriod }),
@@ -157,6 +176,8 @@ export const useAppStore = create<AppState>()(
       dismissLegacyOffer: () => set({ legacyOfferDismissed: true }),
       clearAccountMarkers: () =>
         set({
+          // The next account's own preferences win when it signs in (0.9.0); one without any takes this device's.
+          prefsUpdatedAt: null,
           notificationsSeenAt: null,
           lastRecapPeriod: null,
           lastYearRecap: null,
@@ -189,6 +210,7 @@ export const useAppStore = create<AppState>()(
           legacyMoved: saved.legacyMoved === true,
           legacyOfferDismissed: saved.legacyOfferDismissed === true,
           lastEmail: typeof saved.lastEmail === 'string' && saved.lastEmail.length <= 320 ? saved.lastEmail : null,
+          prefsUpdatedAt: typeof saved.prefsUpdatedAt === 'string' && !Number.isNaN(Date.parse(saved.prefsUpdatedAt)) ? saved.prefsUpdatedAt : null,
         };
         return { ...current, ...markers, ...sanitizePrefs(saved) };
       },
@@ -206,6 +228,7 @@ export const useAppStore = create<AppState>()(
         legacyMoved,
         legacyOfferDismissed,
         lastEmail,
+        prefsUpdatedAt,
       }): PersistedState => ({
         defaultTheme,
         language,
@@ -220,6 +243,7 @@ export const useAppStore = create<AppState>()(
         legacyMoved,
         legacyOfferDismissed,
         lastEmail,
+        prefsUpdatedAt,
       }),
     },
   ),

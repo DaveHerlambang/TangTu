@@ -1,12 +1,6 @@
 import '../../global.css';
 
-import {
-  Nunito_400Regular,
-  Nunito_600SemiBold,
-  Nunito_700Bold,
-  Nunito_800ExtraBold,
-  useFonts,
-} from '@expo-google-fonts/nunito';
+import { Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, useFonts } from '@expo-google-fonts/nunito';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -20,6 +14,7 @@ import { DialogHost } from '@/components/DialogHost';
 import { ThemedSplash } from '@/components/ThemedSplash';
 import { ToastHost } from '@/components/ToastHost';
 import { useActivityEvents } from '@/hooks/useActivityEvents';
+import { usePrefsSync } from '@/hooks/usePrefsSync';
 import { useHideAmountsInBackground } from '@/hooks/useAmounts';
 import { useWideGutter } from '@/hooks/useWideLayout';
 import { useT } from '@/i18n';
@@ -50,9 +45,10 @@ function Loading() {
   return <View style={{ flex: 1, backgroundColor: '#1A1B26' }} />;
 }
 
-/** What runs only while someone is signed in: the bell's checks need the account's data. */
+/** What runs only while someone is signed in: the bell's checks and the preferences that follow the account. */
 function SignedInEffects() {
   useActivityEvents();
+  usePrefsSync();
   return null;
 }
 
@@ -88,32 +84,32 @@ function ThemedStack() {
           Since 0.5.0 everything but `sign-in` needs someone signed in (Stack.Protected, §4).
         */}
         <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, contentStyle: { backgroundColor: c.background } }} />
-        <Stack.Screen name="settings" options={{ title: t('screen.settings') }} dangerouslySingular />
-        <Stack.Screen name="categories" options={{ title: t('screen.categories') }} dangerouslySingular />
-        <Stack.Screen name="wallets" options={{ title: t('screen.wallets') }} dangerouslySingular />
-        <Stack.Screen
-          name="wallet/edit"
-          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-          dangerouslySingular={(name, params) => `${name}:${String(params.id ?? 'new')}`}
-        />
-        <Stack.Screen name="move/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} dangerouslySingular />
-        <Stack.Screen
-          name="category/edit"
-          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-          dangerouslySingular={(name, params) => `${name}:${String(params.id ?? 'new')}`}
-        />
-        {/* Titles come from the screens themselves (the category's name, the day). */}
-        <Stack.Screen name="category/[id]" dangerouslySingular />
-        <Stack.Screen name="day/[date]" dangerouslySingular />
-        <Stack.Screen name="notifications" options={{ title: t('screen.notifications') }} dangerouslySingular />
-        <Stack.Screen
-          name="whats-new"
-          options={{ title: t('screen.whatsNew') }}
-          dangerouslySingular={(name, params) => `${name}:${String(params.version ?? '')}`}
-        />
-        <Stack.Screen name="transaction/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} dangerouslySingular />
-        <Stack.Screen name="transaction/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} dangerouslySingular />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false, contentStyle: { backgroundColor: c.background } }} />
+          <Stack.Screen name="settings" options={{ title: t('screen.settings') }} dangerouslySingular />
+          <Stack.Screen name="categories" options={{ title: t('screen.categories') }} dangerouslySingular />
+          <Stack.Screen name="wallets" options={{ title: t('screen.wallets') }} dangerouslySingular />
+          <Stack.Screen
+            name="wallet/edit"
+            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+            dangerouslySingular={(name, params) => `${name}:${String(params.id ?? 'new')}`}
+          />
+          <Stack.Screen name="move/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} dangerouslySingular />
+          <Stack.Screen
+            name="category/edit"
+            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+            dangerouslySingular={(name, params) => `${name}:${String(params.id ?? 'new')}`}
+          />
+          {/* Titles come from the screens themselves (the category's name, the day). */}
+          <Stack.Screen name="category/[id]" dangerouslySingular />
+          <Stack.Screen name="day/[date]" dangerouslySingular />
+          <Stack.Screen name="notifications" options={{ title: t('screen.notifications') }} dangerouslySingular />
+          <Stack.Screen
+            name="whats-new"
+            options={{ title: t('screen.whatsNew') }}
+            dangerouslySingular={(name, params) => `${name}:${String(params.version ?? '')}`}
+          />
+          <Stack.Screen name="transaction/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} dangerouslySingular />
+          <Stack.Screen name="transaction/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} dangerouslySingular />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" options={{ headerShown: false }} dangerouslySingular />

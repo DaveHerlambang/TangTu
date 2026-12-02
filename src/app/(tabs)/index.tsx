@@ -27,6 +27,7 @@ import { useTransactionActions } from '@/hooks/useTransactionActions';
 import { useTransactionSearch } from '@/hooks/useTransactionSearch';
 import { useWallets } from '@/hooks/useWallets';
 import { MoveRow } from '@/components/MoveRow';
+import { closeOpenSwipe } from '@/components/SwipeActions';
 import { WalletSwitcher } from '@/components/WalletSwitcher';
 import { BRAND } from '@/constants/brand';
 import { listMoves } from '@/db/walletsRepository';
@@ -235,7 +236,11 @@ function PhoneHome() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ padding: spacing.lg, paddingTop: insets.top + spacing.md, paddingBottom: 110 }}
-        onScroll={fab.onScroll}
+        onScroll={(e) => {
+          // An open row closes as soon as the list moves (0.9.0).
+          closeOpenSwipe();
+          fab.onScroll(e);
+        }}
         scrollEventThrottle={fab.scrollEventThrottle}
         refreshControl={
           <RefreshControl

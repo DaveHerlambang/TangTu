@@ -5,6 +5,29 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.9.0 — 2026-12-02
+
+Preferences follow the account, and smoother scrolling on the phone. MINOR: a new capability. No migration.
+
+**NEW**
+- The theme, language, "Month starts on" and "Count moves" are saved to your account and come back on any device
+  after signing in: an iPhone Home Screen app removed and added again keeps Pitch Black and the last day. A change on
+  one device reaches the others the next time they open; the newer change wins.
+
+**FIXED**
+- Scrolling on the phone: a scroll that started on a transaction row didn't move the list in the web app (each row
+  blocked it), and rows opened on the slightest sideways drift. Now the list always scrolls, a row opens only on a
+  clear sideways swipe, only one row is open at a time, and it closes when you scroll or tap it.
+
+**UNDER THE HOOD**
+- `SwipeActions` is TangTu's own (react-native-gesture-handler 3.3's swipeable row left `touch-action: none` on every
+  row on the web).
+- Kept in the signed-in user's metadata in your own Supabase project (`tangtu_prefs`), validated like a backup's
+  preferences; device marker `prefsUpdatedAt`. `utils/prefsSync.ts`, `db/prefsRepository.ts`,
+  `hooks/usePrefsSync.ts`. Tests: 231.
+
+---
+
 ## 0.8.1 — 2026-12-01
 
 **CHANGED**

@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { closeOpenSwipe } from '@/components/SwipeActions';
 import { AppText } from '@/components/AppText';
 import { Card } from '@/components/Card';
 import { LoadError } from '@/components/LoadError';
@@ -97,6 +98,9 @@ export default function DayScreen() {
     <View style={styles.screen}>
       <Stack.Screen options={{ title: formatDayLabel(day, translator) }} />
       <FlatList
+        // An open row closes as soon as the list moves (0.9.0).
+        onScroll={closeOpenSwipe}
+        scrollEventThrottle={64}
         data={rows}
         keyExtractor={(r) => String(r.id)}
         ListHeaderComponent={header}

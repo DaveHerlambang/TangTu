@@ -1722,3 +1722,34 @@ Still open:
   added to B for this): a wallet dragged with the mouse and with touch, Undo, ↑/↓ on a focused grip, the order kept
   after a reload; the Reorder mode (a 60 ms flick on a tile moves nothing, hold then drag does; Done, Undo); the form
   with the pad open (note at y 459 of 844, in view). Not checked on the owner's iPhone or the APK.
+
+**2026-12-05 — release 0.10.1 (PATCH): one demo clip per feature in the README, and a Categories reorder fix**
+- Owner: the README should win over the people who look at the repository (hiring managers, among others), so it
+  shows the app moving. A first take was two long tours (one wide, one phone); the owner then asked for **one clip per
+  feature, each in a web and a phone version**, since a short clip about one thing is easier to follow than a long one
+  about everything. The long tours were dropped. Nothing changes in the app because of the clips.
+- Five features, ten files in `docs/screenshots/demos/` (`<feature>-web.gif`, `<feature>-phone.gif`): expense (the hero
+  under `## Demo`), income, wallets (switch, All wallets, start a move that is not saved), search (note and date
+  filter) and charts (scroll, one category's month). Each is 10-17 seconds and 0.6-1.3 MB, 7.8 MB all together. Web:
+  640 px wide, 10 fps, 96 colours; phone: 260 px wide, 10 fps, 64 colours. Both are shown at about those widths, so
+  nothing is scaled up. Placement: expense is the hero under `## Demo`; the other four are under `## More demos`,
+  before the screenshot tour. The README also got a "What this project shows" section and badges for first-time readers
+  (keep the test count in it and in "How it's built" current). Further features (themes, reordering, backup, languages) are not covered yet; add a
+  pair per feature, and keep each under about 1 MB.
+- Recorded from the web export (`expo export --clear`, so no dev tools) with Playwright's video recording in Chrome:
+  one fresh browser context per clip, signed in beforehand to **test account B** (filled with the mock data; A was not
+  touched) so no sign-in screen is on video. Web is 1280x720 with a drawn cursor and click ripple; the phone is
+  390x844 with touch events. Every email on screen is replaced with `dewi@example.com`. Converted with ffmpeg's
+  `palettegen`/`paletteuse`. Every clip ends in the state it started in (saves are undone, the move is never saved),
+  so the account can be reused. The scripts were temporary and are not kept: redo the takes when the screens change.
+- Lessons kept: (1) the supabase-js `signOut()` the test scripts call ends *every* session of that account, so a saved
+  browser session stops working after any of them; sign in again right before recording. (2) Playwright's
+  `recordVideo.size` must equal the viewport; a larger size does not scale the page up, it leaves the screen in the
+  top-left corner of a grey canvas. The video is captured in CSS pixels, so a device scale factor of 2 adds no
+  sharpness. (3) Look at a full-size frame of each finished GIF, not only a contact sheet. (4) The first visit to a
+  screen flashes its route name ("transaction/new", "category/[id]") while its chunk loads: open it once before the
+  clip starts. (5) The stack and the tabs keep earlier screens mounted, so a text locator can match a hidden one;
+  aim at the visible element.
+- Fix found while recording: in Categories, tapping Done straight after a drop gave no "Order saved / Undo" toast. The
+  screen compared the order before the drop with the one it held in state, and a drop had not updated that copy yet;
+  it now keeps the order the last drop produced (`droppedOrder`) and compares against that.

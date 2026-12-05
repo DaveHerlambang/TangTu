@@ -25,6 +25,36 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.10.1',
+    date: '2026-12-05',
+    en: {
+      summary: 'One small fix in Categories.',
+      sections: [
+        {
+          heading: 'fixed',
+          items: ['In Categories, tapping Done right after you drop a category in Reorder now still offers Undo.'],
+        },
+        {
+          heading: 'improved',
+          items: ['TangTu’s project page now has short demos of the app, one for each main feature, on a wide screen and on a phone.'],
+        },
+      ],
+    },
+    id: {
+      summary: 'Satu perbaikan kecil di Kategori.',
+      sections: [
+        {
+          heading: 'fixed',
+          items: ['Di Kategori, mengetuk Selesai tepat setelah kamu menaruh kategori di Ubah urutan sekarang tetap menawarkan Batalkan.'],
+        },
+        {
+          heading: 'improved',
+          items: ['Halaman proyek TangTu sekarang punya demo singkat aplikasinya, satu untuk tiap fitur utama, di layar lebar dan di HP.'],
+        },
+      ],
+    },
+  },
+  {
     version: '0.10.0',
     date: '2026-12-05',
     en: {

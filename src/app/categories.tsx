@@ -45,6 +45,8 @@ export default function CategoriesScreen() {
   const [reordering, setReordering] = useState(false);
   /** The order when "Reorder" was tapped: what Undo after Done puts back. */
   const startOrder = useRef<{ kind: CategoryKind; ids: string[] } | null>(null);
+  /** The order after the latest drop, known the moment it lands (the list read back from the database comes later). */
+  const droppedOrder = useRef<string[] | null>(null);
 
   const load = useCallback(
     async (db: Db) => ({ active: await listCategories(db, kind), archived: await listArchivedCategories(db, kind) }),
@@ -60,6 +62,7 @@ export default function CategoriesScreen() {
   };
 
   const reorder = async (next: Category[]) => {
+    droppedOrder.current = next.map((cat) => cat.id);
     try {
       await reorderCategories(db, kind, next.map((cat) => cat.id));
       await reload();
@@ -70,6 +73,7 @@ export default function CategoriesScreen() {
 
   const startReorder = () => {
     startOrder.current = { kind, ids: active.map((cat) => cat.id) };
+    droppedOrder.current = null;
     setReordering(true);
   };
 
@@ -77,7 +81,8 @@ export default function CategoriesScreen() {
     setReordering(false);
     const start = startOrder.current;
     startOrder.current = null;
-    const now = (data?.active ?? []).map((cat) => cat.id);
+    // Done right after a drop still offers Undo: compare with the dropped order, not the list read back from the database.
+    const now = droppedOrder.current ?? start?.ids ?? [];
     if (!start || start.kind !== kind || start.ids.join('|') === now.join('|')) return;
     showToast({
       message: t('toast.order.saved'),
@@ -87,7 +92,7 @@ export default function CategoriesScreen() {
         await reload();
       },
     });
-  }, [data, db, kind, reload, t]);
+  }, [db, kind, reload, t]);
 
   // Android's Back ends the mode (every drop is saved already) instead of leaving the screen.
   useFocusEffect(

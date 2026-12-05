@@ -5,6 +5,26 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.10.1 — 2026-12-05
+
+The README shows the app moving, one short clip per feature, and one small fix in Categories. PATCH.
+
+**FIXED**
+- Categories: pressing Done right after dropping a category in Reorder now still offers the "Order saved / Undo"
+  toast (Done compared the order against the one before the drop, which a drop had not changed in the screen's own
+  state; it now remembers the order the last drop produced).
+
+**UNDER THE HOOD**
+- README: ten GIFs in `docs/screenshots/demos/` (`<feature>-web.gif` and `<feature>-phone.gif` for expense, income,
+  wallets, search and charts; 10-17 seconds each, 0.6-1.3 MB, 7.8 MB together), recorded from the web export on a test
+  account with the mock data. The expense pair opens the README under `## Demo`; the other four are under
+  `## More demos`, before the screenshot tour, which stays as it was.
+- README: tidied for people reading the repository for the first time: badges, a "What this project shows" section
+  (spec first, private backend, correctness, two platforms, interaction craft, accessibility), the sample-data note
+  next to the demos, and the stale test count updated (236).
+
+---
+
 ## 0.10.0 — 2026-12-05
 
 Put wallets and categories in your own order, and write a note without closing the number pad. MINOR: new

@@ -1,5 +1,14 @@
 # TangTu — Tanggal Tua
 
+<p align="center">
+  <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo&logoColor=white">
+  <img alt="React Native 0.88" src="https://img.shields.io/badge/React%20Native-0.88-61DAFB?logo=react&logoColor=black">
+  <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white">
+  <img alt="Supabase with row level security" src="https://img.shields.io/badge/Supabase-RLS-3FCF8E?logo=supabase&logoColor=black">
+  <img alt="Platforms: Android and web" src="https://img.shields.io/badge/Platforms-Android%20%7C%20Web-5A5A5A">
+  <img alt="MIT license" src="https://img.shields.io/badge/License-MIT-blue">
+</p>
+
 *Selamat Datang di Tanggal Tua* (Welcome to Tanggal Tua). **A private money tracker for one person (or a household), in
 English and Bahasa Indonesia, on Android and in the browser.** Log where your money goes in categories you define,
 keep your bank account, savings and cash apart, and see the month at a glance: what you spent, what came in and
@@ -8,22 +17,36 @@ what's left.
 *Tanggal tua* ("old date") is what Indonesians call the last days of the month, when payday is still a week away
 and the wallet is getting thin. TangTu is built for exactly that moment.
 
+## Demo
+
 <p align="center">
-  <img src="docs/screenshots/web/home.webp" alt="TangTu in a wide browser window: wallets and filters on the left, the month's summary, a quick-entry row and the ledger" width="68%">
+  <img src="docs/screenshots/demos/expense-web.gif" alt="Logging an expense on a wide screen: the amount, the category and an optional note, then Undo" width="62%">
   &nbsp;
-  <img src="docs/screenshots/mobile/home.webp" alt="TangTu on a phone: the wallet pill, balance, spending and income, and today's transactions" width="24%">
+  <img src="docs/screenshots/demos/expense-phone.gif" alt="Logging an expense on a phone: the number pad, the category, the optional note docked above the pad, then Undo" width="28%">
 </p>
+
+*Logging an expense, on a wide screen and on a phone: the amount, the category and the optional note, then Undo. Amounts are hidden until you tap the eye. More clips, one per feature, are below.*
+
+> The clips and the screenshots use generated sample data ([`src/dev/mockData.ts`](src/dev/mockData.ts)): six months of
+> believable spending, three wallets and their moves. They were taken from the web build; the phone screenshots are
+> the same React Native screens at phone size, which is also what the Android app shows.
 
 **Private by design.** There is no TangTu server. Your data lives in **your own Supabase project** (free plan),
 protected by Postgres row level security; you decide who may sign in. No ads, no analytics, no bank integrations,
 no push notifications.
 
-- Product spec: [`docs/SPEC.md`](docs/SPEC.md) — every rule (money, dates, periods, wording) is written down there first.
-- Release history: [`CHANGELOG.md`](CHANGELOG.md) · Rules for contributors and AI agents: [`AGENTS.md`](AGENTS.md)
+[Product spec](docs/SPEC.md) · [Changelog](CHANGELOG.md) · [Contributor and AI-agent rules](AGENTS.md) · [Run your own](#running-your-own-tangtu)
 
-> The screenshots below use generated sample data ([`src/dev/mockData.ts`](src/dev/mockData.ts)): six months of
-> believable spending, three wallets and their moves. They were taken from the web build; the phone screenshots are
-> the same React Native screens at phone size, which is also what the Android app shows.
+## What this project shows
+
+TangTu is a complete product, specified, built, tested and released end to end, not a tutorial app. For a quick read:
+
+- **Spec first.** Every rule (money, dates, periods, wording) is written in the [product spec](docs/SPEC.md) before the code, and each release has a changelog, user-facing notes in two languages and a tagged git history under strict semver.
+- **A real, private backend.** Supabase Postgres with row level security on every table, composite foreign keys, `SECURITY INVOKER` SQL functions and append-only migrations that are tested on PGlite (Postgres in WebAssembly). There is no TangTu server: each user brings their own project.
+- **Correct by construction.** Money is an integer, dates are ISO UTC, and one function computes spent / income / left for every screen, so Home and Charts cannot disagree. 236 automated tests.
+- **One codebase, two platforms.** An Android APK built with EAS and a PWA on Vercel, with a wide-screen ledger layout and keyboard quick entry on the web.
+- **Interaction craft.** Undo on every action, drag-and-drop reordering that also works from the keyboard and screen readers, an in-app number pad with the note docked above it, six contrast-checked themes, and calm wording (no streaks, no red shaming).
+- **Accessible and bilingual.** English and Bahasa Indonesia, every string through one translation function, with a test that fails if text is written straight into a component.
 
 ## Features at a glance
 
@@ -41,6 +64,50 @@ no push notifications.
 | **Six themes** | Dark, Pitch Black, Cherry Blossom, Light, Matcha and Iced Latte, all contrast-checked. |
 | **Backup** | Export everything to a JSON file and restore it, all-or-nothing, with a 7-day "Undo restore". |
 | **Web app** | Installs on an iPhone's Home Screen; on a laptop, a ledger layout with keyboard quick entry. |
+
+## More demos
+
+One short clip per feature, on a wide screen (left) and on a phone (right). All of them use sample data.
+
+### Income
+
+<p align="center">
+  <img src="docs/screenshots/demos/income-web.gif" alt="Logging income on a wide screen: switch to Income, the amount, the category and a note, then Undo" width="62%">
+  &nbsp;
+  <img src="docs/screenshots/demos/income-phone.gif" alt="Logging income on a phone: the Income tab, the number pad, the category and a note, then Undo" width="28%">
+</p>
+
+*Income works the same way as an expense, with its own categories. Every save offers Undo.*
+
+### Wallets and moving money
+
+<p align="center">
+  <img src="docs/screenshots/demos/wallets-web.gif" alt="Switching wallets and starting a move between them, on a wide screen" width="62%">
+  &nbsp;
+  <img src="docs/screenshots/demos/wallets-phone.gif" alt="Switching wallets, seeing all of them together and starting a move between them, on a phone" width="28%">
+</p>
+
+*Pick a wallet, see all of them together, then start moving money between two of your own wallets (nothing is saved here).*
+
+### Search
+
+<p align="center">
+  <img src="docs/screenshots/demos/search-web.gif" alt="Searching by note and switching the date filter on a wide screen" width="62%">
+  &nbsp;
+  <img src="docs/screenshots/demos/search-phone.gif" alt="Searching by note and switching the date filter on a phone" width="28%">
+</p>
+
+*Results update as you type, with the totals for what you found; the date filter widens the search to earlier months.*
+
+### Charts
+
+<p align="center">
+  <img src="docs/screenshots/demos/charts-web.gif" alt="The Charts screen on a wide screen: ranked categories, the 6-month trend, daily spending, then the month of one category" width="62%">
+  &nbsp;
+  <img src="docs/screenshots/demos/charts-phone.gif" alt="The Charts screen on a phone: ranked categories, the 6-month trend, daily spending, then the month of one category" width="28%">
+</p>
+
+*Where it went, the 6-month trend and the days of the month; tap a category to see just its own month.*
 
 ## A tour
 
@@ -178,7 +245,7 @@ From 960 px wide the web app switches to a ledger layout made for a keyboard and
 | State | Zustand (preferences, persisted and validated like a backup file) |
 | Data | [Supabase](https://supabase.com): Postgres with **row level security on every table**, `SECURITY INVOKER` SQL functions for search, balances and the all-or-nothing restore, append-only migrations |
 | Web | react-native-web single-page export with platform twins (`*.web.ts`), PWA manifest and service worker, deployed on Vercel |
-| Quality | `node:test` suites (200 tests), migrations tested on [PGlite](https://pglite.dev) (Postgres in WebAssembly), a live check against a real project on two test accounts, ESLint, `expo-doctor` |
+| Quality | `node:test` suites (236 tests), migrations tested on [PGlite](https://pglite.dev) (Postgres in WebAssembly), a live check against a real project on two test accounts, ESLint, `expo-doctor` |
 
 Some decisions worth noting:
 

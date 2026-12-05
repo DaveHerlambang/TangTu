@@ -92,7 +92,7 @@ Copy-Item "$T\src\theme\*" "$K\src\theme\"
 ```
 | Copy as-is | Files |
 |---|---|
-| Components | `Touchable`, `AppText`, `Icon`, `Card`, `Button`, `TextField`, `CurrencyField`, `FormField`, `SegmentedControl`, `BottomSheet`, `PopoverMenu`, `SwipeActions`, `SwipeToDelete`, `ToastHost`, `MonthSwitcher`, `MonthPickerSheet`, `DatePickerSheet`, `CalendarGrid`, `DayStrip`, `ProgressRing`, `ProgressBar`, `SortableList`, `ThemeSwatch`, `ThemedSplash`, `AmountText`, `AmountsToggle`, `NotificationBell`, `DevToolsGear` (all in `src/components/`, `.tsx`) |
+| Components | `Touchable`, `AppText`, `Icon`, `Card`, `Button`, `TextField`, `CurrencyField`, `FormField`, `SegmentedControl`, `BottomSheet`, `PopoverMenu`, `SwipeActions`, `SwipeToDelete`, `ToastHost`, `MonthSwitcher`, `MonthPickerSheet`, `DatePickerSheet`, `CalendarGrid`, `DayStrip`, `ProgressRing`, `ProgressBar`, `SortableList`, `SortableGrid`, `ThemeSwatch`, `ThemedSplash`, `AmountText`, `AmountsToggle`, `NotificationBell`, `DevToolsGear` (all in `src/components/`, `.tsx`) |
 | Hooks | `src/hooks/useDbQuery.ts`, `useHideOnScroll.ts`, `useNow.ts`, `useAmounts.ts` |
 | Utils / store | `src/utils/format.ts`, `haptics.ts`, `sanitizePrefs.ts`; `src/store/useAppStore.ts`, `useToastStore.ts`; `src/db/errors.ts` |
 
@@ -348,8 +348,8 @@ screen looked stretched).
 | `(tabs)/index` | **Home**: `‹ October ›` period switcher, summary card, budgets row (phase 7), transactions grouped by day, FAB `+` |
 | `(tabs)/charts` | **Charts**: §9's three charts for the chosen period |
 | `transaction/new`, `transaction/[id]` | Add / edit (below) |
-| `categories` | Manage: Expense / Income segmented, drag to reorder, add, edit (name, icon, tint), archive/restore |
-| `wallets` | Since 0.7.0. Manage wallets: the active ones with their starting balance (tap to edit), Add wallet, the archived ones with Restore, and the **Count moves** switch (§5) |
+| `categories` | Manage: Expense / Income segmented, tap a row to edit (name, icon, tint), add, archive/restore. **Reorder** is a mode of its own (0.10.0, owner's option B): "Reorder" at the top right turns the list into a grid of tiles (4 per row); hold a tile a moment and drag it, each drop saved at once; tapping opens nothing in the mode; **Done** ends it with a toast "Order saved" + Undo for the whole round (Android's Back ends it too). Outside the mode nothing can be dragged, so a scroll never moves a category. The form's grid keeps its own order (most-used first, step 3 below) |
+| `wallets` | Since 0.7.0. Manage wallets: the active ones with their starting balance (tap to edit), Add wallet, the archived ones with Restore, and the **Count moves** switch (§5). **Order** (0.10.0, owner's option A): with two wallets or more besides the main one, each carries a grip (≡, 44 px) on the right that drags at once, no hold; a drop is saved and offers Undo ("Order saved"). The main wallet always stays first (a lock in the grip's place). Screen readers move a wallet with the adjust actions, the web's keyboard with ↑/↓ on the focused grip. Every wallet list (the switcher's sheet, the form's wallet sheet, the web's panel) follows this order |
 | `wallet/edit` | Since 0.7.0. Add / edit a wallet: name, **starting balance** (required; 0 is fine) and the day it is counted from, icon, tint; Archive (used) or Delete (unused); the main wallet only says it can't be archived |
 | `move/[id]` | Since 0.7.0. Edit or delete a move (the add screen's Move form) |
 | `category/[id]` | One category: total for the period, its trend, its transactions |
@@ -367,7 +367,7 @@ screen looked stretched).
   header (0.7.1, owner's option B: in 0.7.0 it was a small line above the period, too small to notice, and making
   it bigger there would have pushed the period aside). The period header stays as before 0.7.0 ("TangTu" /
   "Charts" over the period). The pill opens a sheet with a **vertical list** (no sideways chips) — each wallet with
-  its balance, the shown one ticked, **All wallets** at the bottom, then Add wallet and Manage wallets. The choice
+  its balance, the shown one ticked (main first, then the order set in Manage wallets, 0.10.0), **All wallets** at the bottom, then Add wallet and Manage wallets. The choice
   lasts while the app is open; Home, Charts, a category, a day and search follow it.
 - **All wallets** adds them up; its rows name their wallet; a move shows as "A → B" (muted, no sign).
 - A wallet whose starting balance isn't set yet shows a calm card on Home: "Set your starting balance"
@@ -444,13 +444,18 @@ Top to bottom, in the order you think it (layout since 0.2.0, owner-approved):
    **⌫** keys, **quick amount** chips (10.000 · 20.000 · 50.000 · 100.000 — number only, one size) and **⌄** to hide it. The pad also
    steps aside when a category is picked, the day chip or the note is touched, or Back is pressed. The pad and
    the keyboard never share the screen: opening the pad (by tapping the amount or by Save's nudge) closes the
-   keyboard.
+   keyboard. (The day and the note ride above both, step 4.)
 3. **Category grid**: 4 per row, icon badge + name, **most-used in the last 60 days first**, last tile
    "+ New" (opens the category editor inline — pick a §7.3 template or start blank — then selects the new
    category). The app starts with **no categories** (§7.3), so the very first purchase goes amount → "+ New" →
    tap a template → Save; after that the 5-second path applies.
-4. Optional, on one line: a **day chip** ("Today ▾" → sheet with Today · Yesterday · Pick a date…) and the
-   **note** field ("Add a note (optional)"). The note scrolls clear of the keyboard and the Save bar.
+4. Optional, on one line, **docked at the bottom above Save** (0.10.0, owner's option B3): the **day** as a calendar
+   leaf (the month on a band in the theme's colour over the day number, 46 px, the note field's height; tap →
+   sheet with Today · Yesterday · Pick a date…; screen readers hear "Today" or the date) and the **note** field
+   ("Add a note (optional)"). While the pad is open they sit right above it, so a note is typed straight after the
+   amount without closing the pad (tapping the note swaps the pad for the keyboard); while the keyboard is open
+   they ride on it with Save. Before 0.10.0 they sat under the grid, hidden behind the open pad, with a "Today ▾"
+   chip that left the note too little room.
 5. **Save** (primary pill, pinned at the bottom) → closes, success haptic, toast "Rp 25.000 · Food & Drinks"
    with **Undo**. **Save is always enabled and always says "Save"** (owner, 0.2.0: no disabled button). Pressed
    with something missing, it takes you there, calmly (primary-text colour, never red, §5): no amount → the
@@ -1165,7 +1170,7 @@ Still open:
 - Icon names are in both dictionaries (`icon.*`): screen readers say them, and the icon search matches either
   language ("kopi" and "coffee" both find the cup).
 - Editor is a modal route `category/edit` (`?id=` to edit, `?kind=` for new); `category/[id]` stays free for
-  the category stats screen (phase 4). Manage screen: tap to edit, grip to drag; archive/delete in the editor.
+  the category stats screen (phase 4). Manage screen: tap to edit, grip to drag (a Reorder mode since 0.10.0); archive/delete in the editor.
 - Not yet checked on a device or emulator (none on the dev machine).
 
 **2026-11-18 — phase 3 (core loop)**
@@ -1695,3 +1700,25 @@ Still open:
   lose it, and that device's next open sends it (unless the app was removed).
 - Checked: typecheck, 231 tests, lint, expo-doctor, the npm 10 lockfile, web and Android exports (`--clear`); the
   test above in Chrome. Not checked on the owner's iPhone.
+
+**2026-12-05 — release 0.10.0 (MINOR): put wallets and categories in your order; the note next to the pad**
+- Owner asked for three things and picked from a canvas of options: wallets reordered by a grip on mobile and web
+  (option A), categories reordered in a way that can't happen by accident (option B, a Reorder mode), and a note that
+  isn't hidden behind the number pad (option B, with the day as a calendar leaf, B3, so the day chip doesn't squeeze
+  the note).
+- Wallets: a grip on each wallet but the main one, dragging at once (`SortableList` `activation="immediate"`); each
+  drop saved (`reorderWallets`: positions 1… for the non-main wallets, the main one untouched and still sorted first)
+  with Undo. Kept (not asked, and the rule before): the main wallet stays first.
+- Categories: the list's grip (hold 150 ms) is gone; "Reorder" opens a grid (`SortableGrid`) where a tile is held
+  150 ms and dragged; each drop saved as before (`reorderCategories`); Done offers Undo for the round. Kept: the
+  form's grid is still most-used first (the custom order shows in Manage categories, as before).
+- Reordering without a finger (both): screen readers' adjust actions (Move up / Move down) and, on the web, the arrow
+  keys on a focused grip or tile.
+- The form: the day and note moved from under the grid into the bottom dock above the pad and Save.
+- `SortableList` now follows its parent's order (not only its set of rows), so Undo shows straight away.
+- Also: Expo's patch updates (expo 58.1.1, expo-router 58.0.34, expo-file-system 58.0.16), which expo-doctor asked for.
+- Checked: typecheck, 236 tests (pure reorder arithmetic added), lint, expo-doctor 20/20, the npm 10 lockfile, web and
+  Android exports (`--clear`; no dev tools or secret key in the bundles); in Chrome on test account B (three test wallets
+  added to B for this): a wallet dragged with the mouse and with touch, Undo, ↑/↓ on a focused grip, the order kept
+  after a reload; the Reorder mode (a 60 ms flick on a tile moves nothing, hold then drag does; Done, Undo); the form
+  with the pad open (note at y 459 of 844, in view). Not checked on the owner's iPhone or the APK.

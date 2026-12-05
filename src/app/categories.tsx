@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { router, Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { BackHandler, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
@@ -9,7 +9,7 @@ import { Card } from '@/components/Card';
 import { CategoryBadge } from '@/components/CategoryBadge';
 import { Icon } from '@/components/Icon';
 import { SegmentedControl } from '@/components/SegmentedControl';
-import { SortableList } from '@/components/SortableList';
+import { SortableGrid } from '@/components/SortableGrid';
 import { Touchable } from '@/components/Touchable';
 import { listArchivedCategories, listCategories, putCategory, reorderCategories, restoreCategory } from '@/db/categoriesRepository';
 import type { Db } from '@/db/db';
@@ -25,10 +25,14 @@ import { errorAlert } from '@/utils/errorMessage';
 import { showAlert } from '@/store/useDialogStore';
 
 const ROW_HEIGHT = 60;
+/** A tile of the reorder grid: badge and a name of up to two lines. */
+const TILE_HEIGHT = 92;
 
 /**
- * Manage categories (§4, §7): Expense | Income, drag the grip to reorder, tap a row to edit (archive
- * and delete live in the editor), add from templates, and archived ones with Restore.
+ * Manage categories (§4, §7): Expense | Income, tap a row to edit (archive and delete live in the editor), add from
+ * templates, and archived ones with Restore. Reordering is a mode of its own since 0.10.0 (owner's option B, so a
+ * scroll can never move a category): "Reorder" turns the list into a grid of tiles to hold and drag, each drop saved
+ * at once, and Done ends it with Undo for the whole round.
  */
 export default function CategoriesScreen() {
   const insets = useSafeAreaInsets();
@@ -38,6 +42,9 @@ export default function CategoriesScreen() {
   const { t, lang } = translator;
   const [kind, setKind] = useState<CategoryKind>('EXPENSE');
   const [dragging, setDragging] = useState(false);
+  const [reordering, setReordering] = useState(false);
+  /** The order when "Reorder" was tapped: what Undo after Done puts back. */
+  const startOrder = useRef<{ kind: CategoryKind; ids: string[] } | null>(null);
 
   const load = useCallback(
     async (db: Db) => ({ active: await listCategories(db, kind), archived: await listArchivedCategories(db, kind) }),
@@ -61,6 +68,62 @@ export default function CategoriesScreen() {
     }
   };
 
+  const startReorder = () => {
+    startOrder.current = { kind, ids: active.map((cat) => cat.id) };
+    setReordering(true);
+  };
+
+  const finishReorder = useCallback(() => {
+    setReordering(false);
+    const start = startOrder.current;
+    startOrder.current = null;
+    const now = (data?.active ?? []).map((cat) => cat.id);
+    if (!start || start.kind !== kind || start.ids.join('|') === now.join('|')) return;
+    showToast({
+      message: t('toast.order.saved'),
+      actionLabel: t('common.undo'),
+      onAction: async () => {
+        await reorderCategories(db, start.kind, start.ids);
+        await reload();
+      },
+    });
+  }, [data, db, kind, reload, t]);
+
+  // Android's Back ends the mode (every drop is saved already) instead of leaving the screen.
+  useFocusEffect(
+    useCallback(() => {
+      if (!reordering) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        finishReorder();
+        return true;
+      });
+      return () => sub.remove();
+    }, [reordering, finishReorder]),
+  );
+
+  const changeKind = (next: CategoryKind) => {
+    if (reordering) finishReorder();
+    setKind(next);
+  };
+
+  const headerRight = reordering
+    ? () => <Button label={t('common.done')} size="sm" onPress={finishReorder} style={{ marginRight: spacing.sm }} />
+    : active.length >= 2
+      ? () => (
+          <Touchable
+            onPress={startReorder}
+            accessibilityRole="button"
+            hitSlop={8}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 4, marginRight: spacing.sm, opacity: pressed ? 0.6 : 1 })}
+          >
+            <Icon name="swap-vertical-outline" size={18} color={c.primaryText} />
+            <AppText variant="label" style={{ color: c.primaryText }}>
+              {t('list.reorder')}
+            </AppText>
+          </Touchable>
+        )
+      : undefined;
+
   const restore = async (category: Category) => {
     try {
       await restoreCategory(db, category.id);
@@ -81,13 +144,15 @@ export default function CategoriesScreen() {
   return (
     <ScrollView
       scrollEnabled={!dragging}
+      keyboardShouldPersistTaps="handled"
       style={{ flex: 1, backgroundColor: c.background }}
       contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: insets.bottom + spacing.xl }}
     >
+      <Stack.Screen options={{ title: t(reordering ? 'list.reorder' : 'screen.categories'), headerRight, headerBackVisible: !reordering, headerLeft: reordering ? () => null : undefined, gestureEnabled: !reordering }} />
       <SegmentedControl
         options={CATEGORY_KINDS.map((k) => ({ value: k, label: t(`kind.${k}`) }))}
         value={kind}
-        onChange={setKind}
+        onChange={changeKind}
       />
 
       {data && active.length === 0 ? (
@@ -102,54 +167,83 @@ export default function CategoriesScreen() {
             </AppText>
           </View>
         </Card>
-      ) : active.length > 0 ? (
-        <Card padded={false} style={{ paddingVertical: spacing.xs }}>
-          <SortableList
+      ) : reordering ? (
+        <View style={{ gap: spacing.md }}>
+          <Card style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
+            <Icon name="reorder-three-outline" size={18} color={c.primaryText} />
+            <AppText variant="caption" style={{ flex: 1 }}>
+              {t('categories.reorder.hint')}
+            </AppText>
+          </Card>
+          <SortableGrid
             items={active}
             keyOf={(cat) => String(cat.id)}
-            rowHeight={ROW_HEIGHT}
-            onReorder={reorder}
+            labelOf={(cat) => categoryName(cat, lang)}
+            onReorder={(next) => void reorder(next)}
             onDragStateChange={setDragging}
-            renderRow={(cat, handle) => {
-              const name = categoryName(cat, lang);
-              return (
-                <View style={{ height: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingRight: spacing.sm }}>
-                  <Touchable
-                    onPress={() => router.push({ pathname: '/category/edit', params: { id: String(cat.id) } })}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('categories.edit', { name })}
-                    style={({ pressed }) => ({
-                      flex: 1,
-                      height: ROW_HEIGHT,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: spacing.md,
-                      paddingLeft: spacing.md,
-                      borderRadius: radius.md,
-                      backgroundColor: pressed ? c.track : 'transparent',
-                    })}
-                  >
-                    <CategoryBadge icon={cat.icon} tint={cat.tint} />
-                    <AppText variant="body" numberOfLines={1} style={{ flex: 1 }}>
-                      {name}
-                    </AppText>
-                  </Touchable>
-                  {handle}
-                </View>
-              );
-            }}
+            tileHeight={TILE_HEIGHT}
+            renderTile={(cat) => (
+              <View
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  paddingHorizontal: 4,
+                  borderRadius: radius.md,
+                  backgroundColor: c.surface,
+                  boxShadow: theme.shadow,
+                }}
+              >
+                <CategoryBadge icon={cat.icon} tint={cat.tint} />
+                <AppText variant="caption" numberOfLines={2} style={{ textAlign: 'center' }}>
+                  {categoryName(cat, lang)}
+                </AppText>
+              </View>
+            )}
           />
+        </View>
+      ) : active.length > 0 ? (
+        <Card padded={false} style={{ paddingVertical: spacing.xs }}>
+          {active.map((cat) => {
+            const name = categoryName(cat, lang);
+            return (
+              <Touchable
+                key={cat.id}
+                onPress={() => router.push({ pathname: '/category/edit', params: { id: String(cat.id) } })}
+                accessibilityRole="button"
+                accessibilityLabel={t('categories.edit', { name })}
+                style={({ pressed }) => ({
+                  height: ROW_HEIGHT,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing.md,
+                  paddingHorizontal: spacing.md,
+                  borderRadius: radius.md,
+                  backgroundColor: pressed ? c.track : 'transparent',
+                })}
+              >
+                <CategoryBadge icon={cat.icon} tint={cat.tint} />
+                <AppText variant="body" numberOfLines={1} style={{ flex: 1 }}>
+                  {name}
+                </AppText>
+                <Icon name="chevron-forward" size={18} color={c.textMuted} />
+              </Touchable>
+            );
+          })}
         </Card>
       ) : null}
 
+      {reordering ? null : (
       <Button
         label={t('categories.add')}
         kind="soft"
         icon="add"
         onPress={() => router.push({ pathname: '/category/edit', params: { kind } })}
       />
+      )}
 
-      {archived.length > 0 && (
+      {!reordering && archived.length > 0 && (
         <View style={{ gap: spacing.sm }}>
           <View style={{ paddingHorizontal: spacing.xs }}>
             <AppText variant="label" tone="muted">

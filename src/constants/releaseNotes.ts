@@ -25,6 +25,42 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.10.0',
+    date: '2026-12-05',
+    en: {
+      summary: 'Put your wallets and categories in your own order, and add a note without closing the number pad.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Wallets: drag the handle on the right of a wallet to move it. The main wallet always stays first, and you can undo a move.',
+            'Categories: tap Reorder at the top right, then hold a category for a moment and drag it to its new place. Tap Done when you are finished.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: ['The note now sits right above the number pad, so you can write it straight after the amount. The day is a small calendar beside it.'],
+        },
+      ],
+    },
+    id: {
+      summary: 'Atur urutan dompet dan kategorimu sendiri, dan tulis catatan tanpa menutup tombol angka.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Dompet: seret pegangan di kanan dompet untuk memindahkannya. Dompet utama selalu di atas, dan pindahan bisa dibatalkan.',
+            'Kategori: ketuk Ubah urutan di kanan atas, lalu tahan sebuah kategori sebentar dan seret ke tempat barunya. Ketuk Selesai kalau sudah.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: ['Catatan sekarang ada tepat di atas tombol angka, jadi bisa langsung ditulis setelah nominal. Tanggalnya berupa kalender kecil di sampingnya.'],
+        },
+      ],
+    },
+  },
+  {
     version: '0.9.1',
     date: '2026-12-02',
     en: {

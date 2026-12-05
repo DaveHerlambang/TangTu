@@ -65,6 +65,16 @@ export async function listWallets(db: Db, { includeArchived = false }: { include
   return sortWallets((rows ?? []).map(toWallet));
 }
 
+/**
+ * New order for the active wallets other than the main one (ids top to bottom, 0.10.0, §4). The main wallet always
+ * stays first (it is sorted first whatever its position), so it is never in `ids` and never changed here.
+ */
+export async function reorderWallets(db: Db, ids: readonly Id[]): Promise<void> {
+  for (const [index, id] of ids.entries()) {
+    must(await db.from('wallets').update({ position: index + 1 }).eq('id', id).eq('is_main', false));
+  }
+}
+
 /** The main wallet's id, made if the account has none yet (a new account, or one restored empty). */
 export async function ensureMainWallet(db: Db): Promise<Id> {
   const id = must(await db.rpc('ensure_main_wallet'));

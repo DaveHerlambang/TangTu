@@ -15,7 +15,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
-import { BUTTON_HEIGHT, Button } from '@/components/Button';
+import { Button } from '@/components/Button';
 import { CategoryBadge } from '@/components/CategoryBadge';
 import { sameDay, startOfDay } from '@/components/CalendarGrid';
 import { ChoiceSheet } from '@/components/ChoiceSheet';
@@ -38,7 +38,7 @@ import {
 import type { Db } from '@/db/db';
 import { useDbQuery } from '@/hooks/useDbQuery';
 import { useT } from '@/i18n';
-import { formatWeekdayDayMonth } from '@/i18n/dates';
+import { formatWeekdayDayMonth, MONTHS_SHORT } from '@/i18n/dates';
 import { useAppStore } from '@/store/useAppStore';
 import { showToast } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -93,12 +93,9 @@ type DateChoice = 'today' | 'yesterday' | 'pick';
 
 const DAY_MS = 86_400_000;
 const AMOUNT_SIZE = 44;
-/**
- * While the note is typed, the Save bar rides on the keyboard, so the focused field must clear the bar's
- * visible part — padding, button, padding — plus a little air, not just the keyboard.
- */
-const NOTE_CLEARANCE = spacing.md + BUTTON_HEIGHT.md + spacing.md + spacing.lg;
 const PAD_MS = 240;
+/** The calendar leaf beside the note: as tall as the note field. */
+const LEAF_SIZE = 46;
 /** A short side-to-side shake: "this one". */
 const shake = () =>
   withSequence(withTiming(-8, { duration: 50 }), withRepeat(withTiming(8, { duration: 80 }), 3, true), withTiming(0, { duration: 50 }));
@@ -139,7 +136,8 @@ function Caret({ color }: { color: string }) {
 
 /**
  * Add / edit a transaction (§4), top to bottom in the order you think it: Expense | Income → the amount,
- * big and centred → category → day and note → Save. The number pad stays away until the amount is tapped
+ * big and centred → category → day and note → Save; the day (a calendar leaf) and the note sit docked over the pad
+ * since 0.10.0, so a note never waits behind it. The number pad stays away until the amount is tapped
  * (owner, 0.2.0: see the whole screen first, open the pad yourself); it slides in above Save and steps
  * aside when a category is picked, the day or the note is touched, ⌄ is pressed or Back. Save is always
  * enabled and always says "Save": pressed with something missing, it takes you there — the pad opens and the
@@ -592,7 +590,6 @@ export function TransactionForm({
       <KeyboardAwareScrollView
         ref={scrollRef}
         keyboardShouldPersistTaps="handled"
-        bottomOffset={NOTE_CLEARANCE}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
         {/* 1. What kind: decides the amount's colour and which categories show. Move (0.7.0) only with two
@@ -881,56 +878,12 @@ export function TransactionForm({
           </>
         )}
 
-        {/* 4. The optional bits on one line: the day (a chip that opens the choices) and a note. */}
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: spacing.sm,
-          }}
-        >
-          <Touchable
-            onPress={() => {
-              setPadOpen(false);
-              setSheet('date');
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={t('tx.date.change', { date: dayLabel })}
-            style={({ pressed }) => ({
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-              minHeight: 46,
-              paddingHorizontal: spacing.md,
-              borderRadius: radius.md,
-              borderWidth: 1.5,
-              borderColor: c.border,
-              backgroundColor: pressed ? c.track : c.surface,
-            })}
-          >
-            <Icon name="calendar-outline" size={18} color={c.text} />
-            <AppText variant="label">{dayLabel}</AppText>
-            <Icon name="chevron-down" size={14} color={c.text} />
-          </Touchable>
-          <TextField
-            style={{ flex: 1, minWidth: 180 }}
-            leading={<Icon name="create-outline" size={18} color={c.textMuted} />}
-            value={f.note}
-            onChangeText={(note) => update({ note })}
-            placeholder={f.move ? t('move.note.placeholder') : t('tx.note.placeholder')}
-            accessibilityLabel={t('tx.note')}
-            maxLength={NOTE_MAX_LENGTH}
-            returnKeyType="done"
-            onFocus={() => setPadOpen(false)}
-          />
-        </View>
-
         {existing ? <Button label={t('common.delete')} kind="danger" icon="trash-outline" onPress={confirmDelete} /> : null}
         {existingMove ? <Button label={t('common.delete')} kind="danger" icon="trash-outline" onPress={confirmDeleteMove} /> : null}
       </KeyboardAwareScrollView>
 
-      {/* Pinned to the bottom: the pad (only when asked for) above Save. Rides on the keyboard while typing a note. */}
+      {/* Pinned to the bottom: the day and note, the pad (only when asked for), Save. Rides on the keyboard while
+          typing a note. */}
       <KeyboardStickyView offset={{ opened: insets.bottom }}>
         <View
           style={{
@@ -943,6 +896,30 @@ export function TransactionForm({
             boxShadow: `0px -6px 18px ${c.shadow}`,
           }}
         >
+          {/* 4. The day and the note, docked here since 0.10.0 (owner's option B3) so a note is always in reach: above
+              the pad while the amount is typed, on the keyboard while the note is. The day is a calendar leaf (month
+              and day), so it never squeezes the note. */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md }}>
+            <DateLeaf
+              day={f.day}
+              label={t('tx.date.change', { date: dayLabel })}
+              onPress={() => {
+                setPadOpen(false);
+                setSheet('date');
+              }}
+            />
+            <TextField
+              style={{ flex: 1 }}
+              leading={<Icon name="create-outline" size={18} color={c.textMuted} />}
+              value={f.note}
+              onChangeText={(note) => update({ note })}
+              placeholder={f.move ? t('move.note.placeholder') : t('tx.note.placeholder')}
+              accessibilityLabel={t('tx.note')}
+              maxLength={NOTE_MAX_LENGTH}
+              returnKeyType="done"
+              onFocus={() => setPadOpen(false)}
+            />
+          </View>
           {/* Always mounted (so its height is known), revealed bottom-up; out of reach while closed. */}
           <Animated.View
             style={[{ overflow: 'hidden', pointerEvents: padOpen ? 'auto' : 'none' }, padStyle]}
@@ -1085,6 +1062,43 @@ function WalletCard({
         ) : null}
       </View>
       <Icon name="chevron-down" size={16} color={c.textMuted} />
+    </Touchable>
+  );
+}
+
+/**
+ * The day as a calendar leaf (0.10.0, owner's option B3): the month on a band in the theme's colour, the day under
+ * it, the size of the note field beside it. Opens the day choices; screen readers hear "Today" or the date.
+ */
+function DateLeaf({ day, label, onPress }: { day: Date; label: string; onPress: () => void }) {
+  const { theme } = useTheme();
+  const c = theme.colors;
+  const { lang } = useT();
+  return (
+    <Touchable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        width: LEAF_SIZE,
+        height: LEAF_SIZE,
+        borderRadius: radius.md,
+        borderWidth: 1.5,
+        borderColor: c.border,
+        overflow: 'hidden',
+        backgroundColor: pressed ? c.track : c.surface,
+      })}
+    >
+      <View style={{ height: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primary }}>
+        <AppText variant="caption" style={{ fontSize: 9, lineHeight: 11, letterSpacing: 0.6, color: c.onPrimary }}>
+          {MONTHS_SHORT[lang][day.getMonth()].toUpperCase()}
+        </AppText>
+      </View>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <AppText variant="heading" style={{ fontSize: 17, lineHeight: 20 }}>
+          {day.getDate()}
+        </AppText>
+      </View>
     </Touchable>
   );
 }

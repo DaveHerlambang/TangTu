@@ -5,6 +5,33 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.10.0 — 2026-12-05
+
+Put wallets and categories in your own order, and write a note without closing the number pad. MINOR: new
+capabilities. No migration (both tables already had `position`).
+
+**NEW**
+- Wallets can be reordered: drag the grip (≡) on the right of a wallet, on the phone or with the mouse on the web
+  (or ↑/↓ on a focused grip). Each move is saved with Undo. The main wallet always stays first. Every wallet list
+  follows the order.
+- Categories have a Reorder mode: "Reorder" at the top right turns them into a grid of tiles; hold one a moment and
+  drag it. Done ends it, with Undo for the whole round.
+
+**CHANGED**
+- The day and the note moved to the bottom of the transaction form, right above the number pad and Save, so a note
+  can be typed straight after the amount. The day is now a small calendar leaf (month and day) beside the note
+  instead of a "Today" chip that squeezed it.
+- Manage categories no longer has a drag grip on each row: dragging only happens in the Reorder mode, so scrolling
+  can never move a category by accident.
+
+**UNDER THE HOOD**
+- `reorderWallets` (positions of the non-main wallets); `SortableGrid` (the tile grid); `SortableList` gains an
+  immediate grip, a wider grip, named screen-reader labels, adjust actions and arrow keys, and follows its parent's
+  order so Undo shows at once; the drag arithmetic lives in `utils/reorder.ts` with tests.
+- Expo SDK 58 patch updates: expo 58.1.1, expo-router 58.0.34, expo-file-system 58.0.16.
+
+---
+
 ## 0.9.1 — 2026-12-02
 
 **FIXED**

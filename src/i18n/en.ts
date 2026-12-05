@@ -17,6 +17,7 @@ export const en = {
   'common.archive': 'Archive',
   'common.restore': 'Restore',
   'common.undo': 'Undo',
+  'common.done': 'Done',
   'common.again': 'Again',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
@@ -70,6 +71,11 @@ export const en = {
   // Lists
   'list.reorder': 'Reorder',
   'list.reorderHint': 'Long press and drag to move',
+  'list.reorderItem': 'Move {name}',
+  'list.dragHint': 'Drag to move',
+  'list.moveEarlier': 'Move up',
+  'list.moveLater': 'Move down',
+  'toast.order.saved': 'Order saved',
 
   // Settings
   'settings.appearance': 'Appearance',
@@ -121,6 +127,7 @@ export const en = {
   'settings.tracking': 'Tracking',
   'settings.categories.detail': 'Add, edit and sort your categories',
   'categories.add': 'Add category',
+  'categories.reorder.hint': 'Hold a tile for a moment, then drag it to its new place. Each move is saved; tapping opens nothing until you tap Done.',
   'categories.empty.EXPENSE': 'No expense categories yet',
   'categories.empty.INCOME': 'No income categories yet',
   'categories.empty.body': 'Start from a template or make your own.',
@@ -597,6 +604,8 @@ export const en = {
   'wallet.choose': 'Choose a wallet',
   'wallet.switch': 'Change wallet, now {name}',
   'wallet.add': 'Add wallet',
+  'wallet.reorderHint': 'Drag a handle to change the order; your wallet lists follow it. The main wallet always stays first.',
+  'wallet.mainFirst': 'Main wallet, always first',
   'wallet.manage': 'Manage wallets',
   'wallet.name.placeholder': 'For example: Savings',
   'wallet.name.mainHint': 'Leave it empty to keep "Main wallet" (it follows the language).',

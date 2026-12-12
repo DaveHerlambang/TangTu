@@ -13,14 +13,17 @@ const tabIcon = (outline: IconName, filled: IconName) =>
     return <Icon name={focused ? filled : outline} size={22} color={String(color)} />;
   };
 
-/** Two tabs, like TracKar (Dashboard + Notes): Home and Charts. On a wide web window they sit in a rail on the left (0.6.0, §13.9). */
+/**
+ * Three tabs: Home, Patungan (shared subscriptions, 0.11.0, owner's choice from three prototypes) and Charts. TracKar
+ * has two (Dashboard + Notes); the third is TangTu's own. On a wide web window they sit in a rail on the left (0.6.0, §13.9).
+ */
 export default function TabsLayout() {
   const { theme } = useTheme();
   const { t } = useT();
   const c = theme.colors;
   const wide = useWideLayout();
   const insets = useSafeAreaInsets();
-  // Charts on a wide window: a centred column beside the 88-wide rail.
+  // Charts and Patungan on a wide window: a centred column beside the 88-wide rail.
   const chartsGutter = useWideGutter(88);
 
   return (
@@ -44,6 +47,14 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: t('tabs.home'), tabBarIcon: tabIcon('home-outline', 'home') }} />
+      <Tabs.Screen
+        name="shares"
+        options={{
+          title: t('tabs.shares'),
+          tabBarIcon: tabIcon('people-outline', 'people'),
+          sceneStyle: [{ backgroundColor: c.background }, chartsGutter],
+        }}
+      />
       <Tabs.Screen
         name="charts"
         options={{

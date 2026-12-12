@@ -28,12 +28,14 @@ const ICONS: Record<ActivityKind, IconName> = {
   restore: 'download-outline',
   restore_undone: 'arrow-undo-outline',
   whats_new: 'sparkles-outline',
+  share_due: 'people-outline',
 };
 
 /**
  * The bell's history (§8.7, TracKar's screen). Opening it marks everything as seen (clears the red
  * dot); rows that were new when you came in keep a soft outline until you leave. A row opens a sheet
- * with the full text and a shortcut to what it's about; What's new opens its own page.
+ * with the full text and a shortcut to what it's about; What's new and a shared subscription's bill (0.11.0)
+ * open their own page.
  */
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
@@ -66,6 +68,7 @@ export default function NotificationsScreen() {
 
   const open = (a: Activity) => {
     if (a.kind === 'whats_new') router.push({ pathname: '/whats-new', params: { version: a.params.version } });
+    else if (a.kind === 'share_due') router.push({ pathname: '/share/[id]', params: { id: a.params.shareId } });
     else setSelected(a);
   };
 

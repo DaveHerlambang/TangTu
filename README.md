@@ -43,7 +43,7 @@ TangTu is a complete product, specified, built, tested and released end to end, 
 
 - **Spec first.** Every rule (money, dates, periods, wording) is written in the [product spec](docs/SPEC.md) before the code, and each release has a changelog, user-facing notes in two languages and a tagged git history under strict semver.
 - **A real, private backend.** Supabase Postgres with row level security on every table, composite foreign keys, `SECURITY INVOKER` SQL functions and append-only migrations that are tested on PGlite (Postgres in WebAssembly). There is no TangTu server: each user brings their own project.
-- **Correct by construction.** Money is an integer, dates are ISO UTC, and one function computes spent / income / left for every screen, so Home and Charts cannot disagree. 236 automated tests.
+- **Correct by construction.** Money is an integer, dates are ISO UTC, and one function computes spent / income / left for every screen, so Home and Charts cannot disagree. 277 automated tests.
 - **One codebase, two platforms.** An Android APK built with EAS and a PWA on Vercel, with a wide-screen ledger layout and keyboard quick entry on the web.
 - **Interaction craft.** Undo on every action, drag-and-drop reordering that also works from the keyboard and screen readers, an in-app number pad with the note docked above it, six contrast-checked themes, and calm wording (no streaks, no red shaming).
 - **Accessible and bilingual.** English and Bahasa Indonesia, every string through one translation function, with a test that fails if text is written straight into a component.
@@ -58,6 +58,7 @@ TangTu is a complete product, specified, built, tested and released end to end, 
 | **Your own months** | A "month" can start on payday (e.g. the 25th). Every screen uses the same period and one function for spent, income and left. |
 | **Charts** | Where it went (ranked categories), is this month worse (6-month trend), and which days (daily spend with the average). |
 | **Search** | By note or category, with date ranges and category filters, live as you type. |
+| **Shared subscriptions** | Pay a family plan and get paid back? Each member's dues grow on the billing day; "Paid" records their payment as income, oldest months first. |
 | **Privacy** | Amounts start hidden behind an eye; they hide again when you leave Home or put the app away. |
 | **Calm, not naggy** | The bell brings a month recap and a "tanggal tua is here" note in the last week. No streaks, no red shaming. |
 | **Two languages** | English and Bahasa Indonesia, everything translated (including screen-reader labels). |
@@ -325,3 +326,6 @@ account (or a separate project), never your own.
 
 [MIT](LICENSE) © 2026 David Putra Herlambang. You may use, change and share the code, including running your own
 TangTu, as long as the copyright notice stays with it. The libraries TangTu uses keep their own licenses.
+
+The service logos in [`src/brands/`](src/brands/NOTICE.md) (Spotify, YouTube, Netflix, Claude, Google Gemini) are
+trademarks of their owners, not covered by the MIT license and not a sign of any affiliation; see [`NOTICE.md`](NOTICE.md).

@@ -96,6 +96,13 @@ function ThemedStack() {
             dangerouslySingular={(name, params) => `${name}:${String(params.id ?? 'new')}`}
           />
           <Stack.Screen name="move/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} dangerouslySingular />
+          {/* Shared subscriptions (0.11.0): the title is the subscription's name. */}
+          <Stack.Screen name="share/[id]" dangerouslySingular />
+          <Stack.Screen
+            name="share/edit"
+            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+            dangerouslySingular={(name, params) => `${name}:${String(params.id ?? 'new')}`}
+          />
           <Stack.Screen
             name="category/edit"
             options={{ presentation: 'modal', animation: 'slide_from_bottom' }}

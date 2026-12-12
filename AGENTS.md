@@ -79,7 +79,8 @@ Non-negotiables (details in the spec):
 - **Secrets.** Only the publishable key (`sb_publishable_…`) goes in the app, from `.env` (git-ignored) or EAS
   env; the secret key never goes in the repo, the app or a build.
 - **Code rules.** Never import `Pressable` (use `Touchable`); strict TypeScript; dev tools only behind
-  `__DEV__` (guarded `require`); keyboard handling via `react-native-keyboard-controller`; Ionicons only;
+  `__DEV__` (guarded `require`); keyboard handling via `react-native-keyboard-controller`; Ionicons only (one exception: the
+  third-party service logos in `src/brands/`, spec §7.5, which stay in that folder with their `NOTICE.md`);
   `AppText` is the only text component; all data access (Supabase) in `src/db/*Repository.ts`.
 - **Behaviour.** Immediate actions offer Undo; deletes confirm first, then still offer Undo; nothing nags
   or shames (over budget is calm text, not red).

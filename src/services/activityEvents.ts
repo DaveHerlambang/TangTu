@@ -3,11 +3,13 @@ import Constants from 'expo-constants';
 import { findRelease } from '@/constants/releaseNotes';
 import { addActivity, buildRecap, buildTanggalTua, buildYearRecap, hasActivity, type RowsIn } from '@/db/activityRepository';
 import type { Db } from '@/db/db';
+import { listShares } from '@/db/sharesRepository';
 import { hasAnyTransactions, listTransactions } from '@/db/transactionsRepository';
 import { useAppStore } from '@/store/useAppStore';
 import { periodKey, shiftPeriodKey } from '@/utils/format';
 import { recapDedupeKey, yearToRecap } from '@/utils/bellSchedule';
 import { DEFAULT_CURRENCY } from '@/utils/money';
+import { shareBell } from '@/utils/shares';
 
 /**
  * Things the app tells you about in the bell (§8.7) — in-app only, never an OS notification. Each one
@@ -82,6 +84,19 @@ export async function logYearRecapIfDue(db: Db, now: Date = new Date()): Promise
   return added;
 }
 
+/**
+ * Shared subscriptions (0.11.0): once a share's bill day has come and someone hasn't paid, one note per share
+ * per billed month naming them (`shareBell`). Nothing when everyone paid; nothing for ended shares.
+ */
+export async function logSharesDueIfAny(db: Db, now: Date = new Date()): Promise<boolean> {
+  let added = false;
+  for (const share of await listShares(db)) {
+    const note = shareBell(share, now);
+    if (note && (await addActivity(db, 'share_due', note.params, { dedupeKey: note.dedupeKey, now }))) added = true;
+  }
+  return added;
+}
+
 /** Runs every "something is due" check. Resolves whether anything was added. */
 export async function runActivityChecks(db: Db, now: Date = new Date()): Promise<boolean> {
   const results = [
@@ -89,6 +104,7 @@ export async function runActivityChecks(db: Db, now: Date = new Date()): Promise
     await logYearRecapIfDue(db, now),
     await logPeriodRecapIfDue(db, now),
     await logTanggalTuaIfDue(db, now),
+    await logSharesDueIfAny(db, now),
   ];
   return results.some(Boolean);
 }

@@ -67,8 +67,11 @@ describe('transactions', () => {
       occurred_at: '2026-11-25T09:00:00+07:00',
       created_at: '2026-11-25T02:00:00+00:00',
       updated_at: '2026-11-25T02:00:00+00:00',
+      share_member_id: null,
+      share_months: null,
     });
     assert.equal(t.kind, 'INCOME');
+    assert.equal(t.share_member_id, null, 'not a shared-subscription payment (0.11.0)');
     assert.equal(t.currency, 'IDR', 'an unknown currency shows as the default');
     assert.equal(t.occurred_at, '2026-11-25T02:00:00.000Z');
     assert.equal(t.created_at, '2026-11-25T02:00:00.000Z');

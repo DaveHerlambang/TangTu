@@ -28,6 +28,7 @@ import {
 import type { Database } from '@/db/database.types';
 import type { Db } from '@/db/db';
 import { DomainError } from '@/db/errors';
+import { deleteShare, getShare, listShares, putShare, recordSharePayment, saveShare, setShareEnded } from '@/db/sharesRepository';
 import {
   createTransaction,
   deleteTransaction,
@@ -185,12 +186,87 @@ describe('repositories on the project, two test accounts', { skip: configured ? 
     assert.notEqual((await getCategory(a, aFood.id))?.name, 'Hacked');
   });
 
+  test('shared subscriptions: save with members, pay, Undo reopens, payments keep a member, B sees none', async () => {
+    const thanks = await createCategory(a, { kind: 'INCOME', name: 'Patungan', templateKey: null, icon: 'people', tint: 'teal' });
+    const id = await saveShare(a, null, {
+      name: '  Spotify   Premium Family ',
+      logo: 'spotify',
+      billingDay: 12,
+      price: 105_000,
+      slots: 6,
+      walletId: null,
+      categoryId: thanks,
+      members: [
+        { name: 'Budi', startMonth: '2026-10', endMonth: null, amounts: [{ from_month: '2026-10', amount: 17_500 }] },
+        { name: 'Sari', startMonth: '2026-11', endMonth: null, amounts: [{ from_month: '2026-11', amount: 35_000 }] },
+      ],
+    });
+    const saved = (await getShare(a, id))!;
+    assert.equal(saved.name, 'Spotify Premium Family');
+    assert.deepEqual(saved.members.map((m) => [m.name, m.paid_months]), [['Budi', 0], ['Sari', 0]]);
+    const budi = saved.members[0];
+    const tx = await recordSharePayment(a, {
+      shareId: id,
+      memberId: budi.id,
+      months: 2,
+      amount: 35_000,
+      categoryId: thanks,
+      note: 'Spotify · Budi · Oct – Nov 2026',
+      occurredAt: at(2026, 12, 13),
+    });
+    assert.equal((await getShare(a, id))!.members[0].paid_months, 2);
+    assert.equal((await getTransaction(a, tx))?.share_months, 2);
+    // A member with payments can't be dropped (the editor ends them instead), nor the share deleted.
+    await assert.rejects(
+      saveShare(a, id, { ...{ name: saved.name, logo: saved.logo, billingDay: 12, price: 105_000, slots: 6, walletId: null, categoryId: thanks }, members: [] }),
+    );
+    await assert.rejects(deleteShare(a, id));
+    // Undo of the payment: the months are owed again; putting it back links it again.
+    const removed = await deleteTransaction(a, tx);
+    assert.equal((await getShare(a, id))!.members[0].paid_months, 0);
+    await putTransaction(a, removed);
+    assert.equal((await getShare(a, id))!.members[0].paid_months, 2);
+    // Ending and starting again.
+    await setShareEnded(a, id, at(2026, 12, 20));
+    assert.notEqual((await getShare(a, id))!.ended_at, null);
+    await setShareEnded(a, id, null);
+    // B sees none of it and can't pay into A's member.
+    assert.deepEqual(await listShares(b), []);
+    assert.equal(await getShare(b, id), null);
+    const bIncome = await createCategory(b, { kind: 'INCOME', name: 'Patungan', templateKey: null, icon: 'people', tint: 'teal' });
+    await assert.rejects(
+      recordSharePayment(b, { shareId: id, memberId: budi.id, months: 1, amount: 1, categoryId: bIncome, note: '', occurredAt: at(2026, 12, 13) }),
+    );
+    await deleteCategory(b, bIncome);
+    // A share with no payments is deleted, and Undo puts it back with the same ids.
+    const spare = await saveShare(a, null, {
+      name: 'Netflix',
+      logo: 'netflix',
+      billingDay: 31,
+      price: 186_000,
+      slots: 4,
+      walletId: null,
+      categoryId: null,
+      members: [{ name: 'Dewi', startMonth: '2026-12', endMonth: null, amounts: [{ from_month: '2026-12', amount: 46_500 }] }],
+    });
+    const before = (await getShare(a, spare))!;
+    const gone = await deleteShare(a, spare);
+    assert.equal(await getShare(a, spare), null);
+    await putShare(a, gone);
+    assert.deepEqual(await getShare(a, spare), before);
+    await deleteShare(a, spare);
+  });
+
   test("backup and restore: A's backup restores into B with new ids; a year of mock data in one call (paging past 1000 rows)", async () => {
     const backup = validateBackup(JSON.parse(JSON.stringify(await createBackup(a, {}))));
     await replaceAllData(b, backup);
     const bBack = await createBackup(b, {});
     assert.equal(bBack.tables.Categories?.length, backup.tables.Categories?.length);
     assert.equal(bBack.tables.Transactions?.length, backup.tables.Transactions?.length);
+    assert.equal(bBack.tables.Shares?.length, 1, 'shares travel (0.11.0)');
+    assert.equal(bBack.tables.ShareMembers?.length, 2);
+    const bShare = (await listShares(b))[0];
+    assert.equal(bShare.members[0].paid_months, 2, 'the payment still points at its member, under new ids');
     assert.notDeepEqual(
       bBack.tables.Categories?.map((c) => c.id),
       backup.tables.Categories?.map((c) => c.id),

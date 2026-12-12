@@ -22,13 +22,15 @@ export const BACKUP_FORMAT = 1;
  * The shape of the rows this version writes. 3 was the offline schema's `PRAGMA user_version`; 4 (0.5.0) has
  * the same columns with UUID ids, which the offline version could not store, so it refuses such a file as
  * "from a newer version" instead of failing halfway. 5 (0.7.0) adds `Wallets` and `Moves` and a transaction's
- * `wallet_id`: 0.5.x–0.6.x refuse it as newer (they would lose the wallets). This version reads 1-5; a file
- * without wallets restores into one main wallet. It goes up when the rows change.
+ * `wallet_id`: 0.5.x–0.6.x refuse it as newer (they would lose the wallets). 6 (0.11.0) adds `Shares`,
+ * `ShareMembers` and `ShareAmounts` and a transaction's `share_member_id` / `share_months` (a member's payment):
+ * 0.7.x–0.10.x refuse it as newer (they would lose the shares). This version reads 1-6; a file without wallets
+ * restores into one main wallet, one without shares restores none. It goes up when the rows change.
  */
-export const BACKUP_SCHEMA_VERSION = 5;
+export const BACKUP_SCHEMA_VERSION = 6;
 
 /** Insert order (parents before children). The bell is never backed up. */
-export const BACKUP_TABLES = ['Wallets', 'Categories', 'Transactions', 'Moves'] as const;
+export const BACKUP_TABLES = ['Wallets', 'Categories', 'Shares', 'ShareMembers', 'ShareAmounts', 'Transactions', 'Moves'] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 export type BackupRow = Record<string, string | number | null>;
 
@@ -57,9 +59,12 @@ export const backupSummary = (backup: BackupFile): BackupSummary => ({
 });
 
 const CATEGORY_COLUMNS = 'id, name, template_key, kind, icon, tint, position, archived_at, created_at';
-const TRANSACTION_COLUMNS = 'id, kind, amount, currency, category_id, wallet_id, note, occurred_at, created_at, updated_at';
+const TRANSACTION_COLUMNS = 'id, kind, amount, currency, category_id, wallet_id, note, occurred_at, created_at, updated_at, share_member_id, share_months';
+const SHARE_COLUMNS = 'id, name, logo, billing_day, price, slots, wallet_id, category_id, ended_at, created_at';
+const SHARE_MEMBER_COLUMNS = 'id, share_id, name, start_month, end_month, position, created_at';
+const SHARE_AMOUNT_COLUMNS = 'member_id, from_month, amount';
 const isoDate = (v: unknown) => (typeof v === 'string' ? new Date(v).toISOString() : v);
-const DATE_COLUMNS = new Set(['archived_at', 'created_at', 'occurred_at', 'updated_at', 'balance_since']);
+const DATE_COLUMNS = new Set(['archived_at', 'created_at', 'occurred_at', 'updated_at', 'balance_since', 'ended_at']);
 
 /** Dates in `toISOString()` form, as the offline version wrote them. */
 function asFileRow(row: Record<string, unknown>): BackupRow {
@@ -74,7 +79,7 @@ export function makeBackup(tables: BackupFile['tables'], prefs: Partial<Persiste
   return { app: BACKUP_APP, format: BACKUP_FORMAT, schemaVersion: BACKUP_SCHEMA_VERSION, exportedAt: now.toISOString(), prefs, tables };
 }
 
-/** All of the signed-in account's wallets, categories, transactions and moves, plus the given preferences. */
+/** All of the signed-in account's wallets, categories, shares, transactions and moves, plus the given preferences. */
 export async function createBackup(db: Db, prefs: Partial<PersistedPrefs>, now: Date = new Date()): Promise<BackupFile> {
   const wallets = await fetchAll((from, to) => db.from('wallets').select(WALLET_COLUMNS).order('created_at').order('id').range(from, to));
   const categories = await fetchAll((from, to) => db.from('categories').select(CATEGORY_COLUMNS).order('created_at').order('id').range(from, to));
@@ -82,10 +87,20 @@ export async function createBackup(db: Db, prefs: Partial<PersistedPrefs>, now: 
     db.from('transactions').select(TRANSACTION_COLUMNS).order('created_at').order('id').range(from, to),
   );
   const moves = await fetchAll((from, to) => db.from('moves').select(MOVE_COLUMNS).order('created_at').order('id').range(from, to));
+  const shares = await fetchAll((from, to) => db.from('shares').select(SHARE_COLUMNS).order('created_at').order('id').range(from, to));
+  const members = await fetchAll((from, to) =>
+    db.from('share_members').select(SHARE_MEMBER_COLUMNS).order('created_at').order('id').range(from, to),
+  );
+  const amounts = await fetchAll((from, to) =>
+    db.from('share_amounts').select(SHARE_AMOUNT_COLUMNS).order('member_id').order('from_month').range(from, to),
+  );
   return makeBackup(
     {
       Wallets: wallets.map(asFileRow),
       Categories: categories.map(asFileRow),
+      Shares: shares.map(asFileRow),
+      ShareMembers: members.map(asFileRow),
+      ShareAmounts: amounts.map(asFileRow),
       Transactions: transactions.map(asFileRow),
       Moves: moves.map(asFileRow),
     },
@@ -132,6 +147,10 @@ export function validateBackup(parsed: unknown, currentSchemaVersion: number = B
     if (typeof start !== 'number' || !Number.isSafeInteger(start) || start < 0) throw new DomainError('backup.damaged');
     if (row.balance_since !== undefined && row.balance_since !== null && !isIsoDate(row.balance_since)) throw new DomainError('backup.damaged');
   }
+  // Shares (0.11.0): a price and every amount a whole number above zero. They're promises, not money that moved,
+  // so they're not in the total below.
+  for (const row of b.tables.Shares ?? []) if (!isAmount(row.price)) throw new DomainError('backup.damaged');
+  for (const row of b.tables.ShareAmounts ?? []) if (!isAmount(row.amount)) throw new DomainError('backup.damaged');
   // Everything together must stay within what the app adds up exactly (0.8.0, §3), like every save.
   let total = 0n;
   for (const row of [...(b.tables.Transactions ?? []), ...(b.tables.Moves ?? [])]) total += BigInt(row.amount as number);
@@ -139,7 +158,7 @@ export function validateBackup(parsed: unknown, currentSchemaVersion: number = B
   if (total > BigInt(MAX_EXACT_TOTAL)) throw new DomainError('backup.tooLarge');
   // Restoring replaces everything, so an empty file would silently wipe the account. Wallets alone don't count:
   // every account has its main wallet.
-  if ((['Categories', 'Transactions', 'Moves'] as const).every((table) => (b.tables![table]?.length ?? 0) === 0))
+  if ((['Categories', 'Transactions', 'Moves', 'Shares'] as const).every((table) => (b.tables![table]?.length ?? 0) === 0))
     throw new DomainError('backup.empty');
   return { ...b, prefs: b.prefs && typeof b.prefs === 'object' ? b.prefs : {} } as BackupFile;
 }
@@ -170,18 +189,30 @@ function restoreError(error: { message: string; code?: string }, status?: number
  * nothing changes and `backup.damaged` is thrown. The bell is cleared (§3). Unknown columns are ignored.
  */
 export async function replaceAllData(db: Db, backup: BackupFile): Promise<void> {
-  // A file without wallets (schemaVersion ≤ 4) gives NULL: everything lands in a new main wallet.
+  // A file without wallets (schemaVersion ≤ 4) gives NULL: everything lands in a new main wallet. One without
+  // shares (≤ 5) gives NULL: none.
   const { error, status } = await db.rpc('replace_all_data', {
     p_categories: (backup.tables.Categories ?? []) as unknown as Json,
     p_transactions: (backup.tables.Transactions ?? []) as unknown as Json,
     p_wallets: (backup.tables.Wallets ?? null) as unknown as Json,
     p_moves: (backup.tables.Moves ?? null) as unknown as Json,
+    p_shares: (backup.tables.Shares ?? null) as unknown as Json,
+    p_share_members: (backup.tables.ShareMembers ?? null) as unknown as Json,
+    p_share_amounts: (backup.tables.ShareAmounts ?? null) as unknown as Json,
   });
   if (error) throw restoreError(error, status);
 }
 
-/** DEV ONLY (the dev gear's "Nuke", §12): empties the signed-in account — every category, transaction and bell message. */
+/** DEV ONLY (the dev gear's "Nuke", §12): empties the signed-in account — every category, transaction, share and bell message. */
 export async function deleteAllData(db: Db): Promise<void> {
-  const { error, status } = await db.rpc('replace_all_data', { p_categories: [], p_transactions: [], p_wallets: null, p_moves: null });
+  const { error, status } = await db.rpc('replace_all_data', {
+    p_categories: [],
+    p_transactions: [],
+    p_wallets: null,
+    p_moves: null,
+    p_shares: null,
+    p_share_members: null,
+    p_share_amounts: null,
+  });
   if (error) throw restoreError(error, status);
 }

@@ -11,6 +11,7 @@ import { iso, isUniqueViolation, must, type Db } from '@/db/db';
 import type { Category, Id, TransactionWithCategory } from '@/types/models';
 import { periodEnd, periodKey, periodLastDay, periodRange, periodStart, shiftPeriodKey } from '@/utils/format';
 import type { Currency } from '@/utils/money';
+import type { ShareBellParams } from '@/utils/shares';
 import { summarize, trendPoints } from '@/utils/summary';
 
 /** The transactions with `start <= occurred_at < end`, newest first (`listTransactions` bound to a handle). */
@@ -74,9 +75,11 @@ export interface ActivityParams {
   restore_undone: Record<string, never>;
   /** First launch of a new version. */
   whats_new: { version: string };
+  /** A shared subscription was billed and some members haven't paid (0.11.0): who, and for how many months. */
+  share_due: ShareBellParams;
 }
 export type ActivityKind = keyof ActivityParams;
-export const ACTIVITY_KINDS: readonly ActivityKind[] = ['recap', 'tanggal_tua', 'year_recap', 'restore', 'restore_undone', 'whats_new'];
+export const ACTIVITY_KINDS: readonly ActivityKind[] = ['recap', 'tanggal_tua', 'year_recap', 'restore', 'restore_undone', 'whats_new', 'share_due'];
 
 export type Activity = {
   [K in ActivityKind]: { id: Id; kind: K; params: ActivityParams[K]; created_at: string };

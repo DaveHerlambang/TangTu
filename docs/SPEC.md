@@ -92,7 +92,7 @@ Copy-Item "$T\src\theme\*" "$K\src\theme\"
 ```
 | Copy as-is | Files |
 |---|---|
-| Components | `Touchable`, `AppText`, `Icon`, `Card`, `Button`, `TextField`, `CurrencyField`, `FormField`, `SegmentedControl`, `BottomSheet`, `PopoverMenu`, `SwipeActions`, `SwipeToDelete`, `ToastHost`, `MonthSwitcher`, `MonthPickerSheet`, `DatePickerSheet`, `CalendarGrid`, `DayStrip`, `ProgressRing`, `ProgressBar`, `SortableList`, `SortableGrid`, `ThemeSwatch`, `ThemedSplash`, `AmountText`, `AmountsToggle`, `NotificationBell`, `DevToolsGear` (all in `src/components/`, `.tsx`) |
+| Components | `Touchable`, `AppText`, `Icon`, `Card`, `Button`, `TextField`, `CurrencyField`, `FormField`, `SegmentedControl`, `BottomSheet`, `PopoverMenu`, `SwipeActions`, `SwipeToDelete`, `ToastHost`, `MonthSwitcher`, `MonthPickerSheet`, `DatePickerSheet`, `CalendarGrid`, `DayStrip`, `ProgressRing`, `ProgressBar`, `SortableList`, `SortableGrid`, `ThemeSwatch`, `ThemedSplash`, `AmountText`, `AmountsToggle`, `NotificationBell`, `ShareBadge` (0.11.0), `DevToolsGear` (all in `src/components/`, `.tsx`) |
 | Hooks | `src/hooks/useDbQuery.ts`, `useHideOnScroll.ts`, `useNow.ts`, `useAmounts.ts` |
 | Utils / store | `src/utils/format.ts`, `haptics.ts`, `sanitizePrefs.ts`; `src/store/useAppStore.ts`, `useToastStore.ts`; `src/db/errors.ts` |
 
@@ -236,7 +236,7 @@ went online (§14.9–12).*
   screen (§4), never a crash.
 - **UI:** `react-native-reanimated` 4 (`.get()`/`.set()` on shared values) + `react-native-worklets`,
   `react-native-gesture-handler`, `react-native-keyboard-controller` (all keyboard handling),
-  `react-native-svg`, `@expo/vector-icons` (**Ionicons only**), `@expo-google-fonts/nunito`, `expo-haptics`,
+  `react-native-svg`, `@expo/vector-icons` (**Ionicons only**, except the service logos of §7.5), `@expo-google-fonts/nunito`, `expo-haptics`,
   NativeWind + themed `StyleSheet`.
 - **Backup:** `expo-file-system`, `expo-sharing`, `expo-document-picker` on the phone; the browser's share
   sheet or a download, its file chooser and IndexedDB on the web (0.6.0, §11).
@@ -270,9 +270,12 @@ can go into another while the first still has its rows. Ties in an order fall ba
 | Table | Columns (essentials) | Notes |
 |---|---|---|
 | `Categories` | `id`, `name` (NULL for an untouched template category), `template_key` (categories made from a §7.3 template, e.g. `food`; NULL otherwise), `kind` (`EXPENSE` \| `INCOME`), `icon` (Ionicons name from §7.2), `tint` (key from §7.1), `position`, `archived_at` (NULL = active), `created_at` | User-defined. Active names unique per kind. |
-| `Transactions` | `id`, `kind` (`EXPENSE` \| `INCOME`), `amount` (INTEGER > 0), `category_id` → Categories, `wallet_id` → Wallets (since 0.7.0), `note`, `occurred_at`, `created_at`, `updated_at` | Sign comes from `kind`, never a negative amount. A transaction saved without a wallet (an app older than 0.7.0) goes to the main wallet (a trigger). |
+| `Transactions` | `id`, `kind` (`EXPENSE` \| `INCOME`), `amount` (INTEGER > 0), `category_id` → Categories, `wallet_id` → Wallets (since 0.7.0), `note`, `occurred_at`, `created_at`, `updated_at`, `share_member_id` → ShareMembers and `share_months` (1–600) (since 0.11.0: a member's payment and how many of their months it settles; both NULL otherwise) | Sign comes from `kind`, never a negative amount. A transaction saved without a wallet (an app older than 0.7.0) goes to the main wallet (a trigger). Only an income can be a payment; a payment keeps its member from being deleted (`on delete restrict`). |
 | `Wallets` *(0.7.0)* | `id`, `name` (NULL only for the main wallet while not renamed: shown as "Main wallet" / "Dompet utama"), `is_main`, `icon` (§7.2), `tint` (§7.1), `position`, `start_balance` (INTEGER ≥ 0), `balance_since` (NULL until the starting balance is set), `archived_at`, `created_at` | Exactly one main wallet per account, never archived; made for every account that has data, and by the app (`ensure_main_wallet()`) on first open. Active names unique per account. |
 | `Moves` *(0.7.0)* | `id`, `from_wallet_id`, `to_wallet_id` → Wallets (different), `amount` (INTEGER > 0), `note`, `occurred_at`, `created_at`, `updated_at` | Money moved between two of the account's own wallets. Neither spending nor income (§5). |
+| `Shares` *(0.11.0)* | `id`, `name` (1–60), `logo` (a key of `src/brands/logos.ts`, or NULL: the first letter), `billing_day` (1–31), `price` (INTEGER > 0, ≤ 15 digits), `slots` (1–50), `wallet_id` → Wallets and `category_id` → Categories (INCOME only), both NULL when that row is deleted, `ended_at` (NULL = running), `created_at` | A shared subscription (§4, "Patungan"). Its own charge is not recorded here. |
+| `ShareMembers` *(0.11.0)* | `id`, `share_id` → Shares (cascade), `name` (1–40), `start_month` and `end_month` (`YYYY-MM`; end NULL = still in, never before the start), `position`, `created_at` | A name, not an account. |
+| `ShareAmounts` *(0.11.0)* | `member_id` → ShareMembers (cascade), `from_month` (`YYYY-MM`), `amount` (INTEGER > 0, ≤ 15 digits); key (`member_id`, `from_month`) | What the member pays from that month on, until the next row. |
 | `Budgets` *(phase 7)* | `id`, `category_id`, `amount`, `from_period` | Applies from that period onward (like TracKar's salary history). |
 | `Activity` | `id`, `kind`, `params` (JSON), `ref_type`, `ref_id`, `dedupe_key`, `created_at` — in-app message history (§8.7) | Stores *what happened*, not sentences: text is rendered in the current language. Not backed up; cleared on restore. Online since 0.5.0 with `dedupe_key` unique per account, so two devices never write the same message twice. |
 
@@ -284,6 +287,9 @@ can go into another while the first still has its rows. Ties in an order fall ba
   names unique per account and kind, and a transaction's category belongs to the same account and kind.
 - **Restore is one database function** (`replace_all_data`, security invoker): all of the account's rows are
   replaced in one transaction, or nothing changes (§11).
+- **A shared subscription is saved in one call** (`put_share`, 0.11.0, security invoker): the share, its members
+  (kept by id; the ones not listed are removed) and every amount, or nothing. Undo uses the same call with the old
+  rows and their ids.
 
 **Rules**
 - **A used category is never hard-deleted.** "Delete" on a category with transactions = **archive** (gone
@@ -301,6 +307,11 @@ can go into another while the first still has its rows. Ties in an order fall ba
   computes these and every screen uses it (Home, charts and category screens must never disagree). Since
   0.5.0 it runs in TypeScript over the rows fetched for the range, not as separate sums per screen. Since 0.7.0
   the totals are the shown wallet's (or all wallets'), and moves stay out of them unless "Count moves" is on (§5).
+- **What a member owes is never stored** (0.11.0, §4): it is worked out from the start month, the billing day, the
+  amount history and the months their payments settled (`src/utils/shares.ts`, pure and tested). Deleting a payment
+  in the ledger opens its months again. A member with payments is not deleted but leaves after their last month; a
+  share with payments is ended, not deleted. Shares are promises, not money that moved: they are not in any total
+  and not in the "everything stays exact" sum below; their payments are ordinary income.
 - Money format: `Rp 1.250.000` (dot thousands, TracKar's hand-rolled formatter), negatives `-Rp 15.000`.
 - **An amount has up to 15 digits** (0.8.0, owner: "we can't assume how rich someone is"; 12 before, a TracKar
   leftover): Rp 999.999.999.999.999. The database holds `bigint` (19 digits).
@@ -333,8 +344,9 @@ can go into another while the first still has its rows. Ties in an order fall ba
 
 ## 4. Screens & navigation (Expo Router; routes in `src/app/` only)
 
-Two tabs, like TracKar (Dashboard + Notes): **Home** and **Charts**. Bell and Settings buttons top-right
-on Home (TracKar's dashboard header).
+Three tabs (since 0.11.0): **Home**, **Patungan** (English "Shared"; shared subscriptions, below) and **Charts**.
+TracKar has two (Dashboard + Notes); the middle one is TangTu's own (owner 2026-12-13). Bell and Settings buttons
+top-right on Home (TracKar's dashboard header).
 
 **Wide web windows (since 0.6.0, §13.9):** from **960 px** wide the web app shows the tabs as a rail on the left,
 Home as layout E (below), and every other screen as a centred column 760 px wide. Narrower windows (the iPhone)
@@ -346,12 +358,15 @@ screen looked stretched).
 | Route | Screen |
 |---|---|
 | `(tabs)/index` | **Home**: `‹ October ›` period switcher, summary card, budgets row (phase 7), transactions grouped by day, FAB `+` |
+| `(tabs)/shares` | Since 0.11.0. **Patungan / Shared**: the shared subscriptions with who still owes (below) |
 | `(tabs)/charts` | **Charts**: §9's three charts for the chosen period |
 | `transaction/new`, `transaction/[id]` | Add / edit (below) |
 | `categories` | Manage: Expense / Income segmented, tap a row to edit (name, icon, tint), add, archive/restore. **Reorder** is a mode of its own (0.10.0, owner's option B): "Reorder" at the top right turns the list into a grid of tiles (4 per row); hold a tile a moment and drag it, each drop saved at once; tapping opens nothing in the mode; **Done** ends it with a toast "Order saved" + Undo for the whole round (Android's Back ends it too). Outside the mode nothing can be dragged, so a scroll never moves a category. The form's grid keeps its own order (most-used first, step 3 below) |
 | `wallets` | Since 0.7.0. Manage wallets: the active ones with their starting balance (tap to edit), Add wallet, the archived ones with Restore, and the **Count moves** switch (§5). **Order** (0.10.0, owner's option A): with two wallets or more besides the main one, each carries a grip (≡, 44 px) on the right that drags at once, no hold; a drop is saved and offers Undo ("Order saved"). The main wallet always stays first (a lock in the grip's place). Screen readers move a wallet with the adjust actions, the web's keyboard with ↑/↓ on the focused grip. Every wallet list (the switcher's sheet, the form's wallet sheet, the web's panel) follows this order |
 | `wallet/edit` | Since 0.7.0. Add / edit a wallet: name, **starting balance** (required; 0 is fine) and the day it is counted from, icon, tint; Archive (used) or Delete (unused); the main wallet only says it can't be archived |
 | `move/[id]` | Since 0.7.0. Edit or delete a move (the add screen's Move form) |
+| `share/[id]` | Since 0.11.0. One shared subscription: its figures, each member's dues, **Paid** |
+| `share/edit` | Since 0.11.0. Add / edit a shared subscription and its members (a modal); End or Delete |
 | `category/[id]` | One category: total for the period, its trend, its transactions |
 | `day/[date]` | One day's transactions (opened from the daily chart) |
 | `notifications` | The bell's history (§8.7) |
@@ -372,6 +387,54 @@ screen looked stretched).
 - **All wallets** adds them up; its rows name their wallet; a move shows as "A → B" (muted, no sign).
 - A wallet whose starting balance isn't set yet shows a calm card on Home: "Set your starting balance"
   → the editor. Until then its balance counts from nothing.
+
+### Shared subscriptions — "Patungan" (0.11.0, owner 2026-12-13)
+*Owner's case:* Spotify Premium Family (Rp 105.000 a month, 6 slots) and YouTube Premium Family are paid on the
+owner's credit card; family members pay the owner back every month, one of them for 2 slots. TangTu keeps track of
+what each of them owes and records their payments. Members are **names only**, not accounts: nothing is shared with
+them (§1 non-goals stay). English calls it **Shared** ("Shared subscriptions"); Indonesian **Patungan**.
+- **A shared subscription** has: a name, a **service logo** (§7.5) or the name's first letter on a tint picked from
+  the name, the **price a month**, the **slots** (people the plan is for, the owner included), a **billing day**
+  (1–31; in a shorter month its last day), the **wallet** (the main wallet when none is set) and the **income
+  category** a payment goes into, and its members. The subscription's own charge is **not** recorded by this
+  feature (it is on the credit card, logged as usual).
+- **Picking the service (owner's option 1 of three on the design canvas):** the name is typed; the badge in the
+  field follows as you type — the first letter, then the service's logo once the name says it (a whole word, any
+  case: "spotify premium family" → Spotify; "yt" → YouTube). Matching services are offered as chips to finish the
+  name. "Use the first letter instead" keeps the letter even when the name matches. No row of logos to choose from:
+  no order would be fair, and "Other" felt second class.
+- **A member** has a name, a **monthly amount** (integer rupiah, > 0) and the **month they start**. The editor
+  suggests price ÷ slots, rounded down (Rp 105.000 / 6 = Rp 17.500; Rp 100.000 / 6 = Rp 16.666), as a new member's
+  amount, and the owner sets each one by hand (e.g. 2 slots = Rp 35.000); the remainder is the owner's part ("Your
+  part"). A new member starts at the next bill; the arrows move their first month back (up to 24 months, for dues
+  from before TangTu) or ahead (12). A changed amount counts from the member's next bill; months already billed keep
+  what they cost then (a new row in `ShareAmounts`).
+- **Dues grow on their own:** on each billing day (the day itself counts) every member owes one more month, from their
+  start month through their end month; once the subscription is ended, nothing after its end. Calmly, never in red:
+  "Not paid since 12 Oct · 3 months · Rp 52.500", "Paid up to 12 Dec", "First bill 12 Jan 2027".
+- **Paid:** a button on a member who owes. The sheet settles every month owed by default; − / + lower it to fewer
+  whole months, oldest first ("Oct – Dec 2026"; no free amount). The wallet and the income category are changeable
+  in the same sheet (lists that open in place, no second sheet), defaulting to the subscription's; the choice
+  becomes its default. Saving creates **one income transaction**: amount = those months' total, today's date, note
+  "Spotify Premium Family · Budi · Oct – Dec 2026", linked to the member (`share_member_id`, `share_months`), with
+  Undo (§5). Deleting that transaction in the ledger opens those months again; turning it into an expense does too.
+- **Removing a member** in the editor: without payments they are removed; with payments they **leave after their
+  last month** (billed or paid ahead) and stay in the history, with a way to keep them until saved.
+- **Deleting a subscription:** without any payment it can be deleted (confirm + Undo, same ids). With payments it
+  is **ended** instead ("End shared subscription": nothing billed after today, payments stay; Undo, and "Start
+  again" on its screen).
+- **The bell mentions unpaid members** (owner 2026-12-13), in the app only: no OS notifications, §1. Once a billing
+  day has come with someone unpaid, one message per subscription per billed month (`share:<id>:<YYYY-MM>`):
+  "Spotify Premium Family · bill 12 Dec" / "Not paid yet: Budi (3 months), Sari (1 month)"; tapping it opens the
+  subscription. Nothing when everyone paid, nothing for an ended one (§8.7).
+- **Where it lives (owner 2026-12-13, chosen from three playable prototypes):** its own **third tab**, between Home
+  and Charts (on wide web, the second item of the side rail; the list is a centred column like Charts). The tab lists
+  the running subscriptions — badge, name, "Bill on day 12 · 5 members", what is still to collect and chips of who
+  owes ("Budi · 3 months") — with the total still to collect on top, ended ones below. Amounts are not hidden by the
+  eye here, like the lists and charts (§8.6). A subscription opens `share/[id]`: the badge and its price, billing day
+  and slots; tiles **Still to collect · Members pay · Your part** (members paying more than the price is a calm line,
+  never a minus); the members with their dues and **Paid**. Edit (top right) opens `share/edit`.
+- **Backups** carry the shares (§11, `schemaVersion` 6); older backups restore with none.
 
 ### Home
 - **Balance** (since 0.7.0): the shown wallet's balance (or all wallets') sits at the top of the summary card,
@@ -753,6 +816,19 @@ Starts with the **template row** (§7.3, for the chosen kind) plus "Blank". Then
 themes) → live preview of the badge. A blank category gets the next tint in order so neighbours differ;
 a template brings its own tint. Editing an existing category uses the same editor without the template row.
 
+### 7.5 Service logos (0.11.0, owner 2026-12-13)
+A shared subscription (§4) can show the **logo of its service**. These are **third-party trademarks**, the one
+exception to "Ionicons only", accepted by the owner with these mitigations:
+- They live in **one folder**, `src/brands/` (`logos.ts` + `NOTICE.md`), excluded from the MIT licence by `NOTICE.md`
+  at the root; the README says so. Anyone who owns a mark can ask for its removal.
+- **Only services the owner uses:** Spotify, YouTube, Netflix, Claude, Google Gemini (single-colour paths from Simple
+  Icons). ChatGPT is not in Simple Icons (OpenAI's mark is not offered there), so it gets the monogram; no logo is
+  taken from anywhere else.
+- Drawn **in the brand's own colour only**, never recoloured to a TangTu tint, never reshaped, on a neutral badge.
+  No wording that suggests a link with the service ("Spotify", not "Connected to Spotify").
+- **Fallback:** a service without a logo, or a stored key the app no longer knows (a logo removed later), shows a
+  **monogram** (the name's first letter on a §7.1 tint), so old data and backups always display.
+
 ---
 
 ## 8. Interaction patterns (TracKar's, reuse them)
@@ -787,6 +863,9 @@ a template brings its own tint. Editing an existing category uses the same edito
    - Past the income, the recap's first line reads "Spent X · income Y · Z more than your income" (as on
      Home), never a minus.
    - **"Backup restored"**, **"Restore undone"**, **"What's new in x.y.z"**.
+   - **A shared subscription's bill** (0.11.0, kind `share_due`): once its billing day has come and someone hasn't
+     paid, "Spotify Premium Family · bill 12 Dec" / "Not paid yet: Budi (3 months), Sari (1 month)"; once per
+     subscription per billed month (`share:<id>:<YYYY-MM>`). Tapping it opens the subscription, not a sheet.
    - On the last day of a period "tanggal tua" reads "Last day of November 2026: you have Rp X left." (0.8.1): "about
      X a day" would only repeat what's left.
    - **The detail sheet** (0.8.1, owner's choice of five designs, option B) shows figures, not a paragraph: number
@@ -928,6 +1007,11 @@ language and announced in the bell. `CHANGELOG.md` is the developer-facing recor
   `Wallets` and `Moves` tables and `wallet_id` on transactions (`is_main` as 1/0, like every flag); 0.6.x refuses
   it as newer, and 0.7.0 reads 1–5 — an older file puts everything in the main wallet. A move's amount must be a
   positive whole number between two different wallets of the file, a wallet's starting balance a whole number ≥ 0.
+  **6** since 0.11.0: the file adds `Shares`, `ShareMembers` and `ShareAmounts` and `share_member_id` /
+  `share_months` on transactions (a payment keeps pointing at its member under the new ids); 0.7.x–0.10.x refuse it
+  as newer (they would drop the shares), and 0.11.0 reads 1–6 — an older file restores with no shares. A price and
+  every amount must be a positive whole number; a file with only a shared subscription is not empty. Shares are not
+  money that moved, so they are not in the total checked below.
 - **Data from the offline version moves online by itself being offered:** 0.5.0 still opens the old
   `tangtu.db` on an Android phone (read only, never changed or deleted). Signed in to an account with no data,
   the app offers "Move it to this account" (the same all-or-nothing restore); the old file stays as it was.
@@ -977,6 +1061,8 @@ language and announced in the bell. `CHANGELOG.md` is the developer-facing recor
 - **Secrets:** only the publishable key is in the app; `.env` is git-ignored; the secret key is never in the
   repo, the app or a build. Row level security is the security boundary: every table has it (§3).
 - Strict TypeScript; never import `Pressable` (use `Touchable`); keyboard via `react-native-keyboard-controller`.
+- **Icons are Ionicons**, with one exception since 0.11.0: the service logos in `src/brands/` (§7.5), third-party
+  trademarks kept in that one folder with their `NOTICE.md`. No other image icons, no emoji.
 - **A screen opens once:** every screen on the root stack is declared in `src/app/_layout.tsx` with
   `dangerouslySingular`, so a double tap (or a slow phone) brings the open screen forward instead of stacking a
   copy. `true` keys a screen by its path (`[id]`, `[date]`); a screen keyed by a query parameter
@@ -1779,3 +1865,36 @@ Still open:
   `npx expo install --fix` (expo 58.1.3, expo-router 58.1.0, react-native 0.88.2, react-native-screens 4.31.0 and four
   smaller ones) and the lockfile re-synced with npm 10. After it: all checks green, the web build's navigation
   smoke-tested on test account B (Home, Charts, the add form, Settings; phone size and 1280 wide; no page errors).
+
+**2026-12-13 — 0.11.0 (MINOR): shared subscriptions ("Patungan") and service logos**
+- Owner's proposal: track what family members owe for shared subscriptions the owner pays on a credit card (Spotify
+  and YouTube Premium Family), and record their payments into a chosen wallet and category. Decided with the owner:
+  dues grow monthly on a billing day; amounts set per member (a suggestion of price ÷ slots, rounded down); Paid
+  settles everything owed by default, or fewer whole months, oldest first, as one income transaction; the
+  subscription's own charge is not recorded by the feature. Written as a draft in §4; the screens come from a design
+  canvas first. A new capability with new tables: MINOR.
+- Logos: the owner asked for the real service logos. Raised before fetching: "Ionicons only" (AGENTS.md, §12) and
+  third-party trademarks in a public MIT repository (dropping MIT would not change that: the licence covers only
+  TangTu's own work). The owner chose real logos with mitigations (§7.5). Taken from Simple Icons 16.40.0: Spotify,
+  YouTube, Netflix, Claude, Google Gemini; ChatGPT/OpenAI is not offered there, so it stays a monogram. `NOTICE.md`
+  at the root and in `src/brands/`; the rule changed in AGENTS.md and §2/§12.
+- Design: three playable prototypes of where it lives; the owner chose **its own tab** (option C). Then three flows
+  for picking the service, on the design canvas; the owner chose **typing the name** (option 1): the badge follows the
+  name, matching services finish it, "Use the first letter instead" keeps a monogram (§4).
+- Built: migration `20261213000000_shares.sql` (three tables with RLS and composite keys; a payment is an income
+  linked to its member, `on delete restrict`; `put_share()` saves a share and its members in one call and is also
+  the Undo; a 7-argument `replace_all_data`, the 4-argument one calling it); `src/utils/shares.ts` (pure: bill dates
+  with 29–31 clamped, dues up to today / the end month / the end date, payments oldest first, the amount history, the
+  leaving month, the note, logo matching, the bell's note); `sharesRepository`; the tab, `share/[id]` with the Paid
+  sheet (wallet and category chosen in place, no second sheet), `share/edit`; bell kind `share_due` (tapping opens
+  the subscription); backups `schemaVersion` 6 (§11). English calls the tab "Shared", Indonesian "Patungan".
+- Decided while building (inside what the owner set): a new member starts at the next bill (arrows reach back 24
+  months for older dues, so no debt is invented by default); a member with payments leaves after their last month
+  instead of being deleted, and a subscription with payments is ended instead of deleted, so every payment keeps
+  pointing at someone; the chosen wallet and category become the subscription's default; amounts on this tab are not
+  hidden by the eye, like the other lists (§8.6). Ask the owner if any of these should change.
+- Verified: typecheck, 277 tests (25 for the dues logic; the schema on PGlite with RLS between two accounts,
+  restrict, cascade, restore with new ids; backup v6; the bell's text in both languages), lint, `expo-doctor`,
+  `npm ci --dry-run` with npm 10, `expo export --platform android` (no dev tools, no secret key). Not verified yet:
+  the migration on the owner's project and `npm run test:live` (it has a new shares test; both wait for the push,
+  after a backup), and the screens on a device or in a browser (no browser automation without the owner asking).

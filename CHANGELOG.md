@@ -5,6 +5,50 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.11.0 — 2026-12-13
+
+Shared subscriptions ("Patungan"): keep track of what family members owe you for a plan you pay, and record their
+payments. MINOR: a new capability. **Has a migration: export a backup, then apply it (`npx supabase db push`) before
+using 0.11.0.** Backups made by 0.11.0 can't be restored by 0.10.x or older.
+
+**NEW**
+- A third tab, **Shared / Patungan**, between Home and Charts: each shared subscription with what's still to collect
+  and who owes ("Budi · 3 months"), the total on top, ended ones below.
+- A subscription has a name, a price a month, slots, a billing day (29–31 fall on the last day of a shorter month),
+  the wallet and income category its payments go into, and members (names only). Each member's amount is set by
+  hand; the editor suggests price ÷ slots, rounded down, and shows what's left as your part.
+- Dues grow on their own on each billing day: "Not paid since 12 Oct · 3 months · Rp 52.500". **Paid** settles every
+  month owed, or fewer, oldest first, as one income transaction in the chosen wallet and category with a note
+  ("Spotify Premium Family · Budi · Oct – Dec 2026") and Undo. Deleting that transaction opens the months again.
+- The service is picked by typing its name: the badge turns into the service's logo as soon as the name says it
+  (Spotify, YouTube, Netflix, Claude, Google Gemini), suggestions finish the name, and "Use the first letter instead"
+  keeps a monogram.
+- The bell names who hasn't paid once a bill comes ("Spotify Premium Family · bill 12 Dec / Not paid yet: Budi
+  (3 months), Sari (1 month)"), in the app only; tapping it opens the subscription.
+
+**CHANGED**
+- Three tabs instead of two. A changed member amount counts from their next bill; a member with payments leaves
+  after their last month instead of being deleted; a subscription with payments is ended (and can start again)
+  instead of deleted.
+- Backups: `schemaVersion` 6 with `Shares`, `ShareMembers`, `ShareAmounts` and each payment's link to its member.
+  Older backups restore as before, with no shares.
+
+**UNDER THE HOOD**
+- Migration `20261213000000_shares.sql`: `shares`, `share_members`, `share_amounts` with row level security and
+  composite foreign keys; `transactions.share_member_id` / `share_months` (income only, `on delete restrict`);
+  `put_share()` saves a share and its members in one call (also Undo, same ids); a 7-argument `replace_all_data`
+  (the 4-argument one now calls it).
+- `src/utils/shares.ts` (pure: bill dates, dues, payments oldest first, amount history, the note, logo matching, the
+  bell's note), `src/db/sharesRepository.ts`, `ShareBadge`, bell kind `share_due`. Logos in `src/brands/` with
+  `NOTICE.md` (third-party trademarks, outside the MIT license; Simple Icons 16.40.0).
+- Tests: shares logic (25), schema on PGlite (RLS, restrict, restore with new ids), backup v6, the bell's text; a
+  live test for shares in `npm run test:live`.
+
+**Self-hosters:** run `npx supabase db push` (or push to your fork with the GitHub integration on) before installing
+0.11.0; without the migration the Shared tab can't load and saving a payment fails.
+
+---
+
 ## 0.10.2 — 2026-12-12
 
 The note stays above the keyboard on the iPhone. PATCH.

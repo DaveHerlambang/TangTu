@@ -1,6 +1,6 @@
 /**
  * The online schema's types (supabase/migrations), in the shape `supabase gen types typescript` writes.
- * Written by hand for 0.5.0 (wallets and moves added by hand in 0.7.0); regenerate with the CLI against the development project when the schema changes
+ * Written by hand for 0.5.0 (wallets and moves added by hand in 0.7.0, shares in 0.11.0); regenerate with the CLI against the development project when the schema changes
  * (`npx supabase gen types typescript --project-id <ref> --schema public`), and keep the two in step.
  */
 type CategoryRow = {
@@ -28,6 +28,9 @@ type TransactionRow = {
   occurred_at: string;
   created_at: string;
   updated_at: string;
+  /** A payment for a shared subscription (0.11.0): the member it came from and how many months it settles. */
+  share_member_id: string | null;
+  share_months: number | null;
 };
 
 type WalletRow = {
@@ -56,6 +59,39 @@ type MoveRow = {
   updated_at: string;
 };
 
+type ShareRow = {
+  id: string;
+  user_id: string;
+  name: string;
+  logo: string | null;
+  billing_day: number;
+  price: number;
+  slots: number;
+  wallet_id: string | null;
+  category_id: string | null;
+  category_kind: string;
+  ended_at: string | null;
+  created_at: string;
+};
+
+type ShareMemberRow = {
+  id: string;
+  user_id: string;
+  share_id: string;
+  name: string;
+  start_month: string;
+  end_month: string | null;
+  position: number;
+  created_at: string;
+};
+
+type ShareAmountRow = {
+  user_id: string;
+  member_id: string;
+  from_month: string;
+  amount: number;
+};
+
 type ActivityRow = {
   id: string;
   user_id: string;
@@ -82,7 +118,10 @@ export type Database = {
       };
       transactions: {
         Row: TransactionRow;
-        Insert: Optional<TransactionRow, 'id' | 'user_id' | 'currency' | 'note' | 'wallet_id' | 'created_at' | 'updated_at'>;
+        Insert: Optional<
+          TransactionRow,
+          'id' | 'user_id' | 'currency' | 'note' | 'wallet_id' | 'created_at' | 'updated_at' | 'share_member_id' | 'share_months'
+        >;
         Update: Partial<TransactionRow>;
         Relationships: [
           {
@@ -131,6 +170,24 @@ export type Database = {
           },
         ];
       };
+      shares: {
+        Row: ShareRow;
+        Insert: Optional<ShareRow, 'id' | 'user_id' | 'logo' | 'wallet_id' | 'category_id' | 'category_kind' | 'ended_at' | 'created_at'>;
+        Update: Partial<ShareRow>;
+        Relationships: [];
+      };
+      share_members: {
+        Row: ShareMemberRow;
+        Insert: Optional<ShareMemberRow, 'id' | 'user_id' | 'end_month' | 'position' | 'created_at'>;
+        Update: Partial<ShareMemberRow>;
+        Relationships: [];
+      };
+      share_amounts: {
+        Row: ShareAmountRow;
+        Insert: Optional<ShareAmountRow, 'user_id'>;
+        Update: Partial<ShareAmountRow>;
+        Relationships: [];
+      };
       activity: {
         Row: ActivityRow;
         Insert: Optional<ActivityRow, 'id' | 'user_id' | 'params' | 'ref_type' | 'ref_id' | 'dedupe_key' | 'created_at'>;
@@ -177,7 +234,20 @@ export type Database = {
       };
       replace_all_data:
         | { Args: { p_categories: Json; p_transactions: Json }; Returns: undefined }
-        | { Args: { p_categories: Json; p_transactions: Json; p_wallets: Json; p_moves: Json }; Returns: undefined };
+        | { Args: { p_categories: Json; p_transactions: Json; p_wallets: Json; p_moves: Json }; Returns: undefined }
+        | {
+            Args: {
+              p_categories: Json;
+              p_transactions: Json;
+              p_wallets: Json;
+              p_moves: Json;
+              p_shares: Json;
+              p_share_members: Json;
+              p_share_amounts: Json;
+            };
+            Returns: undefined;
+          };
+      put_share: { Args: { p_share: Json; p_members: Json; p_amounts: Json }; Returns: string };
       ensure_main_wallet: { Args: never; Returns: string };
       account_money_total: { Args: never; Returns: string };
       wallet_balances: { Args: never; Returns: { wallet_id: string; balance: number }[] };

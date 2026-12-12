@@ -25,6 +25,40 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.11.0',
+    date: '2026-12-13',
+    en: {
+      summary: 'Keep track of shared subscriptions: who owes you for the family plan, and since when.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'A new tab, Shared: add a subscription you pay for others (like a family plan), its price, billing day and members, and what each of them pays you a month.',
+            'Every billing day, each member owes one more month. You see who still owes, how much and since when.',
+            'Tap Paid when someone pays you back: all the months they owe, or fewer, oldest first. It is saved as income in the wallet and category you choose, and you can undo it.',
+            'Type the service\u2019s name and its logo appears (Spotify, YouTube, Netflix, Claude, Google Gemini); any other service gets its first letter.',
+            'The bell tells you who hasn\u2019t paid yet once a bill comes, inside the app only.',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Catat patungan langganan: siapa yang belum bayar paket keluarga, dan sejak kapan.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Tab baru, Patungan: tambahkan langganan yang kamu bayar bareng orang lain (misalnya paket keluarga), harganya, tanggal tagihannya, anggotanya, dan iuran tiap anggota per bulan.',
+            'Tiap tanggal tagihan, tiap anggota bertambah satu bulan tagihan. Kamu bisa lihat siapa yang belum bayar, berapa, dan sejak kapan.',
+            'Ketuk Dibayar waktu seseorang membayar: semua bulan yang belum dibayar, atau lebih sedikit, dari yang terlama. Dicatat sebagai pemasukan di dompet dan kategori pilihanmu, dan bisa dibatalkan.',
+            'Ketik nama layanannya dan logonya muncul (Spotify, YouTube, Netflix, Claude, Google Gemini); layanan lain pakai huruf depannya.',
+            'Lonceng memberi tahu siapa yang belum bayar setiap ada tagihan, cuma di dalam aplikasi.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.10.2',
     date: '2026-12-12',
     en: {

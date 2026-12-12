@@ -204,3 +204,22 @@ describe('when recaps are due (0.4.1)', () => {
     assert.equal(yearToRecap('2028-01', 2026), 2027);
   });
 });
+
+describe('shared subscriptions in the bell (0.11.0)', () => {
+  test('names who has not paid the bill, in both languages, without "Anda"', () => {
+    const { en, id } = shown('share_due', {
+      shareId: testId(9),
+      name: 'Spotify Premium Family',
+      logo: 'spotify',
+      billDate: '2026-12-12',
+      members: [
+        { name: 'Budi', months: 3 },
+        { name: 'Sari', months: 1 },
+      ],
+    });
+    assert.equal(en.title, 'Spotify Premium Family \u00b7 bill 12 Dec');
+    assert.equal(en.body, 'Not paid yet: Budi (3 months), Sari (1 month)');
+    assert.equal(id.title, 'Spotify Premium Family \u00b7 tagihan 12 Des');
+    assert.equal(id.body, 'Belum bayar: Budi (3 bulan), Sari (1 bulan)');
+  });
+});

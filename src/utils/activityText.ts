@@ -7,7 +7,7 @@ import type { Activity, BiggestPurchase, UsualComparison } from '@/db/activityRe
 import type { Translator } from '@/i18n/core';
 import { formatDayMonth, formatDayMonthYear, formatTime } from '@/i18n/dates';
 import { categoryName } from '@/utils/categoryNames';
-import { formatPeriodName, formatPeriodRange, formatPeriodShort } from '@/utils/format';
+import { formatPeriodName, formatPeriodRange, formatPeriodShort, parseDayKey } from '@/utils/format';
 import { formatMoney } from '@/utils/money';
 
 export interface ActivityText {
@@ -98,6 +98,15 @@ export function describeActivity(a: Activity, translator: Translator): ActivityT
     case 'whats_new': {
       const release = findRelease(a.params.version);
       return { title: t('activity.whatsNew.title', { version: a.params.version }), body: release ? release[lang].summary : '' };
+    }
+    case 'share_due': {
+      const p = a.params;
+      const day = parseDayKey(p.billDate);
+      const list = p.members.map((m) => t('activity.shareDue.member', { name: m.name, months: tp('count.months', m.months) })).join(', ');
+      return {
+        title: day ? t('activity.shareDue.title', { name: p.name, date: formatDayMonth(day, lang) }) : p.name,
+        body: t('activity.shareDue.body', { list }),
+      };
     }
   }
 }

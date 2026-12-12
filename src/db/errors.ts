@@ -35,7 +35,14 @@ export type DomainErrorCode =
   | 'wallet.startBalance'
   | 'move.amount'
   | 'move.sameWallet'
-  | 'move.notFound';
+  | 'move.notFound'
+  // Shared subscriptions (0.11.0).
+  | 'share.nameEmpty'
+  | 'share.price'
+  | 'share.memberName'
+  | 'share.amount'
+  | 'share.months'
+  | 'share.notFound';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

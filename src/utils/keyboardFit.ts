@@ -17,3 +17,33 @@ export function keyboardFitHeight(layoutHeight: number, visibleHeight: number, s
   if (layoutHeight - visibleHeight < KEYBOARD_MIN_HEIGHT) return null;
   return Math.round(visibleHeight);
 }
+
+/** Air kept between a focused field and the edge of the visible part (px). */
+export const FIELD_MARGIN = 16;
+
+/**
+ * How far (px) a screen's scroll area must scroll so the focused field is fully inside the visible part: positive =
+ * the content moves up (the field is under the keyboard), negative = down (the field is above the top). 0 when it is
+ * already inside. `field` is the field's rect and `visible` the band of the page still on screen, both in the same
+ * coordinates (`getBoundingClientRect` and `visualViewport.offsetTop` / `.height`). A field taller than the band lines
+ * up with its top.
+ */
+export function fieldScrollDelta(field: { top: number; bottom: number }, visible: { top: number; height: number }, margin = FIELD_MARGIN): number {
+  const top = visible.top + margin;
+  const bottom = visible.top + visible.height - margin;
+  if (!(bottom > top) || !Number.isFinite(field.top) || !Number.isFinite(field.bottom)) return 0;
+  if (field.bottom - field.top > bottom - top) return field.top - top;
+  if (field.bottom > bottom) return field.bottom - bottom;
+  if (field.top < top) return field.top - top;
+  return 0;
+}
+
+/**
+ * How much of the bottom of the layout viewport the keyboard (and its toolbar) covers, in px, or 0 without a keyboard
+ * (the same rules as `keyboardFitHeight`). Fixed layers (a bottom sheet) stay anchored to the layout viewport in iOS
+ * Safari, so they lift by this much.
+ */
+export function keyboardInset(layoutHeight: number, visibleHeight: number, offsetTop: number, scale: number): number {
+  if (keyboardFitHeight(layoutHeight, visibleHeight, scale) === null) return 0;
+  return Math.max(0, Math.round(layoutHeight - offsetTop - visibleHeight));
+}

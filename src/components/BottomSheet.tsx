@@ -7,6 +7,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { Touchable } from '@/components/Touchable';
 import { useWideLayout } from '@/hooks/useWideLayout';
+import { useKeyboardInset } from '@/platform/keyboardViewport';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/themes';
@@ -37,6 +38,9 @@ export function BottomSheet({ visible, onClose, onOpened, children }: BottomShee
   // A wide web window (0.6.2): a dialog in the middle, 440 wide, that rises a little — a sheet the width of a
   // desktop screen read as a stretched bar. The phone and narrow windows keep the sheet from the bottom.
   const wide = useWideLayout();
+  // The web (0.11.1): a sheet is a fixed layer, which Safari keeps at the bottom of the full-height page, under the
+  // keyboard. It lifts by what the keyboard covers (0 on the phone, where the keyboard controller does it).
+  const lift = useKeyboardInset();
   const start = wide ? 24 : height;
   const offset = useSharedValue(start);
 
@@ -71,7 +75,7 @@ export function BottomSheet({ visible, onClose, onOpened, children }: BottomShee
         <KeyboardAvoidingView
           behavior="padding"
           automaticOffset
-          style={wide ? { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.xl } : { flex: 1, justifyContent: 'flex-end' }}
+          style={wide ? { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.xl } : { flex: 1, justifyContent: 'flex-end', paddingBottom: lift }}
         >
           <Touchable
             onPress={onClose}
@@ -96,7 +100,8 @@ export function BottomSheet({ visible, onClose, onOpened, children }: BottomShee
                     borderTopRightRadius: 28,
                     paddingHorizontal: spacing.lg,
                     paddingTop: spacing.sm,
-                    paddingBottom: insets.bottom + spacing.lg,
+                    // The home indicator is under the keyboard while one is open.
+                    paddingBottom: (lift > 0 ? 0 : insets.bottom) + spacing.lg,
                     boxShadow: `0px -8px 30px ${theme.colors.shadow}`,
                   },
               slide,

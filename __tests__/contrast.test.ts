@@ -102,3 +102,16 @@ test('every theme shows spending and income in clearly different colours', () =>
   });
   assert.deepEqual(same, []);
 });
+
+describe('service logos stay readable in their own colour (0.11.1, §7.5)', () => {
+  test('on every theme, every logo reads on the tile it is given (3:1)', async () => {
+    const { BRAND_LOGOS } = await import('@/brands/logos');
+    const { logoTile } = await import('@/utils/shares');
+    for (const name of THEME_ORDER) {
+      for (const b of BRAND_LOGOS) {
+        const tile = logoTile(b.hex, themes[name].colors.track);
+        assert.ok(contrast(b.hex, tile) >= CONTROL, `${b.title} on ${name}: ${contrast(b.hex, tile).toFixed(2)}`);
+      }
+    }
+  });
+});

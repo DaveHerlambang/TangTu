@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon';
 import { brandLogo } from '@/brands/logos';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TINT_ORDER, fonts } from '@/theme/themes';
-import { monogram, nameHash } from '@/utils/shares';
+import { logoTile, monogram, nameHash } from '@/utils/shares';
 
 interface ShareBadgeProps {
   name: string;
@@ -39,7 +39,8 @@ export function ShareBadge({ name, logo, size = 38, dimmed }: ShareBadgeProps) {
         borderRadius: Math.round((size * 12) / 38),
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: brand || blank ? theme.colors.track : tint.fill,
+        // A logo keeps its own colour: when that doesn't read on the theme's tile (a black logo in the dark theme), the tile changes.
+        backgroundColor: brand ? logoTile(brand.hex, theme.colors.track) : blank ? theme.colors.track : tint.fill,
         opacity: dimmed ? 0.55 : 1,
       }}
     >

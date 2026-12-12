@@ -45,6 +45,7 @@ import {
   matchBrand,
   memberDues,
   MEMBER_NAME_MAX,
+  monthsBetween,
   nextAmountMonth,
   SHARE_NAME_MAX,
   SHARE_SLOTS_MAX,
@@ -81,9 +82,8 @@ const invalidate = () => useAppStore.getState().invalidateData();
 const SHARES_TAB = '/shares' as const;
 const digitsOf = (v: string) => (/\d/.test(v) ? v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 15) : '');
 const shown = (digits: string) => (digits === '' ? '' : formatQuickAmount(Number(digits), 'IDR'));
-/** How far back a new member's first month can go, and forward. */
+/** How many billed months back a member's first month can go (dues from before TangTu). */
 const START_BACK = 24;
-const START_AHEAD = 12;
 
 /**
  * A shared subscription's editor (0.11.0, §4). The service is picked by typing its name (owner's option 1): the
@@ -111,6 +111,8 @@ export default function ShareEditorScreen() {
   const now = useMemo(() => new Date(), []);
   const [edits, setEdits] = useState<Draft | null>(null);
   const [sheet, setSheet] = useState<'day' | 'wallet' | 'category' | null>(null);
+  /** The member whose "Billing starts" month is being picked. */
+  const [startFor, setStartFor] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [newKeys, setNewKeys] = useState(0);
@@ -189,6 +191,20 @@ export default function ShareEditorScreen() {
     .filter((m) => m.endMonth === null || m.endMonth >= lastBilledMonth(now, draft.billingDay))
     .reduce((sum, m) => sum + Number(m.amount || 0), 0);
 
+  const billedMonth = lastBilledMonth(now, draft.billingDay);
+  /** "Oct 2026 · 3 months unpaid", or "Jan 2027 · first bill 12 Jan 2027" when nothing is owed yet. */
+  const startText = (key: string) =>
+    key <= billedMonth
+      ? t('shares.edit.member.start.owed', { month: formatMonthSpan([key], lang), months: tp('count.months', monthsBetween(key, billedMonth) + 1) })
+      : t('shares.edit.member.start.first', { month: formatMonthSpan([key], lang), date: formatDayMonthYear(billDate(key, draft.billingDay), lang) });
+  /** The months a first bill can be: the next one (nothing owed yet), then back through the last two years. */
+  const startOptions = (m: DraftMember) => {
+    const keys = [nextBillMonth, ...Array.from({ length: START_BACK }, (_, i) => shiftMonth(billedMonth, -i))];
+    if (!keys.includes(m.startMonth)) keys.unshift(m.startMonth);
+    // A member who already left can't start after their last month.
+    return keys.filter((k) => m.endMonth === null || k <= m.endMonth).sort().reverse();
+  };
+
   const addMember = () => {
     hapticTick();
     setNewKeys(newKeys + 1);
@@ -219,9 +235,13 @@ export default function ShareEditorScreen() {
       return {
         id: saved.id,
         name: m.name,
-        startMonth: saved.start_month,
+        // Only a member without payments can move it (the sheet isn't offered otherwise).
+        startMonth: saved.paid_months > 0 ? saved.start_month : m.startMonth,
         endMonth: m.endMonth,
-        amounts: unchanged || !existing ? saved.amounts : withAmount(saved.amounts, nextAmountMonth(existing, saved, now), amount),
+        amounts:
+          unchanged || !existing
+            ? saved.amounts
+            : withAmount(saved.amounts, nextAmountMonth(existing, { start_month: m.startMonth }, now), amount),
       };
     });
 
@@ -512,6 +532,8 @@ export default function ShareEditorScreen() {
             const gone = m.endMonth !== null && !leaving && m.endMonth < lastBilledMonth(now, draft.billingDay);
             const amount = Number(m.amount || 0);
             const changed = m.saved && existing ? memberDues(existing, m.saved, now).rate !== amount && amount > 0 : false;
+            // A member with payments keeps their first month: the payments are counted from it.
+            const editableStart = !m.saved || m.saved.paid_months === 0;
             const message =
               tried && !m.name.trim() ? t('error.share.memberName') : tried && amount <= 0 ? t('error.share.amount') : null;
             return (
@@ -557,7 +579,34 @@ export default function ShareEditorScreen() {
                     </Touchable>
                   )}
                 </View>
-                {m.saved ? (
+                {editableStart ? (
+                  <Touchable
+                    onPress={() => setStartFor(m.key)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t('shares.edit.member.start')}: ${startText(m.startMonth)}`}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: spacing.md,
+                      minHeight: 48,
+                      paddingHorizontal: spacing.md,
+                      borderRadius: radius.md,
+                      backgroundColor: pressed ? c.border : c.track,
+                    })}
+                  >
+                    <Icon name="calendar-outline" size={18} color={c.text} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <AppText variant="caption" tone="muted">
+                        {t('shares.edit.member.start')}
+                      </AppText>
+                      <AppText variant="body" numberOfLines={2}>
+                        {startText(m.startMonth)}
+                      </AppText>
+                    </View>
+                    <Icon name="chevron-down" size={14} color={c.text} />
+                  </Touchable>
+                ) : null}
+                {m.saved && (leaving || gone || changed || !editableStart) ? (
                   <AppText variant="caption" tone="muted">
                     {leaving && m.endMonth
                       ? t('shares.edit.member.leaving', { month: formatMonthSpan([m.endMonth], lang) })
@@ -565,32 +614,12 @@ export default function ShareEditorScreen() {
                         ? t('shares.member.left', { month: formatMonthSpan([m.endMonth], lang) })
                         : changed && existing
                           ? t('shares.edit.member.changed', {
-                              date: formatDayMonthYear(billDate(nextAmountMonth(existing, m.saved, now), draft.billingDay), lang),
+                              date: formatDayMonthYear(billDate(nextAmountMonth(existing, { start_month: m.startMonth }, now), draft.billingDay), lang),
                               amount: money(memberDues(existing, m.saved, now).rate),
                             })
-                          : t('shares.edit.member.since', { month: formatMonthSpan([m.saved.start_month], lang) })}
+                          : t('shares.edit.member.locked', { month: formatMonthSpan([m.saved.start_month], lang) })}
                   </AppText>
-                ) : (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                    {stepButton(
-                      'chevron-back',
-                      t('shares.edit.member.earlier'),
-                      () => setMember(m.key, { startMonth: shiftMonth(m.startMonth, -1) }),
-                      m.startMonth <= shiftMonth(nextBillMonth, -START_BACK),
-                    )}
-                    <AppText variant="caption" tone="muted" style={{ flex: 1, textAlign: 'center' }} accessibilityLiveRegion="polite">
-                      {m.startMonth < nextBillMonth
-                        ? t('shares.edit.member.owesFrom', { date: formatDayMonthYear(billDate(m.startMonth, draft.billingDay), lang) })
-                        : t('shares.member.firstBill', { date: formatDayMonthYear(billDate(m.startMonth, draft.billingDay), lang) })}
-                    </AppText>
-                    {stepButton(
-                      'chevron-forward',
-                      t('shares.edit.member.later'),
-                      () => setMember(m.key, { startMonth: shiftMonth(m.startMonth, 1) }),
-                      m.startMonth >= shiftMonth(nextBillMonth, START_AHEAD),
-                    )}
-                  </View>
-                )}
+                ) : null}
               </Card>
             );
           })}
@@ -626,6 +655,32 @@ export default function ShareEditorScreen() {
         </View>
       </KeyboardAwareScrollView>
 
+      {startFor !== null &&
+        (() => {
+          const member = draft.members.find((x) => x.key === startFor);
+          if (!member) return null;
+          return (
+            <ChoiceSheet
+              title={t('shares.edit.member.start')}
+              hint={t('shares.edit.member.start.hint')}
+              maxHeight={380}
+              options={startOptions(member).map((key) => ({
+                key,
+                label: formatMonthSpan([key], lang),
+                detail:
+                  key <= billedMonth
+                    ? t('shares.edit.member.start.unpaid', { months: tp('count.months', monthsBetween(key, billedMonth) + 1) })
+                    : t('shares.member.firstBill', { date: formatDayMonthYear(billDate(key, draft.billingDay), lang) }),
+              }))}
+              value={member.startMonth}
+              onClose={() => setStartFor(null)}
+              onPick={(key) => {
+                setMember(member.key, { startMonth: key });
+                setStartFor(null);
+              }}
+            />
+          );
+        })()}
       {sheet === 'day' && (
         <BottomSheet visible onClose={() => setSheet(null)}>
           <View style={{ gap: spacing.md }}>

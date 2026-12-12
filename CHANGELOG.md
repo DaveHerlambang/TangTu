@@ -5,6 +5,42 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.11.1 — 2026-12-13
+
+"Billing starts" for shared-subscription members, and the keyboard no longer hides fields in the web app. PATCH: a
+polish of 0.11.0 and a fix. No migration.
+
+**NEW**
+- Each member of a shared subscription has a **Billing starts** row that opens a list of months ("Nov 2026 · 2 months
+  unpaid"): pick the first month they haven't paid and every month from there counts as owed. Works on an existing
+  member too, as long as they have no payments. Before, only a new member had two unlabelled arrows.
+
+- 36 more service logos, so 41 in all: Apple Music, YouTube Music, TIDAL, Deezer, HBO Max, Max, Apple TV, Paramount+,
+  Crunchyroll, Twitch, PlayStation, Apple Arcade, Google Play, iCloud, Google Drive, Dropbox, Notion, Figma, Zoom,
+  Grammarly, GitHub Copilot, Perplexity, Cursor, Duolingo, Medium, Substack, Patreon, NordVPN, ExpressVPN, Surfshark,
+  Proton, Proton VPN, 1Password, Telegram, Discord and X. Services Simple Icons doesn't have (Disney+, Prime Video,
+  ChatGPT…) keep the letter badge.
+- Typing "YouTube Music" finds YouTube Music rather than YouTube; names that are also plain words (Max, Medium,
+  Notion, X…) only count at the start of the name. Black logos sit on a white tile in the dark themes.
+
+**FIXED**
+- Web app on the iPhone: besides the note, other fields were still covered by the keyboard (a wallet's starting
+  balance, a category's or a member's name and amount, the shared-subscription price, the sign-in password). The
+  focused field now scrolls into the part of the screen the keyboard leaves visible, again if the keyboard's toolbar
+  changes height between fields. Bottom sheets (the icon search) lift above the keyboard.
+
+**UNDER THE HOOD**
+- `fieldScrollDelta` and `keyboardInset` in `src/utils/keyboardFit.ts` (pure, tested); `keyboardViewport.web.ts`
+  reveals the focused field and exposes `useKeyboardInset()` (0 on the phone); `BottomSheet` uses it; `ChoiceSheet`
+  takes a `maxHeight` for long lists. Tests: 287.
+- `src/brands/logos.ts` generated from Simple Icons 16.40.0 (paths, colours, source and guideline links);
+  `matchBrand` takes the longest phrase and has "first words only" names; `brandSuggestions` is capped at 4; `logoTile`
+  picks the tile a logo is drawn on (a test covers every logo on every theme); `src/brands/NOTICE.md` lists all 41.
+- Not checked on a device: the web changes were reasoned from how Safari treats the pan and fixed layers, with the
+  numbers unit-tested; the owner's iPhone is the proof.
+
+---
+
 ## 0.11.0 — 2026-12-13
 
 Shared subscriptions ("Patungan"): keep track of what family members owe you for a plan you pay, and record their

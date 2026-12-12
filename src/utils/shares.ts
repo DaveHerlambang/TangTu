@@ -221,33 +221,113 @@ export const cleanName = (name: string, max: number): string => name.trim().repl
 // ---------------------------------------------------------------------------
 // Logos (§7.5)
 
-/** Words in a name that mean a service, so "spotify premium family" finds Spotify. */
-const BRAND_WORDS: Record<string, readonly string[]> = {
-  spotify: ['spotify'],
-  youtube: ['youtube', 'yt'],
-  netflix: ['netflix'],
-  claude: ['claude'],
-  gemini: ['gemini'],
+/**
+ * What in a name means a service (0.11.1 grew the list from 5 to 41). `any`: the phrase may be anywhere in the name,
+ * as whole words ("spotify premium family"); `first`: only as the name's first words, for the services whose name is
+ * also a plain word ("Medium plan", "Max", "X"): a name that merely contains it is not that service. A service not
+ * listed here is found by its title and its key. The longest phrase wins, so "YouTube Music" beats "YouTube".
+ */
+const BRAND_WORDS: Record<string, { any?: readonly string[]; first?: readonly string[] }> = {
+  spotify: { any: ['spotify'] },
+  youtube: { any: ['youtube', 'yt'] },
+  youtubemusic: { any: ['youtube music', 'yt music', 'ytm'] },
+  netflix: { any: ['netflix'] },
+  claude: { any: ['claude'] },
+  gemini: { any: ['gemini'] },
+  hbomax: { any: ['hbo max', 'hbo'] },
+  max: { first: ['max'] },
+  paramountplus: { any: ['paramount'] },
+  playstation: { any: ['playstation', 'psn', 'ps plus'] },
+  googleplay: { any: ['google play', 'play pass'] },
+  googledrive: { any: ['google drive'] },
+  notion: { first: ['notion'] },
+  githubcopilot: { any: ['github copilot', 'copilot'] },
+  cursor: { first: ['cursor'] },
+  medium: { first: ['medium'] },
+  nordvpn: { any: ['nordvpn', 'nord vpn'] },
+  expressvpn: { any: ['expressvpn', 'express vpn'] },
+  proton: { first: ['proton'] },
+  protonvpn: { any: ['protonvpn', 'proton vpn'] },
+  '1password': { any: ['1password', 'one password'] },
+  x: { first: ['x', 'twitter'] },
 };
 
 const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+/** " apple music " — a name as whole words between spaces, so a phrase can be looked up as " phrase ". */
+const spaced = (s: string) => ` ${words(s).join(' ')} `;
 
-/** The logo a name points at (a whole word, any case), or null: the first letter is drawn instead. */
-export function matchBrand(name: string): string | null {
-  const w = new Set(words(name));
-  for (const b of BRAND_LOGOS) if ((BRAND_WORDS[b.key] ?? [b.key]).some((k) => w.has(k))) return b.key;
-  return null;
+/** The phrases that mean a brand, with where they count. */
+function phrases(b: { key: string; title: string }): { phrase: string; first: boolean }[] {
+  const listed = BRAND_WORDS[b.key];
+  if (listed) return [...(listed.any ?? []).map((phrase) => ({ phrase, first: false })), ...(listed.first ?? []).map((phrase) => ({ phrase, first: true }))];
+  return [b.title, b.key].map((phrase) => ({ phrase, first: false }));
 }
 
-/** Services whose name starts with what was typed (a word of it), to finish the name with one tap. */
-export function brandSuggestions(typed: string): { key: string; title: string }[] {
+/** The logo a name points at (whole words, any case), or null: the first letter is drawn instead. */
+export function matchBrand(name: string): string | null {
+  const text = spaced(name);
+  let best: { key: string; length: number } | null = null;
+  for (const b of BRAND_LOGOS) {
+    for (const { phrase, first } of phrases(b)) {
+      const needle = spaced(phrase);
+      if (needle.trim() === '' || !(first ? text.startsWith(needle) : text.includes(needle))) continue;
+      if (!best || needle.length > best.length) best = { key: b.key, length: needle.length };
+    }
+  }
+  return best ? best.key : null;
+}
+
+export const SUGGESTION_LIMIT = 4;
+
+/**
+ * Services to finish a typed name with (at most `limit`): the ones whose title starts with what was typed first,
+ * then those with a word or phrase that does. Nothing once the name is exactly a title.
+ */
+export function brandSuggestions(typed: string, limit = SUGGESTION_LIMIT): { key: string; title: string }[] {
   const q = typed.trim().toLowerCase();
   if (q.length === 0) return [];
-  return BRAND_LOGOS.filter((b) => {
+  const ranked: { key: string; title: string; rank: number }[] = [];
+  for (const b of BRAND_LOGOS) {
     const title = b.title.toLowerCase();
-    if (title === q) return false;
-    return title.startsWith(q) || words(b.title).some((w) => w.startsWith(q)) || (BRAND_WORDS[b.key] ?? []).some((w) => w.startsWith(q));
-  }).map((b) => ({ key: b.key, title: b.title }));
+    if (title === q) continue; // already this one ("Proton" still offers "Proton VPN")
+    const rank = title.startsWith(q)
+      ? 0
+      : words(b.title).some((w) => w.startsWith(q))
+        ? 1
+        : phrases(b).some(({ phrase }) => phrase.startsWith(q) || words(phrase).some((w) => w.startsWith(q)))
+          ? 2
+          : null;
+    if (rank !== null) ranked.push({ key: b.key, title: b.title, rank });
+  }
+  return ranked.sort((a, b) => a.rank - b.rank).slice(0, limit).map(({ key, title }) => ({ key, title }));
+}
+
+// ---------------------------------------------------------------------------
+// The tile a logo sits on
+
+const channel = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+/** WCAG relative luminance of "#RRGGBB". */
+const luminance = (hex: string): number => {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return 0.2126 * channel(((n >> 16) & 255) / 255) + 0.7152 * channel(((n >> 8) & 255) / 255) + 0.0722 * channel((n & 255) / 255);
+};
+const contrast = (a: string, b: string): number => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+/** Logos that must stay readable in their own colour: below this contrast the tile changes, never the logo (§7.5). */
+export const LOGO_MIN_CONTRAST = 3;
+const LIGHT_TILE = '#FFFFFF';
+const DARK_TILE = '#1A1B26';
+
+/**
+ * The tile colour a logo is drawn on: the theme's neutral `track` when the logo's own colour reads on it; otherwise
+ * white (a black logo in a dark theme: Notion, X, Medium…) or near-black (a pale logo in a light theme).
+ */
+export function logoTile(logoHex: string, trackHex: string): string {
+  if (contrast(logoHex, trackHex) >= LOGO_MIN_CONTRAST) return trackHex;
+  return contrast(logoHex, LIGHT_TILE) >= contrast(logoHex, DARK_TILE) ? LIGHT_TILE : DARK_TILE;
 }
 
 /** The stored logo, if this version still has it. */

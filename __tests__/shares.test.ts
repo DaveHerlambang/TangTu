@@ -10,6 +10,7 @@ import {
   formatMonthSpan,
   lastBilledMonth,
   leavingMonth,
+  logoTile,
   matchBrand,
   memberDues,
   monogram,
@@ -134,6 +135,18 @@ describe('dues', () => {
     assert.equal(memberDues(share(), member({ amounts }), day(2026, 12, 13)).owedAmount, 55000);
   });
 
+  test('someone who joined the app late: a member already two months behind (0.11.1)', () => {
+    // Today is 13 Dec, the bill is on the 12th: December is billed, so "unpaid since November" is two months.
+    const d = memberDues(share(), member({ start_month: '2026-11' }), day(2026, 12, 13));
+    assert.deepEqual(d.owed, ['2026-11', '2026-12']);
+    assert.equal(d.owedAmount, 35000);
+    assert.equal(d.unpaidSince?.getMonth(), 10);
+    // The month picker counts the same way: November through the last billed month.
+    assert.equal(monthsBetween('2026-11', lastBilledMonth(day(2026, 12, 13), 12)) + 1, 2);
+    // Moving the first month later (a member without payments) shrinks what is owed.
+    assert.deepEqual(memberDues(share(), member({ start_month: '2026-12' }), day(2026, 12, 13)).owed, ['2026-12']);
+  });
+
   test('a member paying for two slots is just a bigger amount', () => {
     const d = memberDues(share(), member({ amounts: [{ from_month: '2026-10', amount: 35000 }] }), day(2026, 11, 12));
     assert.equal(d.owedAmount, 70000);
@@ -215,11 +228,43 @@ describe('words', () => {
     assert.equal(matchBrand('Disney+'), null);
   });
 
+  test('the longer, more specific service wins; plain-word services only at the start (0.11.1)', () => {
+    assert.equal(matchBrand('YouTube Music Premium'), 'youtubemusic');
+    assert.equal(matchBrand('yt music family'), 'youtubemusic');
+    assert.equal(matchBrand('YouTube Premium Family'), 'youtube');
+    assert.equal(matchBrand('Apple Music Family'), 'applemusic');
+    assert.equal(matchBrand('Apple TV+'), 'appletv');
+    assert.equal(matchBrand('Proton VPN Plus'), 'protonvpn');
+    assert.equal(matchBrand('Proton Mail'), 'proton');
+    assert.equal(matchBrand('HBO Max'), 'hbomax');
+    assert.equal(matchBrand('Max'), 'max');
+    assert.equal(matchBrand('Claude Max'), 'claude', 'Max is only a service at the start of a name');
+    assert.equal(matchBrand('Notion team'), 'notion');
+    assert.equal(matchBrand('Our notion of fun'), null);
+    assert.equal(matchBrand('X Premium'), 'x');
+    assert.equal(matchBrand('Plan X'), null);
+    assert.equal(matchBrand('Paramount+'), 'paramountplus');
+    assert.equal(matchBrand('1Password Families'), '1password');
+    assert.equal(matchBrand('Prime Video'), null, 'no logo offered: the first letter is drawn');
+  });
+
+  test('a logo is drawn on the theme tile, or on white / near-black when its own colour would vanish there', () => {
+    const darkTrack = '#2F3450';
+    const lightTrack = '#F0F1F4';
+    assert.equal(logoTile('#1ED760', darkTrack), darkTrack, 'Spotify green reads on the dark tile');
+    assert.equal(logoTile('#000000', darkTrack), '#FFFFFF', 'a black logo (Notion, X, Medium) gets a white tile in the dark theme');
+    assert.equal(logoTile('#000000', lightTrack), lightTrack);
+    assert.equal(logoTile('#66DEB1', lightTrack), '#1A1B26', 'a pale logo gets a dark tile in the light theme');
+  });
+
   test('suggestions finish a name', () => {
     assert.deepEqual(brandSuggestions('spo').map((s) => s.key), ['spotify']);
     assert.deepEqual(brandSuggestions('gem').map((s) => s.key), ['gemini']);
     assert.deepEqual(brandSuggestions(''), []);
     assert.deepEqual(brandSuggestions('Spotify'), []);
+    assert.deepEqual(brandSuggestions('Proton').map((s) => s.key), ['protonvpn'], 'already Proton: the longer one is still offered');
+    assert.deepEqual(brandSuggestions('apple').map((s) => s.key), ['applemusic', 'appletv', 'applearcade']);
+    assert.ok(brandSuggestions('a').length <= 4, 'never a wall of chips');
   });
 
   test('monogram and colour are stable', () => {

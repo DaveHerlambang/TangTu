@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -24,6 +24,7 @@ export function ChoiceSheet<K extends string>({
   value,
   onPick,
   onClose,
+  maxHeight,
 }: {
   title: string;
   hint?: string;
@@ -31,9 +32,47 @@ export function ChoiceSheet<K extends string>({
   value: K;
   onPick: (key: K) => void;
   onClose: () => void;
+  /** A long list (months, 0.11.1) scrolls inside this height instead of growing the sheet. */
+  maxHeight?: number;
 }) {
   const { theme } = useTheme();
   const c = theme.colors;
+  const rows = options.map((o) => {
+    const selected = o.key === value;
+    return (
+      <Touchable
+        key={o.key}
+        onPress={() => {
+          hapticTick();
+          onPick(o.key);
+        }}
+        accessibilityRole="radio"
+        accessibilityState={{ selected }}
+        accessibilityLabel={o.detail ? `${o.label}, ${o.detail}` : o.label}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.md,
+          minHeight: 52,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.sm,
+          borderRadius: radius.md,
+          backgroundColor: selected || pressed ? c.track : 'transparent',
+        })}
+      >
+        {o.leading}
+        <View style={{ flex: 1 }}>
+          <AppText variant="body">{o.label}</AppText>
+          {o.detail ? (
+            <AppText variant="caption" tone="muted">
+              {o.detail}
+            </AppText>
+          ) : null}
+        </View>
+        {selected ? <Icon name="checkmark" size={18} color={c.primaryText} /> : null}
+      </Touchable>
+    );
+  });
   return (
     <BottomSheet visible onClose={onClose}>
       <View style={{ gap: spacing.sm }}>
@@ -45,42 +84,13 @@ export function ChoiceSheet<K extends string>({
             </AppText>
           ) : null}
         </View>
-        {options.map((o) => {
-          const selected = o.key === value;
-          return (
-            <Touchable
-              key={o.key}
-              onPress={() => {
-                hapticTick();
-                onPick(o.key);
-              }}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              accessibilityLabel={o.detail ? `${o.label}, ${o.detail}` : o.label}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: spacing.md,
-                minHeight: 52,
-                paddingHorizontal: spacing.md,
-                paddingVertical: spacing.sm,
-                borderRadius: radius.md,
-                backgroundColor: selected || pressed ? c.track : 'transparent',
-              })}
-            >
-              {o.leading}
-              <View style={{ flex: 1 }}>
-                <AppText variant="body">{o.label}</AppText>
-                {o.detail ? (
-                  <AppText variant="caption" tone="muted">
-                    {o.detail}
-                  </AppText>
-                ) : null}
-              </View>
-              {selected ? <Icon name="checkmark" size={18} color={c.primaryText} /> : null}
-            </Touchable>
-          );
-        })}
+        {maxHeight ? (
+          <ScrollView style={{ maxHeight }} contentContainerStyle={{ gap: spacing.sm }}>
+            {rows}
+          </ScrollView>
+        ) : (
+          rows
+        )}
       </View>
     </BottomSheet>
   );

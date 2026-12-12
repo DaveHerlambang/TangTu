@@ -43,7 +43,7 @@ TangTu is a complete product, specified, built, tested and released end to end, 
 
 - **Spec first.** Every rule (money, dates, periods, wording) is written in the [product spec](docs/SPEC.md) before the code, and each release has a changelog, user-facing notes in two languages and a tagged git history under strict semver.
 - **A real, private backend.** Supabase Postgres with row level security on every table, composite foreign keys, `SECURITY INVOKER` SQL functions and append-only migrations that are tested on PGlite (Postgres in WebAssembly). There is no TangTu server: each user brings their own project.
-- **Correct by construction.** Money is an integer, dates are ISO UTC, and one function computes spent / income / left for every screen, so Home and Charts cannot disagree. 277 automated tests.
+- **Correct by construction.** Money is an integer, dates are ISO UTC, and one function computes spent / income / left for every screen, so Home and Charts cannot disagree. 287 automated tests.
 - **One codebase, two platforms.** An Android APK built with EAS and a PWA on Vercel, with a wide-screen ledger layout and keyboard quick entry on the web.
 - **Interaction craft.** Undo on every action, drag-and-drop reordering that also works from the keyboard and screen readers, an in-app number pad with the note docked above it, six contrast-checked themes, and calm wording (no streaks, no red shaming).
 - **Accessible and bilingual.** English and Bahasa Indonesia, every string through one translation function, with a test that fails if text is written straight into a component.

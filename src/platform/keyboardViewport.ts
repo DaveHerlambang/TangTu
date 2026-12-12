@@ -6,3 +6,8 @@
 export function useKeyboardFitted(): boolean {
   return false;
 }
+
+/** Web only: how much of the page's bottom the keyboard covers, for layers that stay put (a bottom sheet). The phone lifts them itself: 0. */
+export function useKeyboardInset(): number {
+  return 0;
+}

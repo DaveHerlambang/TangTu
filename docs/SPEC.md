@@ -406,9 +406,13 @@ them (§1 non-goals stay). English calls it **Shared** ("Shared subscriptions");
 - **A member** has a name, a **monthly amount** (integer rupiah, > 0) and the **month they start**. The editor
   suggests price ÷ slots, rounded down (Rp 105.000 / 6 = Rp 17.500; Rp 100.000 / 6 = Rp 16.666), as a new member's
   amount, and the owner sets each one by hand (e.g. 2 slots = Rp 35.000); the remainder is the owner's part ("Your
-  part"). A new member starts at the next bill; the arrows move their first month back (up to 24 months, for dues
-  from before TangTu) or ahead (12). A changed amount counts from the member's next bill; months already billed keep
-  what they cost then (a new row in `ShareAmounts`).
+  part"). **"Billing starts"** (since 0.11.1, owner: someone who starts using TangTu has members who already owe, e.g.
+  two months): each member card has a labelled row that opens a list of months, newest first: the next bill (nothing
+  owed yet, the default for a new member), then this month and back through the last 24, each with how many months it
+  makes unpaid ("Nov 2026 · 2 months unpaid"). From that month on every month counts as owed until paid. It can be
+  changed on an existing member **as long as they have no payments** (the payments are counted from the first
+  month); with payments it is shown as fixed. A member who left can't start after their last month. A changed amount
+  counts from the member's next bill; months already billed keep what they cost then (a new row in `ShareAmounts`).
 - **Dues grow on their own:** on each billing day (the day itself counts) every member owes one more month, from their
   start month through their end month; once the subscription is ended, nothing after its end. Calmly, never in red:
   "Not paid since 12 Oct · 3 months · Rp 52.500", "Paid up to 12 Dec", "First bill 12 Jan 2027".
@@ -821,11 +825,27 @@ A shared subscription (§4) can show the **logo of its service**. These are **th
 exception to "Ionicons only", accepted by the owner with these mitigations:
 - They live in **one folder**, `src/brands/` (`logos.ts` + `NOTICE.md`), excluded from the MIT licence by `NOTICE.md`
   at the root; the README says so. Anyone who owns a mark can ask for its removal.
-- **Only services the owner uses:** Spotify, YouTube, Netflix, Claude, Google Gemini (single-colour paths from Simple
-  Icons). ChatGPT is not in Simple Icons (OpenAI's mark is not offered there), so it gets the monogram; no logo is
-  taken from anywhere else.
+- **Only what Simple Icons offers** (single-colour paths, version 16.40.0), nothing taken from anywhere else. 0.11.0
+  had the five services the owner uses: Spotify, YouTube, Netflix, Claude, Google Gemini. **0.11.1** (owner: "add
+  them all") added 36 more: Apple Music, YouTube Music, TIDAL, Deezer, HBO Max, Max, Apple TV, Paramount+,
+  Crunchyroll, Twitch, PlayStation, Apple Arcade, Google Play, iCloud, Google Drive, Dropbox, Notion, Figma, Zoom,
+  Grammarly, GitHub Copilot, Perplexity, Cursor, Duolingo, Medium, Substack, Patreon, NordVPN, ExpressVPN, Surfshark,
+  Proton, Proton VPN, 1Password, Telegram, Discord, X (41 in all). Simple Icons does **not** offer, so they get the
+  monogram: Disney+, Prime Video, ChatGPT / OpenAI, Canva, Microsoft 365, Xbox, Nintendo Switch, Hulu, Peacock,
+  LinkedIn, Slack, Midjourney, Google One, Adobe Creative Cloud, and Indonesian services such as Vidio, WeTV and
+  iQIYI. The owner was told the list is meant to stay short (each is a third-party trademark in a public repository)
+  and chose the long one; a logo can be taken out by deleting its entry (old data falls back to the monogram).
+- **Matching a typed name (0.11.1):** whole words, any case, the **longest phrase wins** ("YouTube Music Premium" is
+  YouTube Music, "Proton VPN Plus" is Proton VPN, "Claude Max" is Claude). A service whose name is also a plain word
+  (Max, Medium, Notion, Cursor, Proton, X) only counts at the **start** of the name, so "Plan X" stays a letter; the
+  "Use the first letter instead" switch covers the rest. Services can have other names ("yt" = YouTube, "ytm" =
+  YouTube Music, "hbo", "psn", "twitter" = X). The suggestion chips show at most 4, titles that start with the typed
+  text first.
 - Drawn **in the brand's own colour only**, never recoloured to a TangTu tint, never reshaped, on a neutral badge.
-  No wording that suggests a link with the service ("Spotify", not "Connected to Spotify").
+  No wording that suggests a link with the service ("Spotify", not "Connected to Spotify"). **The tile, not the
+  logo, adapts (0.11.1):** many marks are black (Notion, X, Medium, Apple TV, TIDAL…) and vanish on the dark themes'
+  tile, so a logo that has less than 3:1 against the theme's neutral tile sits on white (or, for a pale logo on a
+  light theme, near-black) instead (`logoTile`; a test checks all 41 logos on all 6 themes).
 - **Fallback:** a service without a logo, or a stored key the app no longer knows (a logo removed later), shows a
   **monogram** (the name's first letter on a §7.1 tint), so old data and backups always display.
 
@@ -1122,7 +1142,14 @@ language and announced in the bell. `CHANGELOG.md` is the developer-facing recor
    `src/platform/keyboardViewport.web.ts` sizes `html`, `body` and `#root` to `visualViewport.height` while a
    keyboard covers more than 120 px of the page (not while pinch-zoomed) and undoes Safari's pan; every screen then
    lays out above the keyboard and its toolbar, whatever their height, and the add form's bottom bar drops its
-   safe-area padding (`useKeyboardFitted`). With the keyboard closed the page is 100dvh again.
+   safe-area padding (`useKeyboardFitted`). With the keyboard closed the page is 100dvh again. **0.11.1, every other
+   field:** undoing Safari's pan left a field in the middle of a scrolling screen (a wallet's starting balance, a
+   category's name, a member's amount, the sign-in password) in the part of the scroll area the shrunk page cuts off,
+   behind the keyboard. Once the page is fitted, the focused text field is scrolled into the visible part by hand
+   (`fieldScrollDelta`, pure and tested, run on focus at 60, 250 and 600 ms and whenever the visible height changes:
+   the keyboard's slide, the toolbar coming and going between fields). The bottom sheets (search by icon, and the
+   rest) are fixed layers that Safari keeps at the bottom of the full-height page, so they lift by what the keyboard
+   covers (`useKeyboardInset`, `keyboardInset`) and drop their safe-area padding meanwhile.
 
 ---
 
@@ -1898,3 +1925,27 @@ Still open:
   `npm ci --dry-run` with npm 10, `expo export --platform android` (no dev tools, no secret key). Not verified yet:
   the migration on the owner's project and `npm run test:live` (it has a new shares test; both wait for the push,
   after a backup), and the screens on a device or in a browser (no browser automation without the owner asking).
+
+**2026-12-13 — release 0.11.1 (PATCH): "Billing starts" for members, and the keyboard on every field of the web app**
+- Owner, after trying 0.11.0 (the migration had to be run by hand again, the GitHub integration did not trigger):
+  (1) a member who already owes, e.g. two months, because the owner only just started using TangTu: the month
+  billing starts must be settable; (2) the 0.10.2 keyboard fix covered the add form's note only, other fields were
+  still hidden by the keyboard. Version: both asked "in the same release", so one release. 0.11.0 is already tagged,
+  pushed and applied to the owner's database, so it is not rewritten; no schema change, no new data format, a polish
+  of the feature and a fix: PATCH (0.11.1), recommended to the owner.
+- Billing starts: a labelled row with a month list (§4) on every member without payments, new or saved; before, only a
+  new member had two small arrows without a label, and a saved one could not move it.
+- Keyboard: see §13.9. Cause found by reading, not by reproducing: 0.10.2 undid Safari's pan, which is what used to
+  bring a field in a scrolling screen above the keyboard; the note field escaped because its bar sits outside the scroll
+  area. Fixed layers (the sheets) were never part of the fit.
+- Logos: 36 more added at the owner's request ("add them all", §7.5), after listing what Simple Icons offers and
+  warning that each is a third-party trademark in a public repository. Longest-phrase matching and "first words only"
+  for plain-word names, so adding 36 brands doesn't turn "Claude Max" or "Medium plan" into the wrong logo; black logos
+  get a white tile on dark themes (`logoTile`).
+- Verified: typecheck, 287 tests (new: `fieldScrollDelta`, `keyboardInset`, a member two months behind, brand matching,
+  logo tiles on all themes), lint,
+  `expo-doctor`, `npm ci --dry-run` (npm 10), `expo export`. **Not verified: any of it on an iPhone or in a browser**
+  (no device here; no browser automation unless the owner asks). The owner's look on the iPhone, Safari and from the
+  Home Screen, on the wallet and category editors, the sign-in screen, the shared-subscription editor (name, price,
+  member name and amount) and the icon search sheet, is the proof.
+

@@ -25,6 +25,42 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.11.1',
+    date: '2026-12-13',
+    en: {
+      summary: 'Set which month a member started owing, and the keyboard stops covering fields.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Shared subscriptions: pick the month billing starts for each member. If someone already owes two months, choose the first month they haven\u2019t paid and everything from there counts as owed.',
+            'More service logos: 36 added (Apple Music, YouTube Music, Notion, Dropbox, Telegram, Discord and many more), 41 in all.',
+          ],
+        },
+        {
+          heading: 'fixed',
+          items: ['On the iPhone, the keyboard no longer covers other fields (a wallet\u2019s balance, names, amounts, your password): the field you tap moves into view, and sheets lift above the keyboard.'],
+        },
+      ],
+    },
+    id: {
+      summary: 'Atur dari bulan berapa anggota mulai berutang, dan keyboard nggak lagi menutupi kolom.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Patungan: pilih bulan mulai ditagih untuk tiap anggota. Kalau seseorang sudah nunggak dua bulan, pilih bulan pertama yang belum dia bayar dan semua bulan sejak itu dihitung belum dibayar.',
+            'Logo layanan lebih banyak: 36 ditambahkan (Apple Music, YouTube Music, Notion, Dropbox, Telegram, Discord, dan banyak lagi), jadi 41 semuanya.',
+          ],
+        },
+        {
+          heading: 'fixed',
+          items: ['Di iPhone, keyboard nggak lagi menutupi kolom lain (saldo dompet, nama, nominal, kata sandi): kolom yang kamu ketuk bergeser ke atas keyboard, dan lembar pilihan naik di atas keyboard.'],
+        },
+      ],
+    },
+  },
+  {
     version: '0.11.0',
     date: '2026-12-13',
     en: {

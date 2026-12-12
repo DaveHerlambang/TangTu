@@ -5,6 +5,30 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.11.2 — 2026-12-13
+
+A README demo for Shared subscriptions (Patungan), the sample data gets shared subscriptions too, and a small fix in the
+web app's title bar. PATCH: no new capability, no migration.
+
+**FIXED**
+- Web app: opening a shared subscription, a category or a day flashed the route's file name ("share/[id]",
+  "category/[id]") in the title bar until the screen had loaded and set its own title. These screens now have an empty
+  title until then (the same as the error and not-found states already did).
+
+**UNDER THE HOOD**
+- README: two more GIFs, `shares-web.gif` and `shares-phone.gif` in `docs/screenshots/demos/` (about 18 s, 1.0 and
+  1.3 MB): the Shared tab, a subscription and its members, a member paying (with Undo), and a new subscription whose
+  name finds the logo and whose member starts three months back. Under `## More demos`; the sample-data note now says
+  it includes three shared subscriptions.
+- `src/dev/mockData.ts` (dev only) now builds three shared subscriptions (Netflix Premium, Spotify Premium Family,
+  YouTube Premium Family) with ten members at different points: paid up, one or three months behind, a price change,
+  a member who joined late, one not billed yet. Their payments are income in the main wallet. A test checks the file
+  validates and that every payment points at one of its members. Tests: 288.
+- Recorded from the web export on test account B (mock data replaced, as for 0.10.1); the clip ends in the state it
+  started in (the payment is undone, the new subscription is never saved).
+
+---
+
 ## 0.11.1 — 2026-12-13
 
 "Billing starts" for shared-subscription members, and the keyboard no longer hides fields in the web app. PATCH: a

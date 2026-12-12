@@ -28,7 +28,7 @@ and the wallet is getting thin. TangTu is built for exactly that moment.
 *Logging an expense, on a wide screen and on a phone: the amount, the category and the optional note, then Undo. Amounts are hidden until you tap the eye. More clips, one per feature, are below.*
 
 > The clips and the screenshots use generated sample data ([`src/dev/mockData.ts`](src/dev/mockData.ts)): six months of
-> believable spending, three wallets and their moves. They were taken from the web build; the phone screenshots are
+> believable spending, three wallets and their moves, and three shared subscriptions. They were taken from the web build; the phone screenshots are
 > the same React Native screens at phone size, which is also what the Android app shows.
 
 **Private by design.** There is no TangTu server. Your data lives in **your own Supabase project** (free plan),
@@ -43,7 +43,7 @@ TangTu is a complete product, specified, built, tested and released end to end, 
 
 - **Spec first.** Every rule (money, dates, periods, wording) is written in the [product spec](docs/SPEC.md) before the code, and each release has a changelog, user-facing notes in two languages and a tagged git history under strict semver.
 - **A real, private backend.** Supabase Postgres with row level security on every table, composite foreign keys, `SECURITY INVOKER` SQL functions and append-only migrations that are tested on PGlite (Postgres in WebAssembly). There is no TangTu server: each user brings their own project.
-- **Correct by construction.** Money is an integer, dates are ISO UTC, and one function computes spent / income / left for every screen, so Home and Charts cannot disagree. 287 automated tests.
+- **Correct by construction.** Money is an integer, dates are ISO UTC, and one function computes spent / income / left for every screen, so Home and Charts cannot disagree. 288 automated tests.
 - **One codebase, two platforms.** An Android APK built with EAS and a PWA on Vercel, with a wide-screen ledger layout and keyboard quick entry on the web.
 - **Interaction craft.** Undo on every action, drag-and-drop reordering that also works from the keyboard and screen readers, an in-app number pad with the note docked above it, six contrast-checked themes, and calm wording (no streaks, no red shaming).
 - **Accessible and bilingual.** English and Bahasa Indonesia, every string through one translation function, with a test that fails if text is written straight into a component.
@@ -89,6 +89,16 @@ One short clip per feature, on a wide screen (left) and on a phone (right). All 
 </p>
 
 *Pick a wallet, see all of them together, then start moving money between two of your own wallets (nothing is saved here).*
+
+### Shared subscriptions (Patungan)
+
+<p align="center">
+  <img src="docs/screenshots/demos/shares-web.gif" alt="Shared subscriptions on a wide screen: the list with who owes what, one subscription's members, a member paying with Undo, then a new subscription whose member starts three months back" width="62%">
+  &nbsp;
+  <img src="docs/screenshots/demos/shares-phone.gif" alt="Shared subscriptions on a phone: the list with who owes what, one subscription's members, a member paying with Undo, then a new subscription whose member starts three months back" width="28%">
+</p>
+
+*A family plan you pay for others: who owes how many months, a payment that settles the oldest months first (with Undo), and a new subscription whose logo is found from its name and whose member can start owing from an earlier month.*
 
 ### Search
 

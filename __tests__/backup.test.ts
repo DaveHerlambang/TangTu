@@ -180,6 +180,21 @@ describe('mock data (dev tool)', () => {
     assert.ok(validateBackup(roundTrip(buildMockBackup(12, 25, now).backup)).tables.Transactions!.length > 0);
   });
 
+  test('shares (0.11.2): three subscriptions, every payment settles months its member is billed for', () => {
+    const { backup } = buildMockBackup(6, 1, now);
+    const shares = backup.tables.Shares ?? [];
+    const members = backup.tables.ShareMembers ?? [];
+    assert.equal(shares.length, 3);
+    assert.ok(members.length >= 8);
+    assert.ok((backup.tables.ShareAmounts ?? []).every((a) => members.some((m) => m.id === a.member_id)));
+    assert.ok(members.every((m) => shares.some((s) => s.id === m.share_id)));
+    const payments = (backup.tables.Transactions ?? []).filter((t) => t.share_member_id !== undefined);
+    assert.ok(payments.length >= 6);
+    assert.ok(payments.every((t) => t.kind === 'INCOME' && members.some((m) => m.id === t.share_member_id) && Number(t.share_months) > 0));
+    // The file the dev gear restores is one the app accepts, shares and all.
+    assert.equal(validateBackup(roundTrip(backup)).tables.Shares?.length, 3);
+  });
+
   test('wallets (0.7.2): three, every transaction and move points at one of them, and no balance goes below zero', () => {
     const { backup, summary } = buildMockBackup(6, 1, now);
     const wallets = backup.tables.Wallets ?? [];

@@ -96,11 +96,12 @@ function ThemedStack() {
             dangerouslySingular={(name, params) => `${name}:${String(params.id ?? 'new')}`}
           />
           <Stack.Screen name="move/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} dangerouslySingular />
-          {/* Shared subscriptions (0.11.0): the title is the subscription's name. */}
-          <Stack.Screen name="share/[id]" dangerouslySingular />
+          {/* Shared subscriptions (0.11.0): the title is the subscription's name. A title is set here too: until the
+              screen has loaded and sets its own, the header would show the route's file name. */}
+          <Stack.Screen name="share/[id]" options={{ title: '' }} dangerouslySingular />
           <Stack.Screen
             name="share/edit"
-            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+            options={{ title: '', presentation: 'modal', animation: 'slide_from_bottom' }}
             dangerouslySingular={(name, params) => `${name}:${String(params.id ?? 'new')}`}
           />
           <Stack.Screen
@@ -108,9 +109,9 @@ function ThemedStack() {
             options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
             dangerouslySingular={(name, params) => `${name}:${String(params.id ?? 'new')}`}
           />
-          {/* Titles come from the screens themselves (the category's name, the day). */}
-          <Stack.Screen name="category/[id]" dangerouslySingular />
-          <Stack.Screen name="day/[date]" dangerouslySingular />
+          {/* Titles come from the screens themselves (the category's name, the day); empty until they have loaded. */}
+          <Stack.Screen name="category/[id]" options={{ title: '' }} dangerouslySingular />
+          <Stack.Screen name="day/[date]" options={{ title: '' }} dangerouslySingular />
           <Stack.Screen name="notifications" options={{ title: t('screen.notifications') }} dangerouslySingular />
           <Stack.Screen
             name="whats-new"

@@ -25,6 +25,32 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.11.2',
+    date: '2026-12-13',
+    en: {
+      summary: 'A tidier moment when a screen opens.',
+      sections: [
+        {
+          heading: 'fixed',
+          items: [
+            'In the web app, opening a shared subscription, a category or a day no longer flashes a technical name in the title bar for a moment before the real title appears.',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Saat layar dibuka, tampilannya lebih rapi.',
+      sections: [
+        {
+          heading: 'fixed',
+          items: [
+            'Di aplikasi web, membuka satu Patungan, satu kategori, atau satu hari nggak lagi memunculkan nama teknis sekilas di bilah judul sebelum judul yang benar muncul.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.11.1',
     date: '2026-12-13',
     en: {

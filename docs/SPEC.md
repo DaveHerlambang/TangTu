@@ -1375,7 +1375,8 @@ Still open:
   categories; daily food, workday transport, Saturday groceries, bills on the 5th day, weekend fun, a few
   shopping trips; a big month every 4th period, a quiet one now and then; salary on the start day with a
   raise 3 periods ago; yen in big months and a dollar subscription every 3rd period; nothing in the future.
-  Written through `createTransaction`, so it obeys the same rules as the app.
+  Written through `createTransaction`, so it obeys the same rules as the app. Since 0.11.2 it also builds three shared
+  subscriptions (§4 Patungan) with ten members at different points and their payments (income in the main wallet).
 - SDK 58: `File.write()` returns a promise (sync in SDK 57).
 - Not yet checked on a device: the share sheet, the document picker, file writes, Indonesian at 1.3×.
 
@@ -1949,3 +1950,27 @@ Still open:
   Home Screen, on the wallet and category editors, the sign-in screen, the shared-subscription editor (name, price,
   member name and amount) and the icon search sheet, is the proof.
 
+
+**2026-12-13 — release 0.11.2 (PATCH): a README demo for Shared subscriptions, and a title-bar flash**
+- Owner: the new feature should have a demo in the README, following the standard of 0.10.1, recorded with Playwright
+  (asked for explicitly this time). Docs, sample data and a small fix, no new capability and no migration: PATCH
+  (0.11.2), the same as 0.10.1 was for the first set of clips.
+- Two files, `shares-web.gif` and `shares-phone.gif` in `docs/screenshots/demos/`, under `## More demos` after
+  Wallets: the tab, a subscription with its members, a member paying all three months owed (Undo), a new subscription
+  (typing "Duolingo Super" finds the logo; the first letters show the matching chips) and a member whose "Billing
+  starts" is set to three months back (not saved). Web 640 px, phone 260 px, 10 fps, 64 colours; about 18 s (a little
+  over the 10-17 s of the others: five steps instead of three) and 1.0 / 1.3 MB.
+- `src/dev/mockData.ts` builds the sample subscriptions (§12), so the clip uses what the README says it uses: Netflix
+  Premium, Spotify Premium Family and YouTube Premium Family, ten members (paid up, behind by one or three months, a
+  price change, a late joiner, one not billed yet).
+- Fix found while recording (the lesson from 0.10.1 again): on the first visit to a screen its route name
+  ("share/[id]", "share/edit") showed in the header while the chunk loaded. `share/[id]`, `share/edit`,
+  `category/[id]` and `day/[date]`, whose titles are set by the screens themselves, now declare an empty title in
+  the root layout. The clips additionally open each screen once before recording, so no blank page is on video.
+- Recorded from the web export (`expo export --clear`) on **test account B**, whose data the mock data replaced (the
+  seed script's guard needs `TEST_B=1` for B, which is on the owner's list of test accounts); A was not touched. The
+  clip ends in the state it started in (the payment is undone, nothing new is saved).
+- Verified: typecheck, 288 tests (new: the mock shares validate and every payment points at a member), lint,
+  `expo-doctor` 20/20, `npm ci --dry-run` (npm 10), `expo export` for Android (no dev tools, no mock data and no secret
+  key in the bundle), and the clips watched in contact sheets and full-size frames. Not verified: the title-bar fix
+  on a phone or on the Android app (it was seen only in the web export), and `npm run test:live`.

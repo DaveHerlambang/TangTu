@@ -4,6 +4,7 @@ import type { Db } from '@/db/db';
 import type { CategoryKind } from '@/types/models';
 import { periodKey, periodLastDay, periodStart, shiftPeriodKey } from '@/utils/format';
 import { DEFAULT_CURRENCY } from '@/utils/money';
+import { billDate, monthKeyOf, paymentNote, shiftMonth } from '@/utils/shares';
 
 /**
  * DEV ONLY (§12) — fills the signed-in account with believable history so the charts, the trend and the
@@ -19,6 +20,10 @@ import { DEFAULT_CURRENCY } from '@/utils/money';
  * Since 0.7.2 it has wallets too (§4): the main one, Savings and Cash, each with a starting balance counted from
  * the current period's first day; the salary goes to the main wallet, money is moved to Savings after payday and
  * to Cash every other week, and the morning coffee and the commute are paid in cash.
+ *
+ * Since 0.11.2 it has three shared subscriptions too (§4, "Patungan"): members at different points (paid up, one
+ * month behind, two behind, a price change, one who joined late and one not billed yet), with their payments as
+ * income in the main wallet. Shares are never in the money totals; the payments are the only money.
  */
 
 export interface MockSummary {
@@ -78,6 +83,9 @@ export function buildMockBackup(months: 6 | 12, startDay: number, now: Date = ne
   const categories: BackupRow[] = [];
   const transactions: BackupRow[] = [];
   const moves: BackupRow[] = [];
+  const shares: BackupRow[] = [];
+  const shareMembers: BackupRow[] = [];
+  const shareAmounts: BackupRow[] = [];
   // Starting balances as of the current period's first day (what was in each wallet then).
   const since = periodStart(periodKey(now, startDay), startDay).toISOString();
   const wallets: BackupRow[] = [
@@ -157,6 +165,76 @@ export function buildMockBackup(months: 6 | 12, startDay: number, now: Date = ne
       });
       summary.transactions++;
     };
+    // Shared subscriptions (since 0.11.2): the owner fronts the price, the members pay their part back. Dues aren't
+    // stored, so this only needs the members, their first month and the payments already made.
+    const thisMonth = monthKeyOf(now);
+    const share = (name: string, logo: string, billingDay: number, price: number, slots: number) => {
+      const id = shares.length + 1;
+      shares.push({
+        id,
+        name,
+        logo,
+        billing_day: billingDay,
+        price,
+        slots,
+        wallet_id: WALLET.main,
+        category_id: ids.side_income,
+        ended_at: null,
+        created_at: created,
+      });
+      return { id, name, billingDay };
+    };
+    /** `paid` months are settled oldest first, in one payment on the bill day of the last of them. */
+    const member = (
+      s: { id: number; name: string; billingDay: number },
+      name: string,
+      startBack: number,
+      amount: number,
+      paid: number,
+      raise?: { back: number; amount: number },
+    ) => {
+      const id = shareMembers.length + 1;
+      const start = shiftMonth(thisMonth, -startBack);
+      const position = shareMembers.filter((m) => m.share_id === s.id).length;
+      shareMembers.push({ id, share_id: s.id, name, start_month: start, end_month: null, position, created_at: created });
+      shareAmounts.push({ member_id: id, from_month: start, amount });
+      const raiseFrom = raise ? shiftMonth(thisMonth, -raise.back) : '';
+      if (raise) shareAmounts.push({ member_id: id, from_month: raiseFrom, amount: raise.amount });
+      if (paid === 0) return;
+      const months = Array.from({ length: paid }, (_, i) => shiftMonth(start, i));
+      const when = billDate(months[months.length - 1], s.billingDay);
+      if (when.getTime() > now.getTime()) return;
+      const total = months.reduce((sum, m) => sum + (raise && m >= raiseFrom ? raise.amount : amount), 0);
+      const at = new Date(when.getFullYear(), when.getMonth(), when.getDate(), 20, 10).toISOString();
+      transactions.push({
+        id: transactions.length + 1,
+        kind: 'INCOME',
+        amount: total,
+        currency: DEFAULT_CURRENCY,
+        category_id: ids.side_income,
+        wallet_id: WALLET.main,
+        note: paymentNote(s.name, name, months, 'id'),
+        occurred_at: at,
+        created_at: at,
+        updated_at: at,
+        share_member_id: id,
+        share_months: paid,
+      });
+      summary.transactions++;
+    };
+    const netflix = share('Netflix Premium', 'netflix', 5, 186_000, 5);
+    member(netflix, 'Budi', 4, 37_500, 2);
+    member(netflix, 'Sari', 4, 37_500, 5);
+    member(netflix, 'Dimas', 3, 37_500, 3);
+    member(netflix, 'Rina', 1, 37_500, 1);
+    const spotify = share('Spotify Premium Family', 'spotify', 12, 86_000, 6);
+    member(spotify, 'Anto', 5, 14_500, 3, { back: 2, amount: 15_000 });
+    member(spotify, 'Lia', 5, 14_500, 6, { back: 2, amount: 15_000 });
+    member(spotify, 'Fajar', 2, 15_000, 0);
+    const youtube = share('YouTube Premium Family', 'youtube', 20, 159_000, 5);
+    member(youtube, 'Maya', 3, 32_000, 3);
+    member(youtube, 'Reza', 3, 32_000, 2);
+
     const spend = (key: TemplateKey, amount: number, at: Date, wallet: WalletKey = 'main') =>
       add('EXPENSE', key, amount, at, pick(NOTES[key] ?? ['']), wallet);
     const move = (from: WalletKey, to: WalletKey, amount: number, at: Date, note: string) => {
@@ -223,5 +301,6 @@ export function buildMockBackup(months: 6 | 12, startDay: number, now: Date = ne
       if (back % 3 === 0) add('EXPENSE', 'bills', 54_990, day(randomDay(), 21), 'App subscription');
     }
   }
-  return { backup: makeBackup({ Wallets: wallets, Categories: categories, Transactions: transactions, Moves: moves }, {}, now), summary };
+  const tables = { Wallets: wallets, Categories: categories, Shares: shares, ShareMembers: shareMembers, ShareAmounts: shareAmounts, Transactions: transactions, Moves: moves };
+  return { backup: makeBackup(tables, {}, now), summary };
 }

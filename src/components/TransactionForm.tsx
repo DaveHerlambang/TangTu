@@ -71,6 +71,7 @@ import { AmountText } from '@/components/AmountText';
 import { WalletSheet } from '@/components/WalletSheet';
 import { createMove, deleteMove, getMove, putMove, updateMove } from '@/db/walletsRepository';
 import { useWallets } from '@/hooks/useWallets';
+import { useKeyboardFitted } from '@/platform/keyboardViewport';
 
 interface Form {
   kind: CategoryKind;
@@ -155,6 +156,9 @@ export function TransactionForm({
   initialKind?: CategoryKind | 'MOVE';
 }) {
   const insets = useSafeAreaInsets();
+  // Web (0.10.2): while the page sits above the keyboard, the home indicator is under the keyboard, so the bottom bar
+  // drops its safe-area padding (on the phone KeyboardStickyView's offset does the same).
+  const keyboardFitted = useKeyboardFitted();
   const { theme } = useTheme();
   const c = theme.colors;
   const translator = useT();
@@ -889,7 +893,7 @@ export function TransactionForm({
           style={{
             paddingHorizontal: spacing.lg,
             paddingTop: spacing.md,
-            paddingBottom: insets.bottom + spacing.md,
+            paddingBottom: (keyboardFitted ? 0 : insets.bottom) + spacing.md,
             backgroundColor: c.surface,
             borderTopLeftRadius: radius.lg,
             borderTopRightRadius: radius.lg,

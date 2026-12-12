@@ -5,6 +5,26 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.10.2 — 2026-12-12
+
+The note stays above the keyboard on the iPhone. PATCH.
+
+**FIXED**
+- Web app (iPhone, iOS 27): tapping the note after typing an amount let the keyboard and its new toolbar cover the
+  note row. While a keyboard is open the page now fits the part of the screen it leaves visible, so the day, the note
+  and Save sit right on top of the keyboard, whatever the toolbar's height.
+
+**UNDER THE HOOD**
+- `src/platform/keyboardViewport(.web).ts`: web-only `visualViewport` fitting, installed from the root layout, with
+  `useKeyboardFitted()` (always false on the phone); the rule is the pure `keyboardFitHeight` in
+  `src/utils/keyboardFit.ts`, with 6 tests. react-native-keyboard-controller does nothing in a browser, which is why
+  the phone's `KeyboardStickyView` never helped there.
+- Dependencies: Expo SDK 58 patch updates from `npx expo install --fix` (expo 58.1.3, expo-router 58.1.0,
+  react-native 0.88.2, react-native-screens 4.31.0, expo-dev-client, expo-sqlite, expo-status-bar), so `expo-doctor`
+  passes again; lockfile re-synced with npm 10. The next APK picks up the native ones.
+
+---
+
 ## 0.10.1 — 2026-12-05
 
 The README shows the app moving, one short clip per feature, and one small fix in Categories. PATCH.

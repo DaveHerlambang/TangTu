@@ -454,7 +454,8 @@ Top to bottom, in the order you think it (layout since 0.2.0, owner-approved):
    sheet with Today · Yesterday · Pick a date…; screen readers hear "Today" or the date) and the **note** field
    ("Add a note (optional)"). While the pad is open they sit right above it, so a note is typed straight after the
    amount without closing the pad (tapping the note swaps the pad for the keyboard); while the keyboard is open
-   they ride on it with Save. Before 0.10.0 they sat under the grid, hidden behind the open pad, with a "Today ▾"
+   they ride on it with Save (on the web, iPhone included, since 0.10.2: the page is sized to what the keyboard leaves
+   visible, §13 phase 9). Before 0.10.0 they sat under the grid, hidden behind the open pad, with a "Today ▾"
    chip that left the note too little room.
 5. **Save** (primary pill, pinned at the bottom) → closes, success haptic, toast "Rp 25.000 · Food & Drinks"
    with **Undo**. **Save is always enabled and always says "Save"** (owner, 0.2.0: no disabled button). Pressed
@@ -1031,7 +1032,11 @@ language and announced in the bell. `CHANGELOG.md` is the developer-facing recor
    (Expense | Income · amount · category · note · day · Save, all by keyboard: Tab between fields, Enter saves
    and returns to the amount), a table of transactions below with the search filters (dates, categories)
    always visible on the left, and totals in one line above. Narrow screens (the iPhone) keep the phone
-   layout.
+   layout. **On-screen keyboard (0.10.2):** react-native-keyboard-controller does nothing in a browser, so
+   `src/platform/keyboardViewport.web.ts` sizes `html`, `body` and `#root` to `visualViewport.height` while a
+   keyboard covers more than 120 px of the page (not while pinch-zoomed) and undoes Safari's pan; every screen then
+   lays out above the keyboard and its toolbar, whatever their height, and the add form's bottom bar drops its
+   safe-area padding (`useKeyboardFitted`). With the keyboard closed the page is 100dvh again.
 
 ---
 
@@ -1753,3 +1758,24 @@ Still open:
 - Fix found while recording: in Categories, tapping Done straight after a drop gave no "Order saved / Undo" toast. The
   screen compared the order before the drop with the one it held in state, and a drop had not updated that copy yet;
   it now keeps the order the last drop produced (`droppedOrder`) and compares against that.
+
+**2026-12-12 — release 0.10.2 (PATCH): the note under the keyboard on the iPhone**
+- Owner (iPhone, iOS 27, the web app): after typing an amount, tapping the note let the new keyboard toolbar (the
+  arrows and the tick) and the keyboard cover the note row, so the note could not be seen while typing it.
+- Cause: on the web react-native-keyboard-controller is a no-op (its bindings are empty functions), so the form's
+  `KeyboardStickyView` never moved the bottom bar (day, note, Save). The page kept its full 100dvh and only Safari's
+  own pan towards the focused field brought the note up; with iOS 27's taller toolbar that pan comes up short.
+- Fix, web only: `src/platform/keyboardViewport.web.ts` (installed from the root layout) fits the page to
+  `visualViewport.height` while a keyboard is open (`keyboardFitHeight` in `src/utils/keyboardFit.ts`: more than
+  120 px covered, not pinch-zoomed) and scrolls Safari's pan back to the top, so the bottom bar sits right on the
+  keyboard's toolbar whatever its height; the bar drops its safe-area padding meanwhile. The phone twin is empty;
+  the Android app is unchanged. Side effect, the same as the Android app: on Home the tab bar now stays above the
+  keyboard while searching.
+- Checked: 6 new tests for `keyboardFitHeight`; in Chrome at 390x844 with a stand-in `visualViewport` (Chrome has no
+  iPhone keyboard), with 420 and 360 px left visible the note row and Save sit inside the visible part (Save's bottom at
+  408 and 348) and the page returns to 844 when the keyboard closes. Not checked: a real iPhone (no iOS here). The
+  owner's look on iOS 27, in Safari and from the Home Screen, is the proof.
+- Also in this release: Expo published SDK 58 patches during the week and `expo-doctor` failed on 8 packages, so
+  `npx expo install --fix` (expo 58.1.3, expo-router 58.1.0, react-native 0.88.2, react-native-screens 4.31.0 and four
+  smaller ones) and the lockfile re-synced with npm 10. After it: all checks green, the web build's navigation
+  smoke-tested on test account B (Home, Charts, the add form, Settings; phone size and 1280 wide; no page errors).

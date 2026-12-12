@@ -1,4 +1,6 @@
 import '../../global.css';
+// Web only (0.10.2): keeps the page above the on-screen keyboard; nothing on the phone.
+import '@/platform/keyboardViewport';
 
 import { Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, useFonts } from '@expo-google-fonts/nunito';
 import { Stack } from 'expo-router';

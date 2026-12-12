@@ -25,6 +25,28 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.10.2',
+    date: '2026-12-12',
+    en: {
+      summary: 'Your note stays in sight while you type it.',
+      sections: [
+        {
+          heading: 'fixed',
+          items: ['On the iPhone, the keyboard no longer covers the note when you tap it after typing an amount: the day, the note and Save sit right above the keyboard.'],
+        },
+      ],
+    },
+    id: {
+      summary: 'Catatanmu tetap kelihatan waktu kamu mengetiknya.',
+      sections: [
+        {
+          heading: 'fixed',
+          items: ['Di iPhone, keyboard nggak lagi menutupi catatan waktu kamu mengetuknya setelah mengisi nominal: hari, catatan, dan Simpan ada tepat di atas keyboard.'],
+        },
+      ],
+    },
+  },
+  {
     version: '0.10.1',
     date: '2026-12-05',
     en: {

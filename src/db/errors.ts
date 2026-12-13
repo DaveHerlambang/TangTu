@@ -19,6 +19,9 @@ export type DomainErrorCode =
   | 'backup.noSharing'
   | 'backup.safetyCopy'
   | 'backup.nothingToUndo'
+  // Backups in the database (0.13.0): one that is gone; the database without this version's migration.
+  | 'backup.notFound'
+  | 'backup.notReady'
   // Since 0.5.0 (online, §5): the data couldn't be reached; the session is gone; sign-in refused.
   | 'connection'
   | 'auth.signedOut'

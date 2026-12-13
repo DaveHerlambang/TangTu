@@ -1,6 +1,6 @@
 /**
  * The online schema's types (supabase/migrations), in the shape `supabase gen types typescript` writes.
- * Written by hand for 0.5.0 (wallets and moves added by hand in 0.7.0, shares in 0.11.0); regenerate with the CLI against the development project when the schema changes
+ * Written by hand for 0.5.0 (wallets and moves added by hand in 0.7.0, shares in 0.11.0, backups in 0.13.0); regenerate with the CLI against the development project when the schema changes
  * (`npx supabase gen types typescript --project-id <ref> --schema public`), and keep the two in step.
  */
 type CategoryRow = {
@@ -103,6 +103,18 @@ type ActivityRow = {
   created_at: string;
 };
 
+type BackupRow = {
+  id: string;
+  user_id: string;
+  kind: string;
+  created_at: string;
+  app_version: string;
+  schema_version: number;
+  summary: Json;
+  size_bytes: number;
+  data: Json;
+};
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 type Optional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
@@ -188,6 +200,12 @@ export type Database = {
         Update: Partial<ShareAmountRow>;
         Relationships: [];
       };
+      backups: {
+        Row: BackupRow;
+        Insert: Optional<BackupRow, 'id' | 'user_id' | 'created_at'>;
+        Update: Partial<BackupRow>;
+        Relationships: [];
+      };
       activity: {
         Row: ActivityRow;
         Insert: Optional<ActivityRow, 'id' | 'user_id' | 'params' | 'ref_type' | 'ref_id' | 'dedupe_key' | 'created_at'>;
@@ -248,6 +266,10 @@ export type Database = {
             Returns: undefined;
           };
       put_share: { Args: { p_share: Json; p_members: Json; p_amounts: Json }; Returns: string };
+      save_backup: {
+        Args: { p_kind: string; p_app_version: string; p_summary: Json; p_size_bytes: number; p_data: Json; p_keep_days: number };
+        Returns: string;
+      };
       ensure_main_wallet: { Args: never; Returns: string };
       account_money_total: { Args: never; Returns: string };
       wallet_balances: { Args: never; Returns: { wallet_id: string; balance: number }[] };

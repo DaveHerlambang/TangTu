@@ -25,6 +25,44 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.13.0',
+    date: '2026-12-13',
+    en: {
+      summary: 'Backups are kept in your Database now, and you pick which one to restore.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Settings, Backup: back up to your Database with one button, and see every backup you have, newest first. Pick one to restore it, save it as a JSON file or delete it.',
+            'TangTu also makes a backup by itself every 2 weeks, and keeps each backup for 60 days.',
+            'Before a restore you see what changes: what you have now, what you will have after, and what will be gone. Your current data is backed up first, so you can go back.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: ['A JSON file is still there for a copy you keep yourself: Backup, Use a JSON file.'],
+        },
+      ],
+    },
+    id: {
+      summary: 'Backup sekarang disimpan di Database kamu, dan kamu bisa pilih backup mana yang dipulihkan.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Pengaturan, Backup: backup ke Database cukup dengan satu tombol, dan lihat semua backup kamu, dari yang terbaru. Pilih satu untuk dipulihkan, disimpan sebagai file JSON, atau dihapus.',
+            'TangTu juga bikin backup sendiri tiap 2 minggu, dan tiap backup disimpan 60 hari.',
+            'Sebelum memulihkan, kamu lihat dulu apa yang berubah: data sekarang, data sesudahnya, dan yang bakal hilang. Data kamu yang sekarang dibackup dulu, jadi bisa balik lagi.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: ['File JSON tetap ada untuk salinan yang kamu pegang sendiri: Backup, Pakai file JSON.'],
+        },
+      ],
+    },
+  },
+  {
     version: '0.12.0',
     date: '2026-12-13',
     en: {

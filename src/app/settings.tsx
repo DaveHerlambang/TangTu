@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useLocales } from 'expo-localization';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,15 +17,16 @@ import { BRAND } from '@/constants/brand';
 import { useT, type LanguagePref, type MessageKey } from '@/i18n';
 import { LANGUAGE_PREFS, resolveLanguage } from '@/i18n/core';
 import { formatDayMonth, formatDayMonthYear, formatTime } from '@/i18n/dates';
-import type { BackupFile } from '@/db/backupRepository';
-import { useDb } from '@/hooks/useDbQuery';
+import { newestBackupAt } from '@/db/backupHistoryRepository';
+import { useDb, useDbQuery } from '@/hooks/useDbQuery';
 import { useLegacyMove } from '@/hooks/useLegacyMove';
-import { exportBackup, getRestoreUndo, pickBackup, restoreBackup, RESTORE_UNDO_DAYS, undoRestore, type RestoreUndo } from '@/services/backup';
+import { getRestoreUndo, RESTORE_UNDO_DAYS, undoRestore, type RestoreUndo } from '@/services/backup';
 import { useAppStore } from '@/store/useAppStore';
 import { showToast } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { THEME_ORDER, radius, spacing, themes, type ThemeName } from '@/theme/themes';
 import { errorAlert } from '@/utils/errorMessage';
+import { AUTO_BACKUP_DAYS, BACKUP_KEEP_DAYS } from '@/utils/backupHistory';
 import { formatBackupAge, formatPeriodRange, periodKey, periodWord } from '@/utils/format';
 import { showAlert } from '@/store/useDialogStore';
 
@@ -40,9 +41,9 @@ const THEME_LABEL: Record<ThemeName, MessageKey> = {
 const LANGUAGE_LABEL: Record<LanguagePref, MessageKey> = { system: 'language.system', en: 'language.en', id: 'language.id' };
 
 /**
- * Settings (§4): categories and the month's start day, theme and language, your data — backup, restore and
- * undo restore with "Last backup", moving the offline version's data (§11) — the account (signed in as, sign
- * out; since 0.5.0), and About: What's new and the version.
+ * Settings (§4): categories and the month's start day, theme and language, your data — Backup (the backups in the
+ * Database and JSON files, 0.13.0, on `backups`), undo restore, moving the offline version's data (§11) — the account
+ * (signed in as, sign out; since 0.5.0), and About: What's new and the version.
  */
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -59,17 +60,20 @@ export default function SettingsScreen() {
   const startDay = useAppStore((s) => s.periodStartDay);
   const setPeriodStartDay = useAppStore((s) => s.setPeriodStartDay);
   const setSelectedPeriod = useAppStore((s) => s.setSelectedPeriod);
-  const lastBackupAt = useAppStore((s) => s.lastBackupAt);
-  const setLastBackupAt = useAppStore((s) => s.setLastBackupAt);
-  const [busy, setBusy] = useState<'export' | 'restore' | 'undo' | null>(null);
-  // What "Undo last restore" would bring back (the data from just before the latest restore).
+  // The newest backup in the Database (0.13.0); none yet, or not readable, says "never".
+  const { data: newestBackup } = useDbQuery(useCallback((d) => newestBackupAt(d), []));
+  const [busy, setBusy] = useState<'undo' | null>(null);
+  // What "Undo last restore" would bring back (the data from just before the latest restore). Read again on return:
+  // a restore happens on `backup/restore`.
   const [undo, setUndo] = useState<RestoreUndo | null>(null);
   const refreshUndo = useCallback(() => getRestoreUndo().then(setUndo), []);
   const { email, signOut } = useAuth();
   const legacyMove = useLegacyMove();
-  useEffect(() => {
-    void refreshUndo();
-  }, [refreshUndo]);
+  useFocusEffect(
+    useCallback(() => {
+      void refreshUndo();
+    }, [refreshUndo]),
+  );
 
   const fail = (e: unknown) => {
     const { title, message } = errorAlert(e, translator);
@@ -79,57 +83,6 @@ export default function SettingsScreen() {
     categories: tp('count.categories', n.categories),
     transactions: tp('count.transactions', n.transactions),
   });
-
-  const doExport = async () => {
-    setBusy('export');
-    try {
-      await exportBackup(db, t('settings.backup.shareTitle'));
-      // The share sheet can't tell "saved" from "cancelled", so ask. Only "Yes, saved" moves "Last backup".
-      showAlert(t('dialog.backupSaved.title'), t('dialog.backupSaved.body'), [
-        { text: t('dialog.backupSaved.no'), style: 'cancel' },
-        { text: t('dialog.backupSaved.yes'), onPress: () => setLastBackupAt(new Date().toISOString()) },
-      ]);
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const runRestore = async (backup: BackupFile) => {
-    setBusy('restore');
-    try {
-      await restoreBackup(db, backup);
-      await refreshUndo();
-      showToast({ message: t('toast.backup.restored') });
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  /** Restoring replaces everything, so it confirms first (§5), then keeps a safety copy for Undo. */
-  const doRestore = async () => {
-    setBusy('restore');
-    try {
-      const picked = await pickBackup();
-      if (!picked) return;
-      const { backup, summary } = picked;
-      showAlert(t('dialog.restore.title'), t('dialog.restore.body', { date: formatDayMonthYear(summary.exportedAt, lang), ...counts(summary) }), [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('dialog.restore.confirm'),
-          style: 'destructive',
-          onPress: () => void runRestore(backup),
-        },
-      ]);
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(null);
-    }
-  };
 
   const runUndoRestore = async () => {
     setBusy('undo');
@@ -211,22 +164,12 @@ export default function SettingsScreen() {
         />
       </Section>
 
-      <Section title={t('settings.data')} footer={t('settings.data.footer', { days: RESTORE_UNDO_DAYS })}>
+      <Section title={t('settings.data')} footer={t('settings.data.footer', { keep: BACKUP_KEEP_DAYS, days: RESTORE_UNDO_DAYS })}>
         <Row
           icon="cloud-upload-outline"
-          label={t('settings.backup')}
-          detail={t('settings.backup.last', { age: formatBackupAge(lastBackupAt, translator) })}
-          onPress={doExport}
-          busy={busy === 'export'}
-          disabled={busy !== null}
-        />
-        <Divider />
-        <Row
-          icon="download-outline"
-          label={t('settings.restore')}
-          detail={t('settings.restore.detail')}
-          onPress={doRestore}
-          busy={busy === 'restore'}
+          label={t('settings.backups')}
+          detail={t('settings.backups.detail', { age: formatBackupAge(newestBackup ?? null, translator), days: AUTO_BACKUP_DAYS })}
+          onPress={() => router.push('/backups')}
           disabled={busy !== null}
         />
         {undo ? (

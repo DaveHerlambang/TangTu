@@ -278,6 +278,7 @@ can go into another while the first still has its rows. Ties in an order fall ba
 | `Shares` *(0.11.0)* | `id`, `name` (1–60), `logo` (a key of `src/brands/logos.ts`, or NULL: the first letter), `billing_day` (1–31), `price` (INTEGER > 0, ≤ 15 digits), `slots` (1–50), `wallet_id` → Wallets and `category_id` → Categories (INCOME only), both NULL when that row is deleted, `ended_at` (NULL = running), `created_at` | A shared subscription (§4, "Patungan"). Its own charge is not recorded here. |
 | `ShareMembers` *(0.11.0)* | `id`, `share_id` → Shares (cascade), `name` (1–40), `start_month` and `end_month` (`YYYY-MM`; end NULL = still in, never before the start), `position`, `created_at` | A name, not an account. |
 | `ShareAmounts` *(0.11.0)* | `member_id` → ShareMembers (cascade), `from_month` (`YYYY-MM`), `amount` (INTEGER > 0, ≤ 15 digits); key (`member_id`, `from_month`) | What the member pays from that month on, until the next row. |
+| `Backups` *(0.13.0)* | `id`, `kind` (`manual` \| `auto` \| `before_restore`), `created_at`, `app_version`, `schema_version`, `summary` (counts by kind of row, JSON), `size_bytes`, `data` (the whole backup, the same JSON as a file: `app = 'TangTu'`) | Backups kept in the account's own database (§11). Never changed (no update policy); removed after 60 days by `save_backup`. Not touched by a restore. |
 | `Budgets` *(phase 7)* | `id`, `category_id`, `amount`, `from_period` | Applies from that period onward (like TracKar's salary history). |
 | `Activity` | `id`, `kind`, `params` (JSON), `ref_type`, `ref_id`, `dedupe_key`, `created_at` — in-app message history (§8.7) | Stores *what happened*, not sentences: text is rendered in the current language. Not backed up; cleared on restore. Online since 0.5.0 with `dedupe_key` unique per account, so two devices never write the same message twice. |
 
@@ -289,6 +290,8 @@ can go into another while the first still has its rows. Ties in an order fall ba
   names unique per account and kind, and a transaction's category belongs to the same account and kind.
 - **Restore is one database function** (`replace_all_data`, security invoker): all of the account's rows are
   replaced in one transaction, or nothing changes (§11).
+- **A backup is saved in one call** (`save_backup`, 0.13.0, security invoker): the new backup goes in and the
+  account's backups older than the days kept (60) go out, in one transaction.
 - **A shared subscription is saved in one call** (`put_share`, 0.11.0, security invoker): the share, its members
   (kept by id; the ones not listed are removed) and every amount, or nothing. Undo uses the same call with the old
   rows and their ids.
@@ -372,7 +375,9 @@ screen looked stretched).
 | `category/[id]` | One category: total for the period, its trend, its transactions |
 | `day/[date]` | One day's transactions (opened from the daily chart) |
 | `notifications` | The bell's history (§8.7) |
-| `settings` | Theme, language (§6.5), period start day, categories, wallets (0.7.0), backup / restore / undo restore, last backup, What's new, **account** (since 0.5.0: "Signed in as …", Sign out) |
+| `settings` | Theme, language (§6.5), period start day, categories, wallets (0.7.0), **Backup** (since 0.13.0 one row, "Last: 2 days ago · automatic every 14 days", opening `backups`), undo restore, What's new, **account** (since 0.5.0: "Signed in as …", Sign out) |
+| `backups` | Since 0.13.0. The backups in the Database and JSON files (§11, the owner's option B) |
+| `backup/restore` | Since 0.13.0. **Check first**: the review before a restore, of a saved backup (`id`) or a picked file (`source=file`) (§11) |
 | `sign-in` | Since 0.5.0. Email + password, shown whenever no one is signed in. No "sign up" (accounts are made in the dashboard, §0.4) and no password reset in the app (§14.13). A build without Supabase settings shows here that the app isn't set up yet, pointing to the README. "Remember me" = the email of the last successful sign-in is filled in (owner, 2026-11-26; a device marker, kept on sign-out, never the password, never in a backup). The session itself always stays until Sign out. |
 | `whats-new` | User-facing release notes (TracKar's page and version picker) |
 
@@ -1045,7 +1050,8 @@ language and announced in the bell. `CHANGELOG.md` is the developer-facing recor
 
 - **Since 0.5.0 the data lives in the user's Supabase project.** Migrations in `supabase/migrations/` are
   append-only (never edit one that shipped); every schema or preference change keeps old backups restorable.
-  The user's own backup file is the backup: Supabase's free plan isn't counted on for that.
+  Since 0.13.0 the app keeps backups in that same database (below); a JSON file is still the copy outside it.
+  Supabase's own backups (the free plan has none to restore from) aren't counted on.
 - **Backup = JSON**: all of the signed-in account's categories and transactions + preferences, through the
   share sheet (Drive, Files…). Still **`format: 1`**, the same shape as 0.1.0–0.4.x (no `user_id` in the
   file): every older backup restores, and a backup from the online version restores into another account.
@@ -1063,12 +1069,38 @@ language and announced in the bell. `CHANGELOG.md` is the developer-facing recor
   `tangtu.db` on an Android phone (read only, never changed or deleted). Signed in to an account with no data,
   the app offers "Move it to this account" (the same all-or-nothing restore); the old file stays as it was.
   Exporting a backup in 0.4.x and restoring it in 0.5.0 works too.
-  Android can't tell "saved" from "cancelled", so afterwards ask **"Did you save the backup?"**; only
-  "Yes, saved" updates **"Last backup: 12 days ago"** in Settings (passive text, no reminders).
+  Until 0.12.x Settings asked **"Did you save the backup?"** after an export (Android can't tell "saved" from
+  "cancelled") and showed "Last backup: 12 days ago" from that answer (device marker `lastBackupAt`). Since 0.13.0
+  "Last" is the newest backup in the Database; the question is gone and the marker is no longer shown.
 - **In the web app (0.6.0)** the file goes to the browser's share sheet where it can share files (the iPhone:
   Save to Files, Drive…), else it downloads; the same question follows. Restore picks the file with the
   browser's file chooser (cancelling it frees the button). The safety copy lives in that browser's IndexedDB,
   for the same 7 days, and goes on sign-out like on the phone.
+- **Backups in the Database (0.13.0, owner 2026-12-13: "backup harus di Database"; option B of three mockups).**
+  Table `backups` (§3); a saved backup is the same JSON as a file, so it restores through the same checks and
+  `replace_all_data`, and can be saved as a file exactly as it was. The UI says **Database**, never Supabase (owner).
+  - Settings → Your data → **Backup** opens `backups`: **Back up now to the Database**; "Pick a backup", the list
+    newest first (date and time, "Automatic" / "Before a restore", transactions and categories, age), one picked
+    with a round selector (the newest at first); a bar at the bottom: delete, **Save JSON** (that backup as a file),
+    **Restore…**. **Use a JSON file**: restore from a file, or save the data now as a file.
+  - **Always asks first** (owner): "Back up now" reads the data and shows what will be saved (transactions,
+    categories, wallets and moves, shared subscriptions and payments, settings) and that the backup lives in the
+    same Database as the data: if the Database is lost, the backup goes with it, so save a JSON file now and then.
+    A restore, of a saved backup or a file, opens **Check first** (`backup/restore`): each kind of row now and after,
+    the transactions recorded after the backup that will be gone, that the current data is backed up first and Undo
+    restore's date, and an **"I understand…"** tick before the button works.
+  - **Kept 60 days** (owner): `save_backup` removes the account's backups older than that in the same call that
+    saves a new one, so the list never empties by itself.
+  - **Automatic every 14 days** (owner: "2 minggu sekali"): on sign-in and on coming back to the app (at most once
+    an hour), when the newest backup is 14 days old or there is none, and the account holds something, one is saved
+    without a question (§1: nothing nags) and a calm toast says so; it is "Automatic" in the list. Offline, or a
+    database without the migration: tried again later. The owner's "always warn before a backup or a restore" is
+    read as: everything the user starts asks first; the automatic backup says so afterwards.
+  - **Before every restore** the current data is saved as a backup of kind `before_restore` (besides the device
+    safety copy and Undo restore below, unchanged); if it can't be saved, nothing is replaced.
+  - **Delete** asks first, then Undo puts the same backup back (its id and date).
+  - A database without the 0.13.0 migration: `backup.notReady` ("…doesn't have this version's update yet"),
+    nothing changed. That includes a file restore, which needs its copy in the Database first.
 - **Restore** treats files as untrusted: reject non-app files, newer schemas, damaged tables, empty
   backups and (since 0.4.1) any transaction whose `amount` isn't a positive whole number or whose
   `occurred_at` isn't an ISO date, (since 0.8.0) an amount JSON can't hold exactly, or a file whose amounts and
@@ -2025,3 +2057,22 @@ Still open:
   owner saw the new Edit and Send buttons on iOS 27 in Expo Go. **Not verified:** the
   capture and the share sheet on a phone, in Safari on the iPhone (Web Share with an image file) or in any browser;
   that the SVG logo comes out in the web picture.
+
+**2026-12-13 — release 0.13.0 (MINOR): backups in the Database**
+- Owner: backups must go to the Database, with a JSON file elsewhere still possible; the backup screen lists every
+  backup and one is picked; always warn before a backup or a restore. Three mockups on a design canvas (A: a backup
+  centre, B: pick from the list then a review page, C: a timeline with notes and hold-to-restore); the owner chose
+  **B**, and answered: keep **60 days**, automatic **every 2 weeks**, deleting **allowed, asking first**. Also: the UI
+  says "Database", not "Supabase". A new capability and a new table: MINOR (0.13.0), with a migration
+  (`20261213120000_backups.sql`).
+- Read as: the automatic backup doesn't ask (a question every 2 weeks would nag, §1) but says so in a toast; a
+  backup of kind `before_restore` is saved before every restore (the review page promised it in the mockup), next to
+  the device safety copy, which stays as it was. The 60 days are counted when a new backup is saved, so the newest
+  is never removed.
+- Not done: the Categories screens' header icons (glass on iOS 26+) are unchanged; other app texts that say
+  "Supabase" (sign-in, Settings' account footer, the README guide) are unchanged.
+- Verified: typecheck, 320 tests (new: `backupHistory.test.ts`, the rules; `backups.schema.test.ts`, the migration on
+  PGlite: row level security between two accounts, 60 days kept, Undo of a delete, a restore leaving backups
+  alone), lint, expo-doctor 20/20, npm 10 `ci --dry-run`, `expo export` for Android (no dev tools, no secret key) and
+  the web. **Not verified:** any of it against a real database (the migration reaches the owner's project when
+  `master` is pushed), `npm run test:live`, and the screens on a phone or in a browser.

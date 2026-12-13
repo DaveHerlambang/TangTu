@@ -16,6 +16,7 @@ import { DialogHost } from '@/components/DialogHost';
 import { ThemedSplash } from '@/components/ThemedSplash';
 import { ToastHost } from '@/components/ToastHost';
 import { useActivityEvents } from '@/hooks/useActivityEvents';
+import { useAutoBackup } from '@/hooks/useAutoBackup';
 import { usePrefsSync } from '@/hooks/usePrefsSync';
 import { useHideAmountsInBackground } from '@/hooks/useAmounts';
 import { useWideGutter } from '@/hooks/useWideLayout';
@@ -47,10 +48,14 @@ function Loading() {
   return <View style={{ flex: 1, backgroundColor: '#1A1B26' }} />;
 }
 
-/** What runs only while someone is signed in: the bell's checks and the preferences that follow the account. */
+/**
+ * What runs only while someone is signed in: the bell's checks, the preferences that follow the account and the
+ * automatic backup (0.13.0).
+ */
 function SignedInEffects() {
   useActivityEvents();
   usePrefsSync();
+  useAutoBackup();
   return null;
 }
 
@@ -90,6 +95,13 @@ function ThemedStack() {
           <Stack.Screen name="settings" options={{ title: t('screen.settings') }} dangerouslySingular />
           <Stack.Screen name="categories" options={{ title: t('screen.categories') }} dangerouslySingular />
           <Stack.Screen name="wallets" options={{ title: t('screen.wallets') }} dangerouslySingular />
+          {/* Backups in the Database (0.13.0) and the review before a restore. */}
+          <Stack.Screen name="backups" options={{ title: t('screen.backups') }} dangerouslySingular />
+          <Stack.Screen
+            name="backup/restore"
+            options={{ title: t('screen.restoreReview') }}
+            dangerouslySingular={(name, params) => `${name}:${String(params.id ?? params.source ?? '')}`}
+          />
           <Stack.Screen
             name="wallet/edit"
             options={{ presentation: 'modal', animation: 'slide_from_bottom' }}

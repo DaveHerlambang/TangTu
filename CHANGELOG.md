@@ -5,6 +5,38 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.13.0 — 2026-12-13
+
+Backups kept in the account's own Database, with a history to pick from; a JSON file is still possible. MINOR: a new
+capability. **Migration** `20261213120000_backups.sql` (a new table and function): push it before using this version
+(`npx supabase db push`, or the GitHub integration on `master`); export a JSON backup first.
+
+**NEW**
+- Settings → Your data → **Backup** opens the new Backup screen (the owner's option B of three mockups): **Back up now
+  to the Database**, and every backup newest first with a round selector. The bar at the bottom saves the picked
+  backup as a JSON file, restores it, or deletes it (asks first, then Undo). "Use a JSON file" restores from a file or
+  saves the data now as a file.
+- Every backup the user starts asks first: what will be saved, and that the backup lives in the same Database as the
+  data (so a JSON file now and then is still wise).
+- **Check first** before every restore (of a backup or a file): each kind of row now and after, the transactions
+  that will be gone, that the current data is backed up first, and an "I understand" tick before the button works.
+- An automatic backup every 14 days (when the newest is that old, or there is none), with a toast; backups older than
+  60 days are removed when a new one is saved. Before every restore the current data is saved as a backup too.
+
+**CHANGED**
+- Settings' "Export backup" and "Restore from backup" rows became the one **Backup** row ("Last: 2 days ago ·
+  automatic every 14 days"); "Last" is now the newest backup in the Database, and the "Did you save the backup?"
+  question after an export is gone. The data footer says "Database".
+
+**UNDER THE HOOD**
+- Table `backups` (row level security: read, add, delete; never changed) and `save_backup` (saves and removes the
+  ones older than 60 days in one transaction). `src/utils/backupHistory.ts` (pure, tested: counts, when the automatic
+  one is due, the review rows, names), `src/db/backupHistoryRepository.ts`, `src/hooks/useAutoBackup.ts`, routes
+  `backups` and `backup/restore`. `restoreBackup` saves a `before_restore` backup after the safety copy and refuses
+  if it can't. New error codes `backup.notFound`, `backup.notReady`. Tests: 320 (the migration on PGlite included).
+
+---
+
 ## 0.12.0 — 2026-12-13
 
 Send a shared subscription's bill as a picture: one card for the whole group, or one for a member, through the share

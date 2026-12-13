@@ -43,7 +43,7 @@ TangTu is a complete product, specified, built, tested and released end to end, 
 
 - **Spec first.** Every rule (money, dates, periods, wording) is written in the [product spec](docs/SPEC.md) before the code, and each release has a changelog, user-facing notes in two languages and a tagged git history under strict semver.
 - **A real, private backend.** Supabase Postgres with row level security on every table, composite foreign keys, `SECURITY INVOKER` SQL functions and append-only migrations that are tested on PGlite (Postgres in WebAssembly). There is no TangTu server: each user brings their own project.
-- **Correct by construction.** Money is an integer, dates are ISO UTC, and one function computes spent / income / left for every screen, so Home and Charts cannot disagree. 303 automated tests.
+- **Correct by construction.** Money is an integer, dates are ISO UTC, and one function computes spent / income / left for every screen, so Home and Charts cannot disagree. 320 automated tests.
 - **One codebase, two platforms.** An Android APK built with EAS and a PWA on Vercel, with a wide-screen ledger layout and keyboard quick entry on the web.
 - **Interaction craft.** Undo on every action, drag-and-drop reordering that also works from the keyboard and screen readers, an in-app number pad with the note docked above it, six contrast-checked themes, and calm wording (no streaks, no red shaming).
 - **Accessible and bilingual.** English and Bahasa Indonesia, every string through one translation function, with a test that fails if text is written straight into a component.
@@ -63,7 +63,7 @@ TangTu is a complete product, specified, built, tested and released end to end, 
 | **Calm, not naggy** | The bell brings a month recap and a "tanggal tua is here" note in the last week. No streaks, no red shaming. |
 | **Two languages** | English and Bahasa Indonesia, everything translated (including screen-reader labels). |
 | **Six themes** | Dark, Pitch Black, Cherry Blossom, Light, Matcha and Iced Latte, all contrast-checked. |
-| **Backup** | Export everything to a JSON file and restore it, all-or-nothing, with a 7-day "Undo restore". |
+| **Backup** | Backups kept in your own database, made by hand or by themselves every 2 weeks and kept 60 days; pick one to restore after a "Check first" review, or save it as a JSON file. Restores are all-or-nothing, with a 7-day "Undo restore". |
 | **Web app** | Installs on an iPhone's Home Screen; on a laptop, a ledger layout with keyboard quick entry. |
 
 ## More demos
@@ -256,7 +256,7 @@ From 960 px wide the web app switches to a ledger layout made for a keyboard and
 | State | Zustand (preferences, persisted and validated like a backup file) |
 | Data | [Supabase](https://supabase.com): Postgres with **row level security on every table**, `SECURITY INVOKER` SQL functions for search, balances and the all-or-nothing restore, append-only migrations |
 | Web | react-native-web single-page export with platform twins (`*.web.ts`), PWA manifest and service worker, deployed on Vercel |
-| Quality | `node:test` suites (303 tests), migrations tested on [PGlite](https://pglite.dev) (Postgres in WebAssembly), a live check against a real project on two test accounts, ESLint, `expo-doctor` |
+| Quality | `node:test` suites (320 tests), migrations tested on [PGlite](https://pglite.dev) (Postgres in WebAssembly), a live check against a real project on two test accounts, ESLint, `expo-doctor` |
 
 Some decisions worth noting:
 

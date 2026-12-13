@@ -42,7 +42,10 @@ export type DomainErrorCode =
   | 'share.memberName'
   | 'share.amount'
   | 'share.months'
-  | 'share.notFound';
+  | 'share.notFound'
+  // The bill as a picture (0.12.0).
+  | 'share.picture'
+  | 'share.noSharing';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

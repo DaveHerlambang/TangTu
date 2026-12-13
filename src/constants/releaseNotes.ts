@@ -25,6 +25,36 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.12.0',
+    date: '2026-12-13',
+    en: {
+      summary: 'Send a shared subscription\u2019s bill as a picture, to the whole group or to one member.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Shared: the Send the bill to the group button under the totals makes one picture for the whole group, with every member, the months they still owe and what is still to collect. Send it to your WhatsApp group, or anywhere else.',
+            'Each member has their own share button too: a picture just for them, with what they owe, their latest months and their next bill.',
+            'You see the picture before you send it. It is made on your phone and goes only to the app you pick.',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Kirim tagihan patungan sebagai gambar, ke seluruh grup atau ke satu anggota.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Patungan: tombol Kirim tagihan ke grup di bawah total membuat satu gambar untuk seluruh grup, berisi semua anggota, bulan yang belum dibayar, dan total yang belum terkumpul. Kirim ke grup WhatsApp kamu, atau ke mana saja.',
+            'Setiap anggota juga punya tombol bagikan sendiri: gambar khusus untuk dia, berisi yang belum dibayar, bulan-bulan terakhirnya, dan tagihan berikutnya.',
+            'Kamu bisa melihat gambarnya sebelum dikirim. Gambarnya dibuat di HP kamu dan hanya dikirim ke aplikasi yang kamu pilih.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.11.2',
     date: '2026-12-13',
     en: {

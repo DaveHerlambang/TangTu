@@ -116,17 +116,6 @@ export default function ShareScreen() {
       <Stack.Screen
         options={{
           title: share.name,
-          headerRight: () => (
-            <Touchable
-              onPress={() => router.push({ pathname: '/share/edit', params: { id: share.id } })}
-              accessibilityRole="button"
-              accessibilityLabel={t('shares.editShare')}
-              hitSlop={8}
-              style={({ pressed }) => ({ padding: spacing.xs, opacity: pressed ? 0.6 : 1 })}
-            >
-              <Icon name="create-outline" size={22} color={c.text} />
-            </Touchable>
-          ),
         }}
       />
       <ScrollView
@@ -146,6 +135,17 @@ export default function ShareScreen() {
                 {t('shares.detail.meta', { price: money(share.price), day: String(share.billing_day), slots: tp('count.slots', share.slots) })}
               </AppText>
             </View>
+            {/* Edit lives in the screen, not the header (0.12.0): on iOS 26+ the header puts its items in a glass
+                capsule, which the owner didn't like. A labelled pill, the height of the members' Paid buttons. */}
+            <Button
+              label={t('common.edit')}
+              kind="soft"
+              size="sm"
+              icon="create-outline"
+              accessibilityLabel={t('shares.editShare')}
+              hitSlop={6}
+              onPress={() => router.push({ pathname: '/share/edit', params: { id: share.id } })}
+            />
           </View>
           {isEnded && share.ended_at ? (
             <View style={{ gap: spacing.sm }}>
@@ -164,6 +164,16 @@ export default function ShareScreen() {
             <AppText variant="caption" tone="muted">
               {t('shares.stat.over', { amount: money(-totals.mine) })}
             </AppText>
+          ) : null}
+          {/* The bill for the whole group as a picture (0.12.0): our own button, not a header item (on iOS 26+ the
+              header groups its items in a glass capsule, which the owner didn't like). */}
+          {share.members.length > 0 ? (
+            <Button
+              label={t('shareCard.sendGroup')}
+              kind="soft"
+              icon="share-outline"
+              onPress={() => router.push({ pathname: '/share/card', params: { id: share.id } })}
+            />
           ) : null}
         </Card>
 
@@ -196,6 +206,23 @@ export default function ShareScreen() {
                             : t('shares.member.rate', { amount: money(d.rate) })}
                         </AppText>
                       </View>
+                      {/* Their own bill as a picture (0.12.0). */}
+                      <Touchable
+                        onPress={() => router.push({ pathname: '/share/card', params: { id: share.id, member: m.id } })}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('shareCard.sendMember', { name: m.name })}
+                        hitSlop={6}
+                        style={({ pressed }) => ({
+                          width: 36,
+                          height: 36,
+                          borderRadius: 18,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: pressed ? c.border : c.track,
+                        })}
+                      >
+                        <Icon name="share-outline" size={18} color={c.text} />
+                      </Touchable>
                       {d.owed.length > 0 ? (
                         <Button
                           label={t('shares.paid')}

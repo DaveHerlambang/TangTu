@@ -240,6 +240,8 @@ went online (§14.9–12).*
   NativeWind + themed `StyleSheet`.
 - **Backup:** `expo-file-system`, `expo-sharing`, `expo-document-picker` on the phone; the browser's share
   sheet or a download, its file chooser and IndexedDB on the web (0.6.0, §11).
+- **Bill pictures (0.12.0, §4):** `react-native-view-shot` (captures a view as a PNG; native module, so a new build)
+  and, for the web build, its optional peer `html2canvas-pro`; shared with `expo-sharing` or the Web Share API.
 - **Optional, only if a feature needs it:** `expo-local-authentication` (app lock).
 - **Build:** EAS — `development` (dev client), `preview` (APK, `autoIncrement` versionCode; the one installed
   on phones), `production` (AAB); `appVersionSource: "remote"`.
@@ -391,8 +393,8 @@ screen looked stretched).
 ### Shared subscriptions — "Patungan" (0.11.0, owner 2026-12-13)
 *Owner's case:* Spotify Premium Family (Rp 105.000 a month, 6 slots) and YouTube Premium Family are paid on the
 owner's credit card; family members pay the owner back every month, one of them for 2 slots. TangTu keeps track of
-what each of them owes and records their payments. Members are **names only**, not accounts: nothing is shared with
-them (§1 non-goals stay). English calls it **Shared** ("Shared subscriptions"); Indonesian **Patungan**.
+what each of them owes and records their payments. Members are **names only**, not accounts: TangTu shares nothing
+with them by itself (§1 non-goals stay); since 0.12.0 the owner can **send a bill picture** through the share sheet (below). English calls it **Shared** ("Shared subscriptions"); Indonesian **Patungan**.
 - **A shared subscription** has: a name, a **service logo** (§7.5) or the name's first letter on a tint picked from
   the name, the **price a month**, the **slots** (people the plan is for, the owner included), a **billing day**
   (1–31; in a shorter month its last day), the **wallet** (the main wallet when none is set) and the **income
@@ -437,8 +439,33 @@ them (§1 non-goals stay). English calls it **Shared** ("Shared subscriptions");
   owes ("Budi · 3 months") — with the total still to collect on top, ended ones below. Amounts are not hidden by the
   eye here, like the lists and charts (§8.6). A subscription opens `share/[id]`: the badge and its price, billing day
   and slots; tiles **Still to collect · Members pay · Your part** (members paying more than the price is a calm line,
-  never a minus); the members with their dues and **Paid**. Edit (top right) opens `share/edit`.
+  never a minus); the members with their dues and **Paid**. An **Edit** pill (pencil and label) at the right of the name opens `share/edit` (in the
+  header until 0.12.0; see below).
 - **Backups** carry the shares (§11, `schemaVersion` 6); older backups restore with none.
+- **Send the bill as a picture (0.12.0, owner 2026-12-13): two entry points.** (1) **To the group:** a soft **Send the bill to
+  the group** button at the bottom of the totals card on `share/[id]` (shown when it has members). Not a header icon:
+  on iOS 26+ the header groups its items in a grey glass capsule, which the owner didn't like (2026-12-13); for the same
+  reason Edit moved from the header to a labelled pill beside the name, so this screen has no header items. (2) **To one member:** a share button on each member row. Both
+  open `share/card` (modal; params `id`, optional `member`), which shows the card as it will be sent, a line saying it
+  goes to the app the user picks, and **Share picture**. The picture is made as soon as the card is on screen (Safari
+  only opens its share sheet straight after a tap), then the phone's share sheet, or the browser's where it can share
+  files, else a download. WhatsApp is picked there; there is no WhatsApp link (a link can carry text only). Nothing is
+  stored and nothing leaves the device except through the share sheet.
+  - **The look is fixed (owner's option C of six mockups), not the app's theme:** it is a picture for other people.
+    A **band** in the service's colour, darkened only until white text reads (4.5:1); without a logo, the ink of the
+    tint the name picks. The logo sits on a near-black tile (white for a logo too dark for it; the logo is never
+    recoloured, §7.5); without a logo the first letter on white. Body white with the Light theme's text colours;
+    Nunito at fixed sizes (not scaled by the phone's font size). A **"TangTu"** footer (owner), no tagline. No bank or
+    e-wallet account on it (owner: not needed). Card width 360 pt, narrower on a small phone; captured at the screen's
+    pixel density.
+  - **Group card:** the month of the latest bill (a pill), the name, "{price} a month · billed on day {day}", **Still to
+    collect** with the total, then a Name / Months / Amount table with **every member** still in, and anyone who left
+    but still owes (owner: show everyone, in calm words): "Oct – Dec 2026 · Rp 112.500", "Up to Dec 2026 · Paid", or
+    "From Jan 2027" before a first bill. Never red. Footer: "{amount} per person a month" when all pay the same, else
+    "As of {date}".
+  - **Member card:** "For {name}", "{n} months · Oct – Dec 2026" and the total (or "Paid up to …" and "All paid", or
+    "First bill …" and their amount); their last five billed months as ticks (paid) and open rings (not yet, never
+    red), "Paid: Aug, Sep · Not yet: Oct, Nov, Dec", "{amount} a month", the next bill, "As of {date}".
 
 ### Home
 - **Balance** (since 0.7.0): the shown wallet's balance (or all wallets') sits at the top of the summary card,
@@ -1974,3 +2001,27 @@ Still open:
   `expo-doctor` 20/20, `npm ci --dry-run` (npm 10), `expo export` for Android (no dev tools, no mock data and no secret
   key in the bundle), and the clips watched in contact sheets and full-size frames. Not verified: the title-bar fix
   on a phone or on the Android app (it was seen only in the web export), and `npm run test:live`.
+
+**2026-12-13 — release 0.12.0 (MINOR): send a shared subscription's bill as a picture**
+- Owner: share the bill "to WhatsApp", for the whole group or per person, as a good-looking picture, not just text.
+  Proposed: a card drawn by the app, captured as a PNG and handed to the share sheet (a `wa.me` link carries text
+  only). Owner's answers: no bank account on the card; the group card shows **every member** in calm words; a
+  "TangTu" footer; mockups first, three per card. Six mockups on a design canvas (struk, app theme, service colour);
+  the owner chose **C** (the service's colour) for both. Two entry points, kept separate at the owner's request: the
+  whole group, and one member. Not a social feature or account sharing (§1): the owner exports a picture by hand,
+  like a backup file. A new capability: MINOR (0.12.0). No schema change.
+- Built: `share/card` with a live preview; the picture is made once the card is on screen so the tap opens the share
+  sheet straight away (Safari's rule). `react-native-view-shot` 6.1.1 on the phone; `html2canvas-pro` on the web
+  (the library's documented web path; it notes limits with SVG, and the logo is an SVG path). The Android app needs a
+  new build for the native module.
+- The group button was first a header icon next to Edit; on iOS 27 (Expo Go) the two sat in a grey glass capsule
+  and the owner asked for our own button, so it became a soft button under the totals. The Edit icon alone still
+  got a glass circle, so it moved too: first a round icon button beside the name, which the owner found too small and not clear
+  enough, then (owner's pick of three) a labelled **Edit** pill there, the height of the members' Paid buttons. The other
+  header icons (Categories, a category's screen) are unchanged.
+- Verified: typecheck, 303 tests (new: `shareCard.test.ts`: both cards' content, months on the card, members who
+  left, the band's contrast for all 41 logos and for letter badges, the file name), lint, expo-doctor 20/20, npm 10
+  `ci --dry-run`, `expo export` for Android (no dev tools, no secret key, `RNViewShot` in the bundle) and the web; the
+  owner saw the new Edit and Send buttons on iOS 27 in Expo Go. **Not verified:** the
+  capture and the share sheet on a phone, in Safari on the iPhone (Web Share with an image file) or in any browser;
+  that the SVG logo comes out in the web picture.

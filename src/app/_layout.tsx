@@ -99,6 +99,12 @@ function ThemedStack() {
           {/* Shared subscriptions (0.11.0): the title is the subscription's name. A title is set here too: until the
               screen has loaded and sets its own, the header would show the route's file name. */}
           <Stack.Screen name="share/[id]" options={{ title: '' }} dangerouslySingular />
+          {/* The bill as a picture (0.12.0): one card per share, or per member of it. */}
+          <Stack.Screen
+            name="share/card"
+            options={{ title: '', presentation: 'modal', animation: 'slide_from_bottom' }}
+            dangerouslySingular={(name, params) => `${name}:${String(params.id ?? '')}:${String(params.member ?? '')}`}
+          />
           <Stack.Screen
             name="share/edit"
             options={{ title: '', presentation: 'modal', animation: 'slide_from_bottom' }}

@@ -5,6 +5,37 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.12.0 — 2026-12-13
+
+Send a shared subscription's bill as a picture: one card for the whole group, or one for a member, through the share
+sheet (WhatsApp or anything else). MINOR: a new capability. No migration; the Android app needs a new build (a native
+module was added).
+
+**NEW**
+- On a shared subscription, a **Send the bill to the group** button under the totals opens **Send the bill** with
+  the card for the whole group: a band in the service's colour (the month, the name, the price and billing day, what
+  is still to collect), then every member with the months they owe and the amount, or "Paid", and a "TangTu" footer.
+  The owner chose this look (option C of six mockups) and asked for calm words for everyone, no bank account on it.
+  It is a button in the screen, not a header icon, because iOS 26+ puts header icons in a grey glass capsule.
+- Each member row has its own share button: the card for that member (what they owe and for which months, their last
+  five billed months as ticks and open rings, their amount a month and next bill).
+- The screen shows the card before sending; the picture is made as soon as it is on screen and **Share picture** opens
+  the share sheet (the phone's, or the browser's where it can share files; otherwise the picture is downloaded).
+
+**CHANGED**
+- A shared subscription's Edit button moved from the header to a labelled Edit pill beside its name, for the same reason
+  (on iOS 26+ even a single header icon sits in a glass circle).
+
+**UNDER THE HOOD**
+- `src/utils/shareCard.ts` (pure, tested): what each card shows (`groupCard`, `memberCard`), the band colour (the
+  service's own, darkened only until white text reads at 4.5:1; without a logo the name's tint ink), the logo tile on
+  the band and the file name. `src/components/ShareBillCard.tsx` draws both cards in a fixed light look whatever the
+  theme. `src/platform/shareImage.ts` / `.web.ts`: capture with `react-native-view-shot` (6.1.1; on the web through
+  `html2canvas-pro`) and share with `expo-sharing` / the Web Share API. New route `share/card` (modal, singular per
+  share and member). New error codes `share.picture`, `share.noSharing`. Tests: 303.
+
+---
+
 ## 0.11.2 — 2026-12-13
 
 A README demo for Shared subscriptions (Patungan), the sample data gets shared subscriptions too, and a small fix in the

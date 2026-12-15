@@ -52,7 +52,7 @@ export function MonthPickerSheet({ visible, value, onSelect, onClose }: MonthPic
     <BottomSheet visible={visible} onClose={onClose}>
       <View style={{ gap: spacing.lg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="title" style={{ flex: 1 }}>
+          <AppText variant="title" accessibilityRole="header" style={{ flex: 1 }}>
             {year}
           </AppText>
           {arrow('chevron-back', -1, t('calendar.previousYear'))}
@@ -81,7 +81,7 @@ export function MonthPickerSheet({ visible, value, onSelect, onClose }: MonthPic
                     justifyContent: 'center',
                     backgroundColor: selected ? c.primary : pressed ? c.border : c.track,
                     borderWidth: isCurrent && !selected ? 1.5 : 0,
-                    borderColor: c.primary,
+                    borderColor: c.primaryText,
                   })}
                 >
                   <AppText variant="label" tone={selected ? 'onPrimary' : 'default'}>

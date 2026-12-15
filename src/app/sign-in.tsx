@@ -83,7 +83,7 @@ export default function SignInScreen() {
 
       {status === 'unconfigured' ? (
         <Card style={{ gap: spacing.sm }}>
-          <AppText variant="title">{t('signIn.notSetUp.title')}</AppText>
+          <AppText variant="title" accessibilityRole="header">{t('signIn.notSetUp.title')}</AppText>
           <AppText tone="muted">{t('signIn.notSetUp.body')}</AppText>
         </Card>
       ) : (

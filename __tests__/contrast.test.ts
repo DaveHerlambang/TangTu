@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { THEME_ORDER, TINT_ORDER, themes } from '@/theme/themes';
+import { THEME_ORDER, TINT_ORDER, TOAST_ICON_COLORS, themes, toastColors } from '@/theme/themes';
 
 function luminance(hex: string): number {
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
@@ -72,11 +72,15 @@ for (const name of THEME_ORDER) {
         [c.outline, c.surface, CONTROL, 'outline on surface'],
         [c.outline, c.background, CONTROL, 'outline on background'],
       ]));
-    test('the toast (inverse colours) is readable', () =>
+    test('the toast capsule is readable', () => {
+      const { fill, ink } = toastColors(themes[name]);
       expectPairs(name, [
-        [c.background, c.text, TEXT, 'toast message (background on text)'],
-        [c.toastAction, c.text, TEXT, 'toast action on text'],
-      ]));
+        [ink, fill, TEXT, 'toast message on its capsule'],
+        [c.toastAction, fill, TEXT, 'toast action on its capsule'],
+        [TOAST_ICON_COLORS.done, fill, CONTROL, 'toast "done" icon on its capsule'],
+        [TOAST_ICON_COLORS.muted, fill, CONTROL, 'toast "deleted" icon on its capsule'],
+      ]);
+    });
     test('category tints: ink ≥ 4.5:1 on its fill, on surface and on background', () =>
       expectPairs(
         name,

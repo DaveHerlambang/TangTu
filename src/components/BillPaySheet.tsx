@@ -174,7 +174,7 @@ export function BillPaySheet({ bill, due, categories, onClose, onFail, db }: Bil
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <ShareBadge name={bill.name} logo={bill.logo} size={40} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText variant="title" numberOfLines={2}>
+            <AppText variant="title" accessibilityRole="header" numberOfLines={2}>
               {t('bills.pay.title', { name: bill.name })}
             </AppText>
             <AppText variant="caption" tone="muted">

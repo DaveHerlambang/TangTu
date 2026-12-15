@@ -297,7 +297,7 @@ function LanguageSheet({ value, onPick, onClose }: { value: LanguagePref; onPick
 function Section({ title, footer, children }: { title: string; footer?: string; children: ReactNode }) {
   return (
     <View style={{ gap: spacing.sm }}>
-      <AppText variant="label" tone="muted" style={{ paddingLeft: spacing.xs }}>
+      <AppText variant="label" tone="muted" accessibilityRole="header" style={{ paddingLeft: spacing.xs }}>
         {title}
       </AppText>
       <Card padded={false} style={{ overflow: 'hidden' }}>

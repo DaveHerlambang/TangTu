@@ -80,6 +80,8 @@ export function NumberPad({ currency, onKey, onQuick, onHide }: NumberPadProps) 
               }}
               accessibilityRole="button"
               accessibilityLabel={t('pad.quick', { amount: formatMoney(minor, currency) })}
+              // 36 high, 44 to the finger (0.14.1, audit I4): the slop stays inside the gaps around the row.
+              hitSlop={{ top: 4, bottom: 4 }}
               style={({ pressed }) => ({
                 flex: 1,
                 minHeight: 36,

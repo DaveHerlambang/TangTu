@@ -17,10 +17,15 @@ interface TransactionRowProps {
   onLongPress: () => void;
   /** The wallet's name, shown in "All wallets" (0.7.0). */
   walletLabel?: string;
+  /**
+   * The swipe actions, offered to screen readers as the row's actions (0.14.1, audit I13: a swipe can't be done with
+   * VoiceOver or TalkBack, and the long-press sheet was the only way in).
+   */
+  actions?: readonly { key: string; label: string; onPress: () => void }[];
 }
 
 /** One transaction (§4): badge · headline (the note if there is one — "subject first" — else the category) · time · amount. */
-export function TransactionRow({ item, onPress, onLongPress, walletLabel }: TransactionRowProps) {
+export function TransactionRow({ item, onPress, onLongPress, walletLabel, actions = [] }: TransactionRowProps) {
   const styles = useThemedStyles(makeStyles);
   const { t, lang } = useT();
   const name = categoryName(item.category, lang);
@@ -35,6 +40,8 @@ export function TransactionRow({ item, onPress, onLongPress, walletLabel }: Tran
       accessibilityRole="button"
       accessibilityLabel={`${headline}, ${amount}, ${sub}`}
       accessibilityHint={t('home.row.actions')}
+      accessibilityActions={actions.map((a) => ({ name: a.key, label: a.label }))}
+      onAccessibilityAction={(e) => actions.find((a) => a.key === e.nativeEvent.actionName)?.onPress()}
       style={({ pressed }) => [styles.row, { opacity: pressed ? 0.85 : 1 }]}
     >
       <CategoryBadge icon={item.category.icon} tint={item.category.tint} />

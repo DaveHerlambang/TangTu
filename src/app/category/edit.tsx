@@ -172,6 +172,7 @@ export default function CategoryEditorScreen() {
       invalidate();
       router.back();
       showToast({
+        kind: 'archived',
         message: t('toast.category.archived', { name: categoryName(category, lang) }),
         actionLabel: t('common.undo'),
         onAction: () => undoTo(db, category),
@@ -209,7 +210,7 @@ export default function CategoryEditorScreen() {
             const removed = await deleteCategory(db, category.id);
             invalidate();
             router.back();
-            showToast({ message: t('toast.category.deleted', { name }), actionLabel: t('common.undo'), onAction: () => undoTo(db, removed) });
+            showToast({ kind: 'deleted', message: t('toast.category.deleted', { name }), actionLabel: t('common.undo'), onAction: () => undoTo(db, removed) });
           } catch (e) {
             fail(e);
           }

@@ -12,7 +12,10 @@ import { Card } from '@/components/Card';
 import { CategoryBadge } from '@/components/CategoryBadge';
 import { Icon } from '@/components/Icon';
 import { LegacyOffer } from '@/components/LegacyOffer';
+import { AddFab } from '@/components/AddFab';
 import { LoadError } from '@/components/LoadError';
+import { LoadingCards } from '@/components/LoadingCards';
+import { SearchNoResults } from '@/components/SearchNoResults';
 import { NotificationBell } from '@/components/NotificationBell';
 import { PeriodHeader } from '@/components/PeriodHeader';
 import { SearchPanel } from '@/components/SearchPanel';
@@ -202,6 +205,9 @@ function PhoneHome() {
                   .join(' · ') + (results.length >= SEARCH_LIMIT ? ` · ${t('search.capped', { count: SEARCH_LIMIT })}` : '')}
           </AppText>
         </Animated.View>
+      ) : read === undefined && !error ? (
+        // The first read: a calm card, not a summary of zeros (0.14.1, audit I9).
+        <LoadingCards count={1} height={220} />
       ) : (
         <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(120)}>
           <SummaryCard
@@ -228,7 +234,7 @@ function PhoneHome() {
       </Animated.View>
       {search.active && results && results.length === 0 ? (
         <Card>
-          <AppText tone="muted">{t('search.none')}</AppText>
+          <SearchNoResults search={search} />
         </Card>
       ) : null}
       {!search.active && data && rows.length === 0 ? (
@@ -324,16 +330,7 @@ function PhoneHome() {
         }
       />
 
-      <Animated.View style={[styles.fabSlot, { bottom: spacing.lg }, fab.style]}>
-        <Touchable
-          onPress={() => router.push('/transaction/new')}
-          accessibilityRole="button"
-          accessibilityLabel={t('home.add')}
-          style={({ pressed }) => [styles.fab, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}
-        >
-          <Icon name="add" size={28} color={c.onPrimary} />
-        </Touchable>
-      </Animated.View>
+      <AddFab label={t('home.add')} onPress={() => router.push('/transaction/new')} style={fab.style} />
 
       {actions.sheet}
     </View>
@@ -582,15 +579,5 @@ const makeStyles = (t: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: t.colors.track,
-    },
-    fabSlot: { position: 'absolute', right: spacing.lg },
-    fab: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      backgroundColor: t.colors.primary,
-      alignItems: 'center',
-      justifyContent: 'center',
-      boxShadow: `0px 8px 18px ${t.colors.shadow}`,
     },
   });

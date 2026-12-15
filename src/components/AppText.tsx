@@ -4,7 +4,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, type Theme } from '@/theme/themes';
 
 export type TextVariant = 'display' | 'title' | 'heading' | 'body' | 'label' | 'caption';
-export type TextTone = 'default' | 'muted' | 'accent' | 'accentAlt' | 'success' | 'danger' | 'onPrimary';
+/** No `accentAlt` (0.14.1, audit I12): it was unused and under 4.5:1 as text in the pastel themes. */
+export type TextTone = 'default' | 'muted' | 'accent' | 'success' | 'danger' | 'onPrimary';
 
 interface AppTextProps extends TextProps {
   variant?: TextVariant;
@@ -28,7 +29,6 @@ const toneColor = (theme: Theme, tone: TextTone): string =>
     default: theme.colors.text,
     muted: theme.colors.textMuted,
     accent: theme.colors.accent,
-    accentAlt: theme.colors.accentAlt,
     success: theme.colors.success,
     danger: theme.colors.danger,
     onPrimary: theme.colors.onPrimary,

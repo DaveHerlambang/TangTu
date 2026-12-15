@@ -72,8 +72,8 @@ function findLiterals(name: string, text: string): string[] {
         const scan = (n: ts.Node) => {
           if (isPlainString(n) && hasLetters(n.text)) {
             const parent = n.parent;
-            // `style: 'cancel'` / `style: 'destructive'` are options, not text.
-            const isOption = ts.isPropertyAssignment(parent) && parent.name.getText(source) === 'style';
+            // `style: 'cancel'` / `style: 'destructive'` and a toast's `kind: 'deleted'` (0.14.1) are options, not text.
+            const isOption = ts.isPropertyAssignment(parent) && ['style', 'kind'].includes(parent.name.getText(source));
             if (!isOption) found.push(`${at(n)} ${fn}("${n.text}")`);
           }
           // Don't descend into t('key') / tp('key', n) calls (also translator.t / translator.tp): their argument is a key.

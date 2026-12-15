@@ -176,6 +176,7 @@ export default function WalletEditorScreen() {
       invalidate();
       router.back();
       showToast({
+        kind: 'archived',
         message: t('toast.wallet.archived', { name: walletName(w, translator) }),
         actionLabel: t('common.undo'),
         onAction: async () => {
@@ -202,6 +203,7 @@ export default function WalletEditorScreen() {
             invalidate();
             router.back();
             showToast({
+              kind: 'deleted',
               message: t('toast.wallet.deleted', { name }),
               actionLabel: t('common.undo'),
               onAction: async () => {

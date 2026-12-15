@@ -128,7 +128,7 @@ export default function ShareScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
             <ShareBadge name={share.name} logo={share.logo} size={52} dimmed={isEnded} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <AppText variant="title" numberOfLines={2}>
+              <AppText variant="title" accessibilityRole="header" numberOfLines={2}>
                 {share.name}
               </AppText>
               <AppText variant="caption" tone="muted">
@@ -428,7 +428,7 @@ function PaySheet({
     <BottomSheet visible onClose={onClose}>
       <ScrollView style={{ maxHeight: 620 }} contentContainerStyle={{ gap: spacing.md }} keyboardShouldPersistTaps="handled">
         <View>
-          <AppText variant="title">{t('shares.pay.title', { name: member.name })}</AppText>
+          <AppText variant="title" accessibilityRole="header">{t('shares.pay.title', { name: member.name })}</AppText>
           <AppText variant="caption" tone="muted">
             {share.name}
           </AppText>

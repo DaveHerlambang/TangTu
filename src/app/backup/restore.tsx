@@ -122,7 +122,7 @@ export default function RestoreReviewScreen() {
           <AppText variant="caption" tone="muted">
             {t(fromFile ? 'restore.review.ofFile' : 'restore.review.of')}
           </AppText>
-          <AppText variant="title">{backupWhen(data.backup.exportedAt, translator)}</AppText>
+          <AppText variant="title" accessibilityRole="header">{backupWhen(data.backup.exportedAt, translator)}</AppText>
         </View>
 
         <Card padded={false} style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.xs }}>
@@ -183,7 +183,7 @@ export default function RestoreReviewScreen() {
           accessibilityLabel={t('restore.agree')}
           style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.xs }}
         >
-          <Icon name={agreed ? 'checkbox' : 'square-outline'} size={26} color={agreed ? c.primary : c.outline} />
+          <Icon name={agreed ? 'checkbox' : 'square-outline'} size={26} color={agreed ? c.primaryText : c.outline} />
           <AppText style={{ flex: 1 }}>{t('restore.agree')}</AppText>
         </Touchable>
       </ScrollView>

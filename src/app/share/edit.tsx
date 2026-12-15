@@ -348,6 +348,7 @@ export default function ShareEditorScreen() {
             // Back past the subscription's own screen, which no longer exists.
             router.dismissTo(SHARES_TAB);
             showToast({
+              kind: 'deleted',
               message: t('toast.share.deleted', { name: s.name }),
               actionLabel: t('common.undo'),
               onAction: async () => {
@@ -727,7 +728,7 @@ export default function ShareEditorScreen() {
         <BottomSheet visible onClose={() => setSheet(null)}>
           <View style={{ gap: spacing.md }}>
             <View>
-              <AppText variant="title">{t('shares.edit.day')}</AppText>
+              <AppText variant="title" accessibilityRole="header">{t('shares.edit.day')}</AppText>
               <AppText variant="caption" tone="muted">
                 {t('shares.edit.day.hint')}
               </AppText>

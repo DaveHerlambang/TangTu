@@ -25,6 +25,56 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.14.1',
+    date: '2026-12-15',
+    en: {
+      summary: 'A calmer message at the top, a clearer calendar, and one + button to add.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'The message after you save, delete or archive is now a small capsule at the top with a ring counting down to Undo. Hold it to keep it, push it up to close it.',
+            'Patungan and Bills now have the same round + button as Home, at the bottom right.',
+            'Home, Charts, Patungan and Bills show soft placeholders while they load, and Patungan and Bills refresh when you pull down.',
+            'A search with no results offers to search all time or every category.',
+            'A sheet closes when you drag its handle down.',
+            'Text fields, buttons and small chips are easier to see and to tap, and larger text no longer cuts button labels.',
+            'Screen readers: titles are announced as headings and a transaction offers Again, Edit and Delete as actions.',
+          ],
+        },
+        {
+          heading: 'fixed',
+          items: [
+            'The bill calendar shows every day as its own square, so the days no longer run together, and the logos are bigger.',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Pesan yang lebih tenang di atas, kalender yang lebih jelas, dan satu tombol + untuk menambah.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'Pesan setelah kamu menyimpan, menghapus atau mengarsipkan kini berupa kapsul kecil di atas dengan cincin hitung mundur untuk Batalkan. Tahan untuk menyimpannya, dorong ke atas untuk menutup.',
+            'Patungan dan Tagihan kini punya tombol + bulat yang sama dengan Beranda, di kanan bawah.',
+            'Beranda, Grafik, Patungan dan Tagihan menampilkan placeholder lembut saat memuat, dan Patungan serta Tagihan menyegarkan saat ditarik ke bawah.',
+            'Pencarian tanpa hasil menawarkan cari di semua waktu atau semua kategori.',
+            'Lembar tertutup saat gagangnya diseret ke bawah.',
+            'Kolom teks, tombol dan chip kecil lebih mudah dilihat dan diketuk, dan teks besar tidak lagi memotong tulisan tombol.',
+            'Pembaca layar: judul dibacakan sebagai heading dan sebuah transaksi menawarkan Lagi, Ubah dan Hapus sebagai aksi.',
+          ],
+        },
+        {
+          heading: 'fixed',
+          items: [
+            'Kalender tagihan menampilkan setiap hari sebagai kotak sendiri, jadi hari-harinya tidak lagi menyatu, dan logonya lebih besar.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.14.0',
     date: '2026-12-15',
     en: {

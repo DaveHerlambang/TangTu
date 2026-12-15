@@ -66,7 +66,7 @@ export function DayStrip({ anchor, marked, onPick }: DayStripProps) {
               gap: 2,
               backgroundColor: selected ? c.primary : pressed ? c.track : 'transparent',
               borderWidth: isToday && !selected ? 1.5 : 0,
-              borderColor: c.primary,
+              borderColor: c.primaryText,
             })}
           >
             <AppText variant="caption" tone={selected ? 'onPrimary' : 'muted'}>
@@ -80,7 +80,7 @@ export function DayStrip({ anchor, marked, onPick }: DayStripProps) {
                 width: 5,
                 height: 5,
                 borderRadius: 3,
-                backgroundColor: !dot ? 'transparent' : selected ? c.onPrimary : c.primary,
+                backgroundColor: !dot ? 'transparent' : selected ? c.onPrimary : c.primaryText,
               }}
             />
           </Touchable>

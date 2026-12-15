@@ -32,7 +32,8 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: c.primaryText,
         tabBarInactiveTintColor: c.textMuted,
-        tabBarLabelStyle: { fontFamily: fonts.bold, fontSize: 11 },
+        // 12, the spec's smallest text (0.14.1, audit T4; it was 11).
+        tabBarLabelStyle: { fontFamily: fonts.bold, fontSize: 12 },
         tabBarStyle: wide
           ? { width: 88, backgroundColor: c.surface, borderRightColor: c.border, borderTopWidth: 0 }
           : // The web's bottom bar is 56 high plus the safe area (0.6.4). At React Navigation's 49 each tab (5 px padding

@@ -1,7 +1,12 @@
 import { create } from 'zustand';
 
+/** Picks the icon before the message (0.14.1): done (a tick), deleted (a bin), archived (a box). */
+export type ToastKind = 'done' | 'deleted' | 'archived';
+
 export interface ToastInput {
   message: string;
+  /** Defaults to `done`. */
+  kind?: ToastKind;
   /** e.g. "Undo" or "Open". */
   actionLabel?: string;
   onAction?: () => void | Promise<void>;

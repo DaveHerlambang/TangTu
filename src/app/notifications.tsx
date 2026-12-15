@@ -83,11 +83,11 @@ export default function NotificationsScreen() {
             <Touchable
               onPress={() => open(item)}
               accessibilityRole="button"
-              accessibilityLabel={`${title}. ${body.split('\n')[0]}`}
+              accessibilityLabel={[isNew(item) ? t('notifications.new') : null, title, body.split('\n')[0]].filter(Boolean).join('. ')}
               style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }] })}
             >
               <Card
-                style={{ flexDirection: 'row', gap: spacing.md, padding: spacing.md, borderWidth: isNew(item) ? 1.5 : 0, borderColor: c.primary }}
+                style={{ flexDirection: 'row', gap: spacing.md, padding: spacing.md, borderWidth: isNew(item) ? 1.5 : 0, borderColor: c.primaryText }}
               >
                 <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: c.track }}>
                   <Icon name={ICONS[item.kind]} size={19} color={c.text} />
@@ -170,7 +170,9 @@ function DetailSheet({ item, onClose }: { item: Activity; onClose: () => void })
             <Icon name={ICONS[item.kind]} size={20} color={c.text} />
           </View>
           <View style={{ flex: 1 }}>
-            <AppText variant="title">{title}</AppText>
+            <AppText variant="title" accessibilityRole="header">
+              {title}
+            </AppText>
             <AppText variant="caption" tone="muted">
               {formatActivityTime(item.created_at, lang)}
             </AppText>

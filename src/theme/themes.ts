@@ -46,7 +46,7 @@ const LIGHT_TINTS: Record<TintKey, Tint> = {
 };
 
 /** Shared by the dark themes: Dark, Pitch Black. */
-const DARK_TINTS: Record<TintKey, Tint> = {
+export const DARK_TINTS: Record<TintKey, Tint> = {
   rose: { fill: '#4A2B3B', ink: '#F7A1C0' },
   peach: { fill: '#4A3326', ink: '#FFB38A' },
   amber: { fill: '#463C22', ink: '#F2CC6B' },
@@ -82,7 +82,10 @@ export interface Theme {
     primaryText: string;
     /** Outlines of controls you can press, and the unselected bars of a chart (≥ 3:1). */
     outline: string;
-    /** The action ("Undo") on the toast, which sits on a `text`-coloured pill (≥ 4.5:1). */
+    /**
+     * The action ("Undo") and its time ring on the toast (≥ 4.5:1), a dark capsule in every theme (0.14.1): `text` in
+     * the light themes, `track` in the dark ones.
+     */
     toastAction: string;
     success: string;
     danger: string;
@@ -213,7 +216,7 @@ export const themes: Record<ThemeName, Theme> = {
       onPrimary: '#1A1B26',
       primaryText: '#BB9AF7',
       outline: '#6D7399',
-      toastAction: '#1A1B26',
+      toastAction: '#BB9AF7',
       success: '#9ECE6A',
       danger: '#F7768E',
       track: '#2F3450',
@@ -239,7 +242,7 @@ export const themes: Record<ThemeName, Theme> = {
       onPrimary: '#1A1405',
       primaryText: '#E8C27A',
       outline: '#6B6B6B',
-      toastAction: '#5C4300',
+      toastAction: '#E8C27A',
       success: '#8FD6A8',
       danger: '#F28B82',
       track: '#1F1F1F',
@@ -251,6 +254,18 @@ export const themes: Record<ThemeName, Theme> = {
 };
 
 /** The order in Settings (owner, 0.4.0): Light, Dark, Cherry Blossom, Pitch Black, then Matcha and Iced Latte. */
+/**
+ * The toast's capsule (0.14.1): dark in every theme. The light themes invert (`text` as the fill), the dark ones use a
+ * raised grey (`track`) so it never glares on a black screen. The action and its ring are `toastAction`.
+ */
+export function toastColors(theme: Theme): { fill: string; ink: string } {
+  const c = theme.colors;
+  return theme.isDark ? { fill: c.track, ink: c.text } : { fill: c.text, ink: c.background };
+}
+
+/** The icon before a toast's message, in the dark themes' tint inks: they read on the capsule in every theme. */
+export const TOAST_ICON_COLORS = { done: DARK_TINTS.mint.ink, muted: DARK_TINTS.slate.ink } as const;
+
 export const THEME_ORDER: readonly ThemeName[] = ['light', 'dark', 'sakura', 'black', 'matcha', 'latte'];
 
 /** Nunito: rounded, friendly sans. Android ignores fontWeight for custom fonts, so each weight is its own family. */

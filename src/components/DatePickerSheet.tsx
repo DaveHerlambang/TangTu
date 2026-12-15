@@ -28,7 +28,7 @@ export function DatePickerSheet({ value, title, onPick, onClose }: DatePickerShe
   return (
     <BottomSheet visible onClose={onClose}>
       <View style={{ gap: spacing.lg }}>
-        <AppText variant="title">{title ?? t('calendar.goToDate')}</AppText>
+        <AppText variant="title" accessibilityRole="header">{title ?? t('calendar.goToDate')}</AppText>
         <CalendarGrid
           from={value}
           onPick={onPick}

@@ -30,7 +30,7 @@ export function StartDaySheet({ value, onPick, onClose }: { value: number; onPic
     <BottomSheet visible onClose={onClose}>
       <View style={{ gap: spacing.md }}>
         <View>
-          <AppText variant="title">{t('settings.startDay')}</AppText>
+          <AppText variant="title" accessibilityRole="header">{t('settings.startDay')}</AppText>
           <AppText variant="caption" tone="muted">
             {t('settings.startDay.sheetHint')}
           </AppText>

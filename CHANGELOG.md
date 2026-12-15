@@ -5,6 +5,39 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.14.1 — 2026-12-15
+
+**CHANGED**
+- A new toast (the owner's option B of three designs, "Pulau ringkas"): a small dark capsule at the top centre that
+  hugs its content, with an icon (done, deleted, archived), the message and **Undo** with a ring that shows the time
+  left. Hold it to stop the clock, push it up to close it. Calm in Pitch Black (a raised grey, no light pill).
+- With a screen reader on, a toast with Undo stays until it is closed (it used to go after 5 s).
+- Text fields show their edge (`outline`, it was nearly invisible) and focus, radio buttons, checkboxes, today's ring
+  and the bell's "new" line use `primaryText`: the pastel `primary` was under 3:1 in Cherry Blossom, Matcha and
+  Iced Latte (audit I1, I2).
+- Buttons grow with large text instead of cutting the label; small buttons and the quick-amount chips are 44 to the
+  finger (I3, I4). The date leaf's month is 12 px in ordinary letters (was 9 px capitals); tab labels are 12 (I5, T4).
+- While a screen loads for the first time, Home, Charts, Patungan and Tagihan show calm placeholder cards instead of
+  an empty screen or zeros (I9).
+- A search with no results offers "Search all time" and "Every category" (I14).
+- Pull to refresh on Patungan and Tagihan (I15).
+- One "add" button: Patungan and Tagihan get Home's round **+** at the bottom right (hides on scroll) in place of the
+  small "New" button at the top right (I10).
+- A sheet's handle now drags down to close it (I8).
+- Screen readers: titles and section names are headings, a transaction row offers Again / Edit / Delete as actions,
+  and a new bell message says "New" (I6, I13, I1).
+
+**FIXED**
+- Bill calendar: every day is a soft **square** tile, so the days no longer run together (the grid wasn't visible,
+  notably on an iPhone, and tall tiles looked bad); today is its number in gold, bold (no pill), so the logo gets
+  the room and sizes to the tile; the selected day is a step darker with its ring.
+
+**UNDER THE HOOD**
+- `toastColors()` and `TOAST_ICON_COLORS` in `themes.ts`, shared by `ToastHost` and the contrast test; `toastAction`
+  for Dark and Pitch Black is now their `primaryText`; `showToast({ kind })`; the literal check skips `kind`.
+- New `AddFab`, `LoadingCards`, `SearchNoResults`, `useRefreshControl`; `Button` heights are minimums. Removed unused
+  `SwipeToDelete`, `ProgressRing` and the `accentAlt` text tone (I12).
+
 ## 0.14.0 — 2026-12-15
 
 A bill calendar: every bill of the period on a calendar, paid as an expense in one tap, and "left" counting the ones

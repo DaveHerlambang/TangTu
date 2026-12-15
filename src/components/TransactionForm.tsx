@@ -474,6 +474,7 @@ export function TransactionForm({
             router.back();
             invalidate();
             showToast({
+              kind: 'deleted',
               message: t('toast.move.deleted'),
               actionLabel: t('common.undo'),
               onAction: async () => {
@@ -564,6 +565,7 @@ export function TransactionForm({
               router.back();
               invalidate();
               showToast({
+                kind: 'deleted',
                 message: t('toast.tx.deleted'),
                 actionLabel: t('common.undo'),
                 onAction: async () => {
@@ -591,11 +593,7 @@ export function TransactionForm({
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <KeyboardAwareScrollView
-        ref={scrollRef}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
-      >
+      <KeyboardAwareScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         {/* 1. What kind: decides the amount's colour and which categories show. Move (0.7.0) only with two
             wallets or more, and not while editing a transaction (a move has its own editor). */}
         {editMoveId === null ? (
@@ -1093,9 +1091,10 @@ function DateLeaf({ day, label, onPress }: { day: Date; label: string; onPress: 
         backgroundColor: pressed ? c.track : c.surface,
       })}
     >
-      <View style={{ height: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primary }}>
-        <AppText variant="caption" style={{ fontSize: 9, lineHeight: 11, letterSpacing: 0.6, color: c.onPrimary }}>
-          {MONTHS_SHORT[lang][day.getMonth()].toUpperCase()}
+      {/* The month at the spec's smallest size, in ordinary letters (0.14.1, audit I5/T4: it was 9 px capitals). */}
+      <View style={{ height: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primary }}>
+        <AppText variant="caption" maxFontSizeMultiplier={1} style={{ fontSize: 12, lineHeight: 15, color: c.onPrimary }}>
+          {MONTHS_SHORT[lang][day.getMonth()]}
         </AppText>
       </View>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>

@@ -77,7 +77,7 @@ export function ChoiceSheet<K extends string>({
     <BottomSheet visible onClose={onClose}>
       <View style={{ gap: spacing.sm }}>
         <View style={{ marginBottom: spacing.xs }}>
-          <AppText variant="title">{title}</AppText>
+          <AppText variant="title" accessibilityRole="header">{title}</AppText>
           {hint ? (
             <AppText variant="caption" tone="muted">
               {hint}

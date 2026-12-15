@@ -18,7 +18,10 @@ interface ButtonProps extends Omit<TouchableProps, 'style' | 'children'> {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Fixed button heights — exported so layouts that sit around a button (e.g. a bar above the keyboard) can be exact. */
+/**
+ * Button heights at the normal text size — exported so layouts that sit around a button (e.g. a bar above the keyboard)
+ * can be exact. They are minimums (0.14.1, audit I3, §6.5): with large text a label wraps and the button grows.
+ */
 export const BUTTON_HEIGHT: Record<ButtonSize, number> = { md: 48, sm: 36 };
 const HEIGHT = BUTTON_HEIGHT;
 
@@ -46,6 +49,8 @@ export function Button({
 
   return (
     <Touchable
+      // A small button is 36 high; the slop makes its target 44 (0.14.1, audit I4). A caller's own hitSlop wins.
+      hitSlop={size === 'sm' ? { top: 4, bottom: 4 } : undefined}
       {...rest}
       disabled={isDisabled}
       accessibilityRole="button"
@@ -54,7 +59,8 @@ export function Button({
       accessibilityState={{ disabled: !!isDisabled, busy: loading }}
       style={({ pressed }) => [
         {
-          height: HEIGHT[size],
+          minHeight: HEIGHT[size],
+          paddingVertical: spacing.xs + 2,
           backgroundColor: bg,
           borderRadius: radius.pill,
           paddingHorizontal: size === 'md' ? spacing.xl : spacing.lg,
@@ -72,7 +78,7 @@ export function Button({
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           {icon ? <Icon name={icon} size={size === 'md' ? 18 : 16} color={fg} /> : null}
-          <AppText variant={size === 'md' ? 'heading' : 'label'} style={{ color: fg }}>
+          <AppText variant={size === 'md' ? 'heading' : 'label'} style={{ color: fg, textAlign: 'center', flexShrink: 1 }}>
             {label}
           </AppText>
         </View>

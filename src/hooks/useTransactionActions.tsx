@@ -6,7 +6,7 @@ import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { CategoryBadge } from '@/components/CategoryBadge';
-import { SwipeActions } from '@/components/SwipeActions';
+import { SwipeActions, type SwipeAction } from '@/components/SwipeActions';
 import { TransactionRow } from '@/components/TransactionRow';
 import { createTransaction, deleteTransaction, putTransaction } from '@/db/transactionsRepository';
 import { useDb } from '@/hooks/useDbQuery';
@@ -82,6 +82,7 @@ export function useTransactionActions() {
             const removed = await deleteTransaction(db, r.id);
             invalidate();
             showToast({
+              kind: 'deleted',
               message: t('toast.tx.deleted'),
               actionLabel: t('common.undo'),
               onAction: async () => {
@@ -100,27 +101,34 @@ export function useTransactionActions() {
   const edit = (r: TransactionWithCategory) => router.push({ pathname: '/transaction/[id]', params: { id: String(r.id) } });
 
   /** `walletLabel`: the wallet's name, for lists of every wallet (0.7.0). */
-  const renderItem = (item: TransactionWithCategory, walletLabel?: string) => (
-    <View style={{ marginBottom: spacing.sm }}>
-      <SwipeActions
-        actions={[
-          { key: 'again', label: t('common.again'), icon: 'repeat', color: c.track, contentColor: c.text, onPress: () => void again(item) },
-          { key: 'edit', label: t('common.edit'), icon: 'create-outline', color: c.primary, contentColor: c.onPrimary, onPress: () => edit(item) },
-          {
-            key: 'delete',
-            label: t('common.delete'),
-            icon: 'trash-outline',
-            color: c.danger,
-            // `surface` reads on `danger` in every theme (white doesn't on Dark's pink).
-            contentColor: c.surface,
-            onPress: () => confirmDelete(item),
-          },
-        ]}
-      >
-        <TransactionRow item={item} onPress={() => edit(item)} onLongPress={() => setActionsFor(item)} walletLabel={walletLabel} />
-      </SwipeActions>
-    </View>
-  );
+  const renderItem = (item: TransactionWithCategory, walletLabel?: string) => {
+    const actions: SwipeAction[] = [
+      { key: 'again', label: t('common.again'), icon: 'repeat', color: c.track, contentColor: c.text, onPress: () => void again(item) },
+      { key: 'edit', label: t('common.edit'), icon: 'create-outline', color: c.primary, contentColor: c.onPrimary, onPress: () => edit(item) },
+      {
+        key: 'delete',
+        label: t('common.delete'),
+        icon: 'trash-outline',
+        color: c.danger,
+        // `surface` reads on `danger` in every theme (white doesn't on Dark's pink).
+        contentColor: c.surface,
+        onPress: () => confirmDelete(item),
+      },
+    ];
+    return (
+      <View style={{ marginBottom: spacing.sm }}>
+        <SwipeActions actions={actions}>
+          <TransactionRow
+            item={item}
+            onPress={() => edit(item)}
+            onLongPress={() => setActionsFor(item)}
+            walletLabel={walletLabel}
+            actions={actions}
+          />
+        </SwipeActions>
+      </View>
+    );
+  };
 
   const sheet = actionsFor ? (
     <BottomSheet visible onClose={() => setActionsFor(null)}>

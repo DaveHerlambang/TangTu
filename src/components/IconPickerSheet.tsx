@@ -53,7 +53,7 @@ export function IconPickerSheet({ value, tint, onPick, onClose }: IconPickerShee
   return (
     <BottomSheet visible onClose={onClose}>
       <View style={{ gap: spacing.md }}>
-        <AppText variant="title">{t('icons.title')}</AppText>
+        <AppText variant="title" accessibilityRole="header">{t('icons.title')}</AppText>
         <TextField
           value={query}
           onChangeText={setQuery}

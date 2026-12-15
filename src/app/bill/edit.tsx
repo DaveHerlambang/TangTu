@@ -257,6 +257,7 @@ export default function BillEditorScreen() {
             invalidate();
             router.dismissTo(BILLS_TAB);
             showToast({
+              kind: 'deleted',
               message: t('toast.bill.deleted', { name: b.name }),
               actionLabel: t('common.undo'),
               onAction: async () => {

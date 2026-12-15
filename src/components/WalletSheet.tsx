@@ -83,7 +83,7 @@ export function WalletSheet({ title, wallets, balances, selected, onPick, onClos
   return (
     <BottomSheet visible onClose={onClose}>
       <View style={{ gap: spacing.sm }}>
-        <AppText variant="title" style={{ marginBottom: spacing.xs }}>
+        <AppText variant="title" accessibilityRole="header" style={{ marginBottom: spacing.xs }}>
           {title}
         </AppText>
         <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 2 }} accessibilityRole="radiogroup">

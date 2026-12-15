@@ -92,7 +92,7 @@ Copy-Item "$T\src\theme\*" "$K\src\theme\"
 ```
 | Copy as-is | Files |
 |---|---|
-| Components | `Touchable`, `AppText`, `Icon`, `Card`, `Button`, `TextField`, `CurrencyField`, `FormField`, `SegmentedControl`, `BottomSheet`, `PopoverMenu`, `SwipeActions`, `SwipeToDelete`, `ToastHost`, `MonthSwitcher`, `MonthPickerSheet`, `DatePickerSheet`, `CalendarGrid`, `DayStrip`, `ProgressRing`, `ProgressBar`, `SortableList`, `SortableGrid`, `ThemeSwatch`, `ThemedSplash`, `AmountText`, `AmountsToggle`, `NotificationBell`, `ShareBadge` (0.11.0), `DevToolsGear` (all in `src/components/`, `.tsx`) |
+| Components | `Touchable`, `AppText`, `Icon`, `Card`, `Button`, `TextField`, `CurrencyField`, `FormField`, `SegmentedControl`, `BottomSheet`, `PopoverMenu`, `SwipeActions`, `ToastHost`, `MonthSwitcher`, `MonthPickerSheet`, `DatePickerSheet`, `CalendarGrid`, `DayStrip`, `ProgressBar`, `LoadingCards` (0.14.1), `SortableList`, `SortableGrid`, `ThemeSwatch`, `ThemedSplash`, `AmountText`, `AmountsToggle`, `NotificationBell`, `ShareBadge` (0.11.0), `DevToolsGear` (all in `src/components/`, `.tsx`) |
 | Hooks | `src/hooks/useDbQuery.ts`, `useHideOnScroll.ts`, `useNow.ts`, `useAmounts.ts` |
 | Utils / store | `src/utils/format.ts`, `haptics.ts`, `sanitizePrefs.ts`; `src/store/useAppStore.ts`, `useToastStore.ts`; `src/db/errors.ts` |
 
@@ -501,10 +501,10 @@ logo's top right when a day has more), then asked for the day number **top left*
 - **The tab** (`(tabs)/bills`, third, between Patungan and Charts; on wide web the third rail item, a centred
   column): the period header shared with Home and Charts (§8.5); a card "Rp 2.472.000 not paid yet, of Rp 5.210.000"
   with a bar of what's paid ("All paid: …" when done, "Nothing due this month" when none); the **calendar** — the
-  period's days in Monday-first weeks, each with its number top left (today in a small pill that hugs the number), the
+  period's days in Monday-first weeks, each with its number top left (today in `primaryText`, bold; 0.14.1, owner: no pill, so the logo gets the room), the
   logo of its first bill (unpaid first) under it in a row of its own, so the two never touch, and "+N" at the logo's
-  top right when more are due, a small dot when one is late, dimmed when all that day is paid, the selected day a
-  soft tile with a ring (owner, after the first build: the big today circle ran into the logo). Under it the selected day (today, else the period's first due day)
+  top right when more are due, a small dot when one is late, dimmed when all that day is paid, every day a soft
+  square tile so the grid reads (0.14.1, owner: no grid, then tall tiles, looked bad; the logo takes what the tile leaves under the number, 16–28), the selected day a step darker with a ring (owner, after the first build: the big today circle ran into the logo). Under it the selected day (today, else the period's first due day)
   as cards: badge, name, "Due today" / "Due tomorrow" / "Due 20 Dec" / "Not paid yet, due 1 Dec" / "Paid 2 Dec"
   (calm, never red), the amount, and **Pay** + **Edit**, or **See the transaction** once paid. A day with nothing:
   "Nothing due on this day." with "Add a bill" (that day as the first due date). Then **All bills**: each with "Monthly
@@ -682,7 +682,7 @@ TracKar's three:
 | `onPrimary` | `#3E1A2C` | `#FFFFFF` | `#1A1B26` |
 | `primaryText` (brand-coloured text/icons) | `#A94273` | `#2F62D6` | `#BB9AF7` |
 | `outline` (outlines of pressable controls) | `#B87894` | `#8E94A3` | `#6D7399` |
-| `toastAction` | `#F6B8CD` | `#8FB0FF` | `#1A1B26` |
+| `toastAction` (0.14.1: Dark was `#1A1B26`) | `#F6B8CD` | `#8FB0FF` | `#BB9AF7` |
 | `success` (income) | `#357A4B` | `#167A4F` | `#9ECE6A` |
 | `danger` (destructive only) | `#C33F55` | `#C8343A` | `#F7768E` |
 | `track` | `#F8E6EE` | `#F0F1F4` | `#2F3450` |
@@ -704,7 +704,7 @@ TangTu's own (0.4.0, owner-approved; light themes use the light tints, Pitch Bla
 | `onPrimary` | `#22300D` | `#2E1E12` | `#1A1405` |
 | `primaryText` | `#4A651C` | `#8A5232` | `#E8C27A` |
 | `outline` | `#6A7C56` | `#94806F` | `#6B6B6B` |
-| `toastAction` | `#C9E39A` | `#E8C9A6` | `#5C4300` |
+| `toastAction` (0.14.1: Pitch Black was `#5C4300`) | `#C9E39A` | `#E8C9A6` | `#E8C27A` |
 | `success` (income) | `#1C6B58` | `#336B3F` | `#8FD6A8` |
 | `danger` (destructive only) | `#A8372C` | `#A33F33` | `#F28B82` |
 | `track` | `#DEE8D0` | `#F0E7DC` | `#1F1F1F` |
@@ -739,8 +739,13 @@ font size up to **1.3×**; text boxes use `minHeight`, never `height`; big numbe
 - `radius = { sm: 10, md: 14, lg: 20, pill: 999 }`; `spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 }`.
 - Card = `surface`, radius `lg`, padding 14, theme shadow. Touch targets ≥ 44 pt (`hitSlop`).
 - Components behave exactly as in TracKar: Button pill 48/36; SegmentedControl (track + raised thumb);
-  BottomSheet (260 ms ease-out, shared-value transform, inputs focus `onOpened`); ToastHost (top, inverse
-  colours, 5 s, one at a time, optional action); SwipeActions (84 pt buttons); FAB 56 pt that **hides on
+  BottomSheet (260 ms ease-out, shared-value transform, inputs focus `onOpened`; since 0.14.1 its handle (`outline`)
+  drags down to close); ToastHost (0.14.1, owner's option B "Pulau ringkas": a
+  dark capsule at the top centre that hugs its content, `text` as the fill in light themes and `track` with a `border` hairline
+  in dark ones; an icon by kind (done: tick in the mint ink, deleted: bin, archived: box, both slate ink), the message on at
+  most 2 lines, then the action in `toastAction` with a ring that runs down the 5 s; holding it stops the clock, pushing
+  it up closes it, tapping the message closes it; with a screen reader on, a toast with an action stays until closed;
+  one at a time, at most 560 wide); SwipeActions (84 pt buttons); FAB 56 pt that **hides on
   scroll down** and returns on scroll up; MonthSwitcher `‹ October 2026 ›`; ThemedSplash (spring in, hold
   1.1 s, fade 320 ms).
 - Haptics: **tick** for small changes (category pick, number-pad keys, eye), **success** on save.
@@ -942,7 +947,9 @@ exception to "Ionicons only", accepted by the owner with these mitigations:
 1. **Undo toast** after every immediate action.
 2. **Confirm, then Undo** for deletes.
 3. **Swipe left** → actions; **long-press** → same actions in a sheet.
-4. **FAB hides on scroll.**
+4. **FAB hides on scroll.** One "add" button for the tabs that list things (0.14.1, audit I10): the round 56 `+`
+   at the bottom right (`AddFab`) on Home, Patungan and Tagihan, shown once there is something listed (an empty screen
+   has its own big button). Dompet and Kategori keep their wide "Add" button under the list.
 5. **Period switcher** wherever numbers appear; Home and Charts share the chosen period.
 6. **Hidden amounts (the eye)** — TracKar's `AmountText`/`AmountsToggle`: Home summary shows
    `Rp •.•••.•••` (one dot per digit) until the eye pill is tapped; memory only, hidden again on app start,
@@ -985,7 +992,14 @@ exception to "Ionicons only", accepted by the owner with these mitigations:
      the category as it is now (archived too), else its template's look. What's new opens its own page as
      before. Built by `activityDetail` (pure, tested) and drawn by `ActivityDetailView`.
    - Not in the bell, on purpose (§5): budget alerts, streaks, "you haven't logged today", backup reminders.
-8. **Pull to refresh** on lists.
+8. **Pull to refresh** on lists: Home, Patungan and Tagihan (the last two since 0.14.1).
+9. **Loading** (0.14.1): until a screen's first read arrives it shows plain cards with two `track` bars
+   (`LoadingCards`, no shimmer), never an empty screen or a summary of zeros. Later reads keep what is shown.
+10. **A search that finds nothing** says so and offers the next step when a filter narrows it: "Search all
+    time", "Every category" (0.14.1).
+11. **Screen readers** (0.14.1): screen, sheet and section titles are headings; a transaction row offers Again,
+    Edit and Delete as its actions (the swipe can't be done with VoiceOver or TalkBack); an unread bell
+    message starts with "New".
 
 ---
 

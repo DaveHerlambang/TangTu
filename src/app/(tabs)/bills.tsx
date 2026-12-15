@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddFab, FAB_CLEARANCE } from '@/components/AddFab';
 import { AppText } from '@/components/AppText';
 import { BillCalendar } from '@/components/BillCalendar';
 import { BillPaySheet } from '@/components/BillPaySheet';
@@ -10,6 +11,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Icon } from '@/components/Icon';
 import { LoadError } from '@/components/LoadError';
+import { LoadingCards } from '@/components/LoadingCards';
 import { PeriodHeader } from '@/components/PeriodHeader';
 import { ProgressBar } from '@/components/ProgressBar';
 import { ShareBadge } from '@/components/ShareBadge';
@@ -20,6 +22,8 @@ import type { Db } from '@/db/db';
 import { DomainError } from '@/db/errors';
 import { usePeriodSettings, useSelectedPeriod } from '@/hooks/usePeriodSettings';
 import { useDbQuery } from '@/hooks/useDbQuery';
+import { useHideOnScroll } from '@/hooks/useHideOnScroll';
+import { useRefreshControl } from '@/hooks/useRefreshControl';
 import { useT } from '@/i18n';
 import { formatDayMonth, formatDayMonthYear, formatWeekdayDayMonth } from '@/i18n/dates';
 import { showAlert } from '@/store/useDialogStore';
@@ -54,6 +58,8 @@ export default function BillsScreen() {
     [from, to],
   );
   const { data, error, reload, db } = useDbQuery(load);
+  const refresh = useRefreshControl(reload);
+  const fab = useHideOnScroll();
   // "Today" moves on with every read (focus, a write).
   const today = useMemo(() => (data ? localDayKey(new Date()) : localDayKey(new Date())), [data]);
   const dues = useMemo(() => (data ? duesBetween(data.bills, data.payments, from, to, today) : []), [data, from, to, today]);
@@ -61,12 +67,7 @@ export default function BillsScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const [paying, setPaying] = useState<Due | null>(null);
 
-  const selected =
-    picked !== null && picked >= from && picked <= to
-      ? picked
-      : today >= from && today <= to
-        ? today
-        : (dues[0]?.day ?? from);
+  const selected = picked !== null && picked >= from && picked <= to ? picked : today >= from && today <= to ? today : (dues[0]?.day ?? from);
   const dayDues = dues.filter((d) => d.day === selected);
   const active = (data?.bills ?? []).filter((b) => b.ended_at === null);
   const ended = (data?.bills ?? []).filter((b) => b.ended_at !== null);
@@ -75,7 +76,9 @@ export default function BillsScreen() {
 
   const create = (day?: string) => router.push({ pathname: '/bill/edit', params: day ? { day } : {} });
   const edit = (bill: Bill) =>
-    bill.share_id ? router.push({ pathname: '/share/[id]', params: { id: bill.share_id } }) : router.push({ pathname: '/bill/edit', params: { id: bill.id } });
+    bill.share_id
+      ? router.push({ pathname: '/share/[id]', params: { id: bill.share_id } })
+      : router.push({ pathname: '/bill/edit', params: { id: bill.id } });
   const fail = (e: unknown) => {
     const { title, message } = errorAlert(e, translator);
     showAlert(title, message);
@@ -195,15 +198,15 @@ export default function BillsScreen() {
   const hasBills = (data?.bills.length ?? 0) > 0;
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView
-        style={{ flex: 1, backgroundColor: c.background }}
-        contentContainerStyle={{ padding: spacing.lg, paddingTop: insets.top + spacing.md, paddingBottom: spacing.xl, gap: spacing.md }}
+        refreshControl={refresh}
+        onScroll={fab.onScroll}
+        scrollEventThrottle={fab.scrollEventThrottle}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ padding: spacing.lg, paddingTop: insets.top + spacing.md, paddingBottom: FAB_CLEARANCE, gap: spacing.md }}
       >
-        <PeriodHeader
-          caption={t('bills.caption', { period: word })}
-          right={hasBills ? <Button label={t('bills.new')} icon="add" size="sm" onPress={() => create(selected)} /> : null}
-        />
+        <PeriodHeader caption={t('bills.caption', { period: word })} />
 
         {notReady ? (
           <Card>
@@ -211,6 +214,8 @@ export default function BillsScreen() {
           </Card>
         ) : error ? (
           <LoadError onRetry={() => void reload()} />
+        ) : data === undefined ? (
+          <LoadingCards count={2} height={160} />
         ) : null}
 
         {data && !hasBills ? (
@@ -243,7 +248,7 @@ export default function BillsScreen() {
               {totals.total > 0 ? <ProgressBar value={totals.paid} total={totals.total} color={c.primary} height={6} /> : null}
             </Card>
 
-            <Card style={{ paddingHorizontal: spacing.sm }}>
+            <Card style={{ paddingHorizontal: spacing.xs + 2 }}>
               <BillCalendar from={from} to={to} dues={dues} today={today} selected={selected} onSelect={setPicked} />
             </Card>
 
@@ -275,9 +280,11 @@ export default function BillsScreen() {
         ) : null}
       </ScrollView>
 
+      {hasBills ? <AddFab label={t('bills.empty.action')} onPress={() => create(selected)} style={fab.style} /> : null}
+
       {paying && data ? (
         <BillPaySheet bill={paying.bill} due={paying.day} categories={data.categories} onClose={() => setPaying(null)} onFail={fail} db={db} />
       ) : null}
-    </>
+    </View>
   );
 }

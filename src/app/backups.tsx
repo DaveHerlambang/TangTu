@@ -85,6 +85,7 @@ export default function BackupsScreen() {
         const row = await deleteSavedBackup(db, b.id);
         await reload();
         showToast({
+          kind: 'deleted',
           message: t('toast.backup.deleted'),
           actionLabel: t('common.undo'),
           onAction: async () => {
@@ -175,7 +176,7 @@ export default function BackupsScreen() {
                   padding: spacing.md,
                   borderRadius: radius.md,
                   borderWidth: 1.5,
-                  borderColor: on ? c.primary : c.surface,
+                  borderColor: on ? c.primaryText : c.surface,
                   backgroundColor: pressed ? c.track : c.surface,
                 })}
               >
@@ -185,12 +186,12 @@ export default function BackupsScreen() {
                     height: 22,
                     borderRadius: 11,
                     borderWidth: 2,
-                    borderColor: on ? c.primary : c.outline,
+                    borderColor: on ? c.primaryText : c.outline,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  {on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.primary }} /> : null}
+                  {on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.primaryText }} /> : null}
                 </View>
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <AppText variant="label">{when}</AppText>
@@ -272,7 +273,7 @@ export default function BackupsScreen() {
 
       <BottomSheet visible={fileSheet} onClose={() => setFileSheet(false)}>
         <View style={{ gap: spacing.sm }}>
-          <AppText variant="title" style={{ marginBottom: spacing.xs }}>
+          <AppText variant="title" accessibilityRole="header" style={{ marginBottom: spacing.xs }}>
             {t('backups.useFile')}
           </AppText>
           <SheetRow icon="download-outline" label={t('backups.file.restore')} detail={t('backups.file.restore.detail')} onPress={restoreFromFile} />
@@ -341,7 +342,7 @@ function BackupConfirmSheet({
   return (
     <BottomSheet visible={ready !== null} onClose={onClose}>
       <View style={{ gap: spacing.md }}>
-        <AppText variant="title">{t('backups.confirm.title')}</AppText>
+        <AppText variant="title" accessibilityRole="header">{t('backups.confirm.title')}</AppText>
         <AppText tone="muted">{t('backups.confirm.body')}</AppText>
         <View style={{ gap: spacing.sm }}>
           {items.map((it) => (

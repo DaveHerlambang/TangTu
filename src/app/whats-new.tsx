@@ -61,7 +61,7 @@ export default function WhatsNewScreen() {
           style={({ pressed }) => ({ flex: 1, alignItems: 'center', opacity: pressed ? 0.6 : 1 })}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <AppText variant="title">{t('whatsNew.version', { version: release.version })}</AppText>
+            <AppText variant="title" accessibilityRole="header">{t('whatsNew.version', { version: release.version })}</AppText>
             <Icon name="chevron-down" size={16} color={c.text} />
           </View>
           <AppText variant="caption" tone="muted">
@@ -77,7 +77,7 @@ export default function WhatsNewScreen() {
         <Card key={section.heading} style={{ gap: spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: headingColor[section.heading] }} />
-            <AppText variant="title">{t(HEADING_KEY[section.heading])}</AppText>
+            <AppText variant="title" accessibilityRole="header">{t(HEADING_KEY[section.heading])}</AppText>
           </View>
           <View style={{ gap: spacing.md }}>
             {section.items.map((item) => (
@@ -151,7 +151,7 @@ function VersionSheet({ selected, current, onPick, onClose }: { selected: string
 
   return (
     <BottomSheet visible onClose={onClose}>
-      <AppText variant="title" style={{ marginBottom: spacing.sm }}>
+      <AppText variant="title" accessibilityRole="header" style={{ marginBottom: spacing.sm }}>
         {t('whatsNew.versions')}
       </AppText>
       <ScrollView style={{ maxHeight: height * 0.6 }} showsVerticalScrollIndicator={false}>

@@ -33,8 +33,9 @@ export function TextField({ leading, trailing, style, inputStyle, onFocus, onBlu
           borderRadius: radius.md,
           backgroundColor: c.surface,
           borderWidth: 1.5,
-          // Focus ring in the theme's primary color makes the active field obvious.
-          borderColor: focused ? c.primary : c.border,
+          // At rest the field's edge is `outline` (≥ 3:1, §6.1); focused it turns `primaryText` (0.14.1, audit I1/I2:
+          // `border` and the pastel `primary` were under 3:1, so the field and its focus didn't show).
+          borderColor: focused ? c.primaryText : c.outline,
         },
         style,
       ]}
@@ -43,8 +44,8 @@ export function TextField({ leading, trailing, style, inputStyle, onFocus, onBlu
       <TextInput
         ref={ref}
         placeholderTextColor={c.textMuted}
-        selectionColor={c.primary}
-        cursorColor={c.primary}
+        selectionColor={c.primaryText}
+        cursorColor={c.primaryText}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         {...rest}
         onFocus={(e) => {

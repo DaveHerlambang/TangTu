@@ -8,6 +8,7 @@ import { CategoryBreakdown } from '@/components/CategoryBreakdown';
 import { DailySpend } from '@/components/DailySpend';
 import { Icon } from '@/components/Icon';
 import { LoadError } from '@/components/LoadError';
+import { LoadingCards } from '@/components/LoadingCards';
 import { PeriodHeader } from '@/components/PeriodHeader';
 import { SpendTrend } from '@/components/SpendTrend';
 import type { Db } from '@/db/db';
@@ -83,7 +84,9 @@ export default function ChartsScreen() {
           <SpendTrend points={points} selected={key} current={current} measure="spent" currency={currency} onSelect={setKey} />
           <DailySpend days={days} average={summary.dailyAverage} currency={currency} period={key} />
         </>
-      ) : null}
+      ) : error ? null : (
+        <LoadingCards count={3} height={180} />
+      )}
     </ScrollView>
   );
 }

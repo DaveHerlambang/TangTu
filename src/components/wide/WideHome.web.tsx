@@ -14,6 +14,7 @@ import { LoadError } from '@/components/LoadError';
 import { NotificationBell } from '@/components/NotificationBell';
 import { PeriodHeader } from '@/components/PeriodHeader';
 import { useSearchRangeLabel } from '@/components/SearchPanel';
+import { SearchNoResults } from '@/components/SearchNoResults';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { TextField } from '@/components/TextField';
 import { Touchable } from '@/components/Touchable';
@@ -184,9 +185,9 @@ export function WideHome() {
               </View>
             ))}
             {search.filtered && results && results.length === 0 ? (
-              <AppText tone="muted" style={{ padding: spacing.lg }}>
-                {t('search.none')}
-              </AppText>
+              <View style={{ padding: spacing.lg }}>
+                <SearchNoResults search={search} />
+              </View>
             ) : null}
             {!search.filtered && data && rows.length === 0 ? (
               <View style={{ padding: spacing.lg, gap: spacing.xs }}>
@@ -388,7 +389,7 @@ function fieldStyle(theme: Theme, focused: boolean, missing = false): CSSPropert
     boxSizing: 'border-box',
     padding: '0 14px',
     borderRadius: radius.md,
-    border: `1.5px solid ${focused || missing ? c.primary : c.border}`,
+    border: `1.5px solid ${focused || missing ? c.primaryText : c.outline}`,
     backgroundColor: c.surface,
     color: c.text,
     fontFamily: fonts.semibold,
@@ -542,7 +543,7 @@ function QuickEntry({ amountRef, wallets }: { amountRef: React.RefObject<TextInp
     <Card style={{ gap: spacing.lg, padding: spacing.xl }}>
       {/* Title on the left, Expense | Income on the right: the kind sets the amount's colour and the category list. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <AppText variant="title" style={{ flex: 1 }}>
+        <AppText variant="title" accessibilityRole="header" style={{ flex: 1 }}>
           {t('screen.newTransaction')}
         </AppText>
         <View style={{ width: canMove ? 300 : 220 }}>
@@ -568,7 +569,7 @@ function QuickEntry({ amountRef, wallets }: { amountRef: React.RefObject<TextInp
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           <TextField
             ref={amountRef}
-            style={[{ width: 230, minHeight: FIELD_HEIGHT, borderRadius: radius.md }, missing === 'amount' ? { borderColor: c.primary } : null]}
+            style={[{ width: 230, minHeight: FIELD_HEIGHT, borderRadius: radius.md }, missing === 'amount' ? { borderColor: c.primaryText } : null]}
             inputStyle={{
               fontFamily: fonts.extrabold,
               fontSize: fitFontSize(shownAmount, 160, 24),
@@ -929,7 +930,9 @@ function FilterPanel({ search, wallets }: { search: TransactionSearch; wallets: 
       keyboardShouldPersistTaps="handled"
     >
       <WalletList wallets={wallets} />
-      <AppText variant="title">{t('wide.filters')}</AppText>
+      <AppText variant="title" accessibilityRole="header">
+        {t('wide.filters')}
+      </AppText>
       <TextField
         value={search.text}
         onChangeText={search.setText}
@@ -1040,7 +1043,7 @@ function WalletList({ wallets }: { wallets: WalletsState }) {
   );
   return (
     <View style={{ gap: 2 }} accessibilityRole="radiogroup" accessibilityLabel={t('wide.wallets')}>
-      <AppText variant="title" style={{ marginBottom: spacing.xs }}>
+      <AppText variant="title" accessibilityRole="header" style={{ marginBottom: spacing.xs }}>
         {t('wide.wallets')}
       </AppText>
       {wallets.wallets.map((w) =>

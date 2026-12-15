@@ -111,7 +111,7 @@ export function CalendarGrid({ from, to, onPick, maxDate, shortcuts }: CalendarG
                       justifyContent: 'center',
                       backgroundColor: endpoint ? c.primary : pressed ? c.border : 'transparent',
                       borderWidth: sameDay(day, today) && !endpoint ? 1.5 : 0,
-                      borderColor: c.primary,
+                      borderColor: c.primaryText,
                       opacity: disabled ? 0.3 : 1,
                     })}
                   >

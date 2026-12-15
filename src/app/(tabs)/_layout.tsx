@@ -14,8 +14,8 @@ const tabIcon = (outline: IconName, filled: IconName) =>
   };
 
 /**
- * Three tabs: Home, Patungan (shared subscriptions, 0.11.0, owner's choice from three prototypes) and Charts. TracKar
- * has two (Dashboard + Notes); the third is TangTu's own. On a wide web window they sit in a rail on the left (0.6.0, §13.9).
+ * Four tabs: Home, Patungan (shared subscriptions, 0.11.0, owner's choice from three prototypes), Tagihan (bills,
+ * 0.14.0) and Charts. TracKar has two (Dashboard + Notes); the others are TangTu's own. On a wide web window they sit in a rail on the left (0.6.0, §13.9).
  */
 export default function TabsLayout() {
   const { theme } = useTheme();
@@ -23,7 +23,7 @@ export default function TabsLayout() {
   const c = theme.colors;
   const wide = useWideLayout();
   const insets = useSafeAreaInsets();
-  // Charts and Patungan on a wide window: a centred column beside the 88-wide rail.
+  // Charts, Patungan and Tagihan on a wide window: a centred column beside the 88-wide rail.
   const chartsGutter = useWideGutter(88);
 
   return (
@@ -52,6 +52,14 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.shares'),
           tabBarIcon: tabIcon('people-outline', 'people'),
+          sceneStyle: [{ backgroundColor: c.background }, chartsGutter],
+        }}
+      />
+      <Tabs.Screen
+        name="bills"
+        options={{
+          title: t('tabs.bills'),
+          tabBarIcon: tabIcon('calendar-outline', 'calendar'),
           sceneStyle: [{ backgroundColor: c.background }, chartsGutter],
         }}
       />

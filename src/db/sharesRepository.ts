@@ -10,7 +10,7 @@ import type { Database, Json } from '@/db/database.types';
 import { fetchAll, iso, isId, isoOrNull, must, type Db } from '@/db/db';
 import { DomainError } from '@/db/errors';
 import { createTransaction } from '@/db/transactionsRepository';
-import type { Id, Share, ShareAmount, ShareMember, ShareWithMembers } from '@/types/models';
+import type { Id, Share, ShareAmount, ShareBill, ShareMember, ShareWithMembers } from '@/types/models';
 import { cleanName, isMonthKey, MEMBER_NAME_MAX, SHARE_NAME_MAX, SHARE_SLOTS_MAX, sortAmounts } from '@/utils/shares';
 
 type ShareRow = Database['public']['Tables']['shares']['Row'];
@@ -56,7 +56,7 @@ export const sortShares = (list: readonly ShareWithMembers[]): ShareWithMembers[
 /** Every share with its members, their amount history and the months their payments settled. */
 export async function listShares(db: Db, onlyId?: Id): Promise<ShareWithMembers[]> {
   if (onlyId !== undefined && !isId(onlyId)) return [];
-  const [shares, members, amounts, paid] = await Promise.all([
+  const [shares, members, amounts, paid, bills] = await Promise.all([
     fetchAll((from, to) => {
       const q = db.from('shares').select(SHARE_COLUMNS);
       return (onlyId ? q.eq('id', onlyId) : q).order('created_at').order('id').range(from, to);
@@ -69,6 +69,7 @@ export async function listShares(db: Db, onlyId?: Id): Promise<ShareWithMembers[
     fetchAll((from, to) =>
       db.from('transactions').select('id, share_member_id, share_months').not('share_member_id', 'is', null).order('id').range(from, to),
     ),
+    shareBills(db, onlyId),
   ]);
   const amountsOf = new Map<Id, ShareAmount[]>();
   for (const a of amounts) {
@@ -84,7 +85,34 @@ export async function listShares(db: Db, onlyId?: Id): Promise<ShareWithMembers[
     list.push(toMember(m, amountsOf.get(m.id) ?? [], paidOf.get(m.id) ?? 0));
     membersOf.set(m.share_id, list);
   }
-  return sortShares(shares.map((s) => ({ ...toShare(s), members: membersOf.get(s.id) ?? [] })));
+  return sortShares(
+    shares.map((s) => ({
+      ...toShare(s),
+      members: membersOf.get(s.id) ?? [],
+      ...(bills ? { bill: bills.get(s.id) ?? null } : null),
+    })),
+  );
+}
+
+/**
+ * The shares shown as bills (0.14.0), by share id. Null when the database can't say (no 0.14.0 migration yet): the
+ * shares still load, and saving them leaves their bills alone.
+ */
+async function shareBills(db: Db, onlyId?: Id): Promise<Map<Id, ShareBill> | null> {
+  try {
+    const rows = await fetchAll((from, to) => {
+      const q = db.from('bills').select('id, share_id, first_due, wallet_id, category_id, created_at').not('share_id', 'is', null);
+      return (onlyId ? q.eq('share_id', onlyId) : q).order('id').range(from, to);
+    });
+    const map = new Map<Id, ShareBill>();
+    for (const r of rows) {
+      if (r.share_id) map.set(r.share_id, { id: r.id, first_due: r.first_due, wallet_id: r.wallet_id, category_id: r.category_id, created_at: iso(r.created_at) });
+    }
+    return map;
+  } catch (e) {
+    if (e instanceof DomainError) throw e;
+    return null;
+  }
 }
 
 export async function getShare(db: Db, id: Id): Promise<ShareWithMembers | null> {
@@ -137,9 +165,23 @@ export function cleanShare(input: ShareInput): { name: string; members: string[]
   return { name, members };
 }
 
-/** Writes a share and its members as given (`put_share`); returns its id. */
-async function put(db: Db, share: Record<string, Json>, members: Record<string, Json>[], amounts: Record<string, Json>[]): Promise<Id> {
-  const id = must(await db.rpc('put_share', { p_share: share, p_members: members, p_amounts: amounts }));
+/**
+ * Writes a share and its members as given (`put_share`); returns its id. `bill` (0.14.0): undefined leaves its bill as
+ * it is (the three-argument call, which works before the 0.14.0 migration too); null removes it; an object makes or
+ * changes it, in the same transaction.
+ */
+async function put(
+  db: Db,
+  share: Record<string, Json>,
+  members: Record<string, Json>[],
+  amounts: Record<string, Json>[],
+  bill?: Record<string, Json> | null,
+): Promise<Id> {
+  const id = must(
+    bill === undefined
+      ? await db.rpc('put_share', { p_share: share, p_members: members, p_amounts: amounts })
+      : await db.rpc('put_share', { p_share: share, p_members: members, p_amounts: amounts, p_bill: bill }),
+  );
   if (typeof id !== 'string') throw new Error('put_share returned no id');
   return id;
 }
@@ -148,7 +190,14 @@ async function put(db: Db, share: Record<string, Json>, members: Record<string, 
  * Saves a new share (`id` null) or an edit. `endedAt` is kept as it is (ending is its own action). Members keep
  * their ids; amounts are replaced by the history given.
  */
-export async function saveShare(db: Db, id: Id | null, input: ShareInput, endedAt: string | null = null): Promise<Id> {
+export async function saveShare(
+  db: Db,
+  id: Id | null,
+  input: ShareInput,
+  endedAt: string | null = null,
+  /** Shown as a bill (0.14.0): see `put`. */
+  bill?: { firstDue: string; walletId: Id | null; categoryId: Id | null } | null,
+): Promise<Id> {
   const clean = cleanShare(input);
   const members = input.members.map((m, i) => ({
     key: m.id ?? `new-${i}`,
@@ -176,6 +225,7 @@ export async function saveShare(db: Db, id: Id | null, input: ShareInput, endedA
     },
     members,
     amounts,
+    bill === undefined ? undefined : bill === null ? null : { first_due: bill.firstDue, wallet_id: bill.walletId, category_id: bill.categoryId },
   );
 }
 
@@ -205,6 +255,11 @@ export async function putShare(db: Db, s: ShareWithMembers): Promise<void> {
       created_at: m.created_at,
     })),
     s.members.flatMap((m) => m.amounts.map((a) => ({ member: m.id, from_month: a.from_month, amount: a.amount }))),
+    s.bill === undefined
+      ? undefined
+      : s.bill === null
+        ? null
+        : { id: s.bill.id, first_due: s.bill.first_due, wallet_id: s.bill.wallet_id, category_id: s.bill.category_id, created_at: s.bill.created_at },
   );
 }
 

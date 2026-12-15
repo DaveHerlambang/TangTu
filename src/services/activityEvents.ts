@@ -2,11 +2,13 @@ import Constants from 'expo-constants';
 
 import { findRelease } from '@/constants/releaseNotes';
 import { addActivity, buildRecap, buildTanggalTua, buildYearRecap, hasActivity, type RowsIn } from '@/db/activityRepository';
+import { loadBillsBetween } from '@/db/billsRepository';
 import type { Db } from '@/db/db';
 import { listShares } from '@/db/sharesRepository';
 import { hasAnyTransactions, listTransactions } from '@/db/transactionsRepository';
 import { useAppStore } from '@/store/useAppStore';
-import { periodKey, shiftPeriodKey } from '@/utils/format';
+import { billsStillDue, periodDays } from '@/utils/bills';
+import { localDayKey, periodKey, shiftPeriodKey } from '@/utils/format';
 import { recapDedupeKey, yearToRecap } from '@/utils/bellSchedule';
 import { DEFAULT_CURRENCY } from '@/utils/money';
 import { shareBell } from '@/utils/shares';
@@ -65,7 +67,13 @@ export async function logTanggalTuaIfDue(db: Db, now: Date = new Date()): Promis
   // With the start day in it: the same key means other dates under another start day (as for recaps).
   const dedupeKey = `tanggaltua:${periodStartDay}:${period}`;
   if (await hasActivity(db, dedupeKey)) return false;
-  const params = await buildTanggalTua(rowsIn(db), period, periodStartDay, DEFAULT_CURRENCY, now);
+  // Bills not paid yet come off "left", as on Home (0.14.0): every wallet's, like the bell's totals.
+  const billsDue = async () => {
+    const { from, to } = periodDays(period, periodStartDay);
+    const { bills, payments } = await loadBillsBetween(db, from, to);
+    return billsStillDue(bills, payments, { key: period, startDay: periodStartDay }, localDayKey(now));
+  };
+  const params = await buildTanggalTua(rowsIn(db), period, periodStartDay, DEFAULT_CURRENCY, now, billsDue);
   return params ? addActivity(db, 'tanggal_tua', params, { dedupeKey, now }) : false;
 }
 

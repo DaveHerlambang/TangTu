@@ -40,9 +40,11 @@ import { formatDayLabel, formatPeriodName, localDayKey, parseDayKey, periodLastD
 import { DEFAULT_CURRENCY, compactAmount, currencySymbol, formatCompactNumber, formatMoney, formatQuickAmount, maskMoney } from '@/utils/money';
 import { fitFontSize } from '@/utils/fitText';
 import { SEARCH_RANGE_CHOICES } from '@/utils/searchRange';
-import { groupByDay, moveTotals, summarize, totalsByCurrency, withMoves, withMovesByDay, type PeriodSummary } from '@/utils/summary';
+import { groupByDay, moveTotals, summarize, totalsByCurrency, withBills, withMoves, withMovesByDay, type PeriodSummary } from '@/utils/summary';
 import { useWallets, type WalletsState } from '@/hooks/useWallets';
 import { createMove, deleteMove, listMoves } from '@/db/walletsRepository';
+import { loadBillsBetween } from '@/db/billsRepository';
+import { billsStillDue, periodDays } from '@/utils/bills';
 import { DomainError, unlessGone } from '@/db/errors';
 
 const currency = DEFAULT_CURRENCY;
@@ -78,8 +80,13 @@ export function WideHome() {
     async (db: Db) => {
       if (!ready) return undefined;
       const range = periodRange(key, startDay);
-      const [rows, moves] = await Promise.all([listTransactions(db, { ...range, walletId }), listMoves(db, { ...range, walletId })]);
-      return { rows, moves };
+      const days = periodDays(key, startDay);
+      const [rows, moves, bills] = await Promise.all([
+        listTransactions(db, { ...range, walletId }),
+        listMoves(db, { ...range, walletId }),
+        loadBillsBetween(db, days.from, days.to),
+      ]);
+      return { rows, moves, bills };
     },
     [key, startDay, walletId, ready],
   );
@@ -90,8 +97,16 @@ export function WideHome() {
   const moved = useMemo(() => moveTotals(moves, walletId ?? null), [moves, walletId]);
   const summary = useMemo(() => {
     const plain = summarize(rows, currency, { key, startDay });
-    return countMoves && walletId ? withMoves(plain, moved) : plain;
-  }, [rows, key, startDay, countMoves, walletId, moved]);
+    const base = countMoves && walletId ? withMoves(plain, moved) : plain;
+    // Bills not paid yet in this period come off "left" (0.14.0, §3).
+    const bills = read?.bills;
+    if (!bills) return base;
+    const due = billsStillDue(bills.bills, bills.payments, { key, startDay }, localDayKey(new Date()), {
+      walletId: walletId ?? null,
+      mainId: wallets.main?.id ?? null,
+    });
+    return withBills(base, due);
+  }, [rows, key, startDay, countMoves, walletId, moved, read, wallets.main]);
   const balance = walletId ? (wallets.balances.get(walletId) ?? 0) : wallets.total;
   const nameOf = (id: Id) => {
     const w = wallets.wallets.find((x) => x.id === id);
@@ -270,6 +285,7 @@ function SummaryCard({
               ? t('home.summary.left', { amount: spoken(s.left, s.currency) })
               : t('home.summary.over', { amount: spoken(-s.left, s.currency) })
             : null,
+          s.income > 0 && s.billsDue > 0 ? t('home.summary.bills', { amount: spoken(s.billsDue, s.currency) }) : null,
           tp('count.transactions', s.count),
         ]
           .filter(Boolean)
@@ -313,6 +329,11 @@ function SummaryCard({
           </Stat>
         </View>
       </View>
+      {s.income > 0 && s.billsDue > 0 ? (
+        <AmountText variant="caption" tone="muted">
+          {(f) => t('home.summary.bills', { amount: f(s.billsDue, s.currency) })}
+        </AmountText>
+      ) : null}
       {moveLine ? (
         <AmountText variant="caption" tone="muted">
           {(f) =>

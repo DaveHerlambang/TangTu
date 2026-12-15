@@ -122,6 +122,12 @@ function ThemedStack() {
             options={{ title: '', presentation: 'modal', animation: 'slide_from_bottom' }}
             dangerouslySingular={(name, params) => `${name}:${String(params.id ?? 'new')}`}
           />
+          {/* A bill of its own (0.14.0); a shared subscription's bill is changed from the share. */}
+          <Stack.Screen
+            name="bill/edit"
+            options={{ title: '', presentation: 'modal', animation: 'slide_from_bottom' }}
+            dangerouslySingular={(name, params) => `${name}:${String(params.id ?? 'new')}`}
+          />
           <Stack.Screen
             name="category/edit"
             options={{ presentation: 'modal', animation: 'slide_from_bottom' }}

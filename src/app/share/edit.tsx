@@ -1,6 +1,6 @@
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,6 +18,7 @@ import { TextField } from '@/components/TextField';
 import { Touchable } from '@/components/Touchable';
 import { WalletSheet } from '@/components/WalletSheet';
 import { brandLogo } from '@/brands/logos';
+import { billsReady } from '@/db/billsRepository';
 import { listCategories } from '@/db/categoriesRepository';
 import type { Db } from '@/db/db';
 import { unlessGone } from '@/db/errors';
@@ -32,8 +33,10 @@ import { showToast } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
 import type { Id, ShareMember, ShareWithMembers } from '@/types/models';
+import { firstMonthlyDue } from '@/utils/bills';
 import { categoryName } from '@/utils/categoryNames';
 import { errorAlert } from '@/utils/errorMessage';
+import { localDayKey } from '@/utils/format';
 import { hapticSuccess, hapticTick } from '@/utils/haptics';
 import { currencySymbol, formatMoney, formatQuickAmount } from '@/utils/money';
 import {
@@ -75,6 +78,8 @@ interface Draft {
   walletId: Id | null;
   categoryId: Id | null;
   members: DraftMember[];
+  /** Shown on the Bills calendar (0.14.0). */
+  asBill: boolean;
 }
 
 const invalidate = () => useAppStore.getState().invalidateData();
@@ -102,7 +107,10 @@ export default function ShareEditorScreen() {
   const id = params.id ?? null;
 
   const load = useCallback(
-    async (db: Db) => ({ share: id === null ? null : await getShare(db, id), categories: await listCategories(db, 'INCOME') }),
+    async (db: Db) => {
+      const [share, categories, ready] = await Promise.all([id === null ? null : getShare(db, id), listCategories(db, 'INCOME'), billsReady(db)]);
+      return { share, categories, billsReady: ready };
+    },
     [id],
   );
   const { data, error, reload, db } = useDbQuery(load);
@@ -135,8 +143,9 @@ export default function ShareEditorScreen() {
             startMonth: m.start_month,
             endMonth: m.end_month,
           })),
+          asBill: Boolean(s.bill),
         }
-      : { name: '', letter: false, price: '', slots: 6, billingDay: now.getDate(), walletId: null, categoryId: null, members: [] };
+      : { name: '', letter: false, price: '', slots: 6, billingDay: now.getDate(), walletId: null, categoryId: null, members: [], asBill: false };
   const draft = edits ?? (id === null || data ? fromShare(existing) : null);
   const set = (patch: Partial<Draft>) => setEdits({ ...(draft as Draft), ...patch });
   const setMember = (key: string, patch: Partial<DraftMember>) =>
@@ -245,6 +254,18 @@ export default function ShareEditorScreen() {
       };
     });
 
+  /**
+   * The share's bill (0.14.0): undefined leaves it alone (the database can't say, or nothing changed); null takes it
+   * off the calendar; a new one is first due on the next billing day from today.
+   */
+  const billInput = () => {
+    if (!data?.billsReady) return undefined;
+    if (!draft.asBill) return existing?.bill ? null : undefined;
+    const had = existing?.bill;
+    if (had) return { firstDue: had.first_due, walletId: had.wallet_id, categoryId: had.category_id };
+    return { firstDue: firstMonthlyDue(draft.billingDay, localDayKey(now)), walletId: draft.walletId, categoryId: null };
+  };
+
   const save = async () => {
     if (busy) return;
     setTried(true);
@@ -263,7 +284,7 @@ export default function ShareEditorScreen() {
       };
       if (existing) {
         const before = existing;
-        await saveShare(db, existing.id, input, existing.ended_at);
+        await saveShare(db, existing.id, input, existing.ended_at, billInput());
         invalidate();
         hapticSuccess();
         router.back();
@@ -276,7 +297,7 @@ export default function ShareEditorScreen() {
           },
         });
       } else {
-        const newId = await saveShare(db, null, input);
+        const newId = await saveShare(db, null, input, null, billInput());
         invalidate();
         hapticSuccess();
         router.back();
@@ -522,6 +543,27 @@ export default function ShareEditorScreen() {
             onPress={() => router.push({ pathname: '/category/edit', params: { kind: 'INCOME', pick: '1' } })}
           />
         </FormField>
+
+        {data?.billsReady ? (
+          <Card style={{ gap: spacing.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+              <Icon name="calendar-outline" size={20} color={c.text} />
+              <AppText variant="label" style={{ flex: 1 }}>
+                {t('shares.edit.asBill')}
+              </AppText>
+              <Switch
+                value={draft.asBill}
+                onValueChange={(asBill) => set({ asBill })}
+                accessibilityLabel={t('shares.edit.asBill')}
+                trackColor={{ false: c.track, true: c.primary }}
+                thumbColor={c.surface}
+              />
+            </View>
+            <AppText variant="caption" tone="muted">
+              {t('shares.edit.asBill.hint')}
+            </AppText>
+          </Card>
+        ) : null}
 
         <View style={{ gap: spacing.sm }}>
           <AppText variant="label" tone="muted">

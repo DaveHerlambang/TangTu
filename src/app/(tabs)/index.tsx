@@ -19,6 +19,7 @@ import { SearchPanel } from '@/components/SearchPanel';
 import { Touchable } from '@/components/Touchable';
 import { WideHome } from '@/components/wide/WideHome';
 import type { Db } from '@/db/db';
+import { loadBillsBetween } from '@/db/billsRepository';
 import { listTransactions, SEARCH_LIMIT } from '@/db/transactionsRepository';
 import { useAmounts, useHideAmountsOnLeave } from '@/hooks/useAmounts';
 import { useDbQuery } from '@/hooks/useDbQuery';
@@ -38,9 +39,20 @@ import { useT } from '@/i18n';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { radius, spacing, type Theme } from '@/theme/themes';
 import { categoryName } from '@/utils/categoryNames';
-import { formatDayLabel, formatPeriodName, periodRange } from '@/utils/format';
+import { billsStillDue, periodDays } from '@/utils/bills';
+import { formatDayLabel, formatPeriodName, localDayKey, periodRange } from '@/utils/format';
 import { DEFAULT_CURRENCY, formatMoney } from '@/utils/money';
-import { groupByDay, moveTotals, summarize, totalsByCurrency, withMoves, type PeriodSummary, withMovesByDay, type DayEntry } from '@/utils/summary';
+import {
+  groupByDay,
+  moveTotals,
+  summarize,
+  totalsByCurrency,
+  withBills,
+  withMoves,
+  type PeriodSummary,
+  withMovesByDay,
+  type DayEntry,
+} from '@/utils/summary';
 
 /**
  * Home (§4): the period header, the summary card (amounts hidden until the eye is tapped), the search
@@ -74,8 +86,13 @@ function PhoneHome() {
     async (db: Db) => {
       if (!walletsReady) return null;
       const range = periodRange(key, startDay);
-      const [rows, moves] = await Promise.all([listTransactions(db, { ...range, walletId }), listMoves(db, { ...range, walletId })]);
-      return { rows, moves };
+      const days = periodDays(key, startDay);
+      const [rows, moves, bills] = await Promise.all([
+        listTransactions(db, { ...range, walletId }),
+        listMoves(db, { ...range, walletId }),
+        loadBillsBetween(db, days.from, days.to),
+      ]);
+      return { rows, moves, bills };
     },
     [key, startDay, walletsReady, walletId],
   );
@@ -86,8 +103,16 @@ function PhoneHome() {
   const moved = useMemo(() => moveTotals(moves, walletId ?? null), [moves, walletId]);
   const summary = useMemo(() => {
     const plain = summarize(rows, currency, { key, startDay });
-    return countMoves && walletId ? withMoves(plain, moved) : plain;
-  }, [rows, currency, key, startDay, countMoves, walletId, moved]);
+    const base = countMoves && walletId ? withMoves(plain, moved) : plain;
+    // Bills not paid yet in this period come off "left" (0.14.0, §3).
+    const bills = read?.bills;
+    if (!bills) return base;
+    const due = billsStillDue(bills.bills, bills.payments, { key, startDay }, localDayKey(new Date()), {
+      walletId: walletId ?? null,
+      mainId: wallets.main?.id ?? null,
+    });
+    return withBills(base, due);
+  }, [rows, currency, key, startDay, countMoves, walletId, moved, read, wallets.main]);
   const balance = walletId ? (wallets.balances.get(walletId) ?? 0) : wallets.total;
   const walletLabelOf = (id: string) => {
     const w = wallets.wallets.find((x) => x.id === id);
@@ -394,6 +419,7 @@ function SummaryCard({
           `${t('home.summary.spent')}: ${spoken(s.spent, s.currency)}`,
           `${t('home.summary.income')}: ${spoken(s.income, s.currency)}`,
           showLeft ? leftText(spoken) : null,
+          showLeft && s.billsDue > 0 ? t('home.summary.bills', { amount: spoken(s.billsDue, s.currency) }) : null,
         ]
           .filter(Boolean)
           .join('. ')}
@@ -424,6 +450,11 @@ function SummaryCard({
         {showLeft ? (
           <AmountText variant="caption" tone="muted">
             {(f) => leftText(f)}
+          </AmountText>
+        ) : null}
+        {showLeft && s.billsDue > 0 ? (
+          <AmountText variant="caption" tone="muted">
+            {(f) => t('home.summary.bills', { amount: f(s.billsDue, s.currency) })}
           </AmountText>
         ) : null}
         {others.length > 0 ? (

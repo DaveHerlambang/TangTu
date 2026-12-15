@@ -26,6 +26,9 @@ export interface TransactionInput {
    */
   shareMemberId?: Id;
   shareMonths?: number;
+  /** A bill's payment (0.14.0, §4): the bill and the due day ("YYYY-MM-DD") it pays. Only on create, like a share's. */
+  billId?: Id;
+  billDue?: string;
 }
 
 export const NOTE_MAX_LENGTH = 200;
@@ -47,12 +50,15 @@ export const toTransaction = (r: Omit<TransactionRow, 'user_id'>): Transaction =
   updated_at: iso(r.updated_at),
   share_member_id: r.share_member_id ?? null,
   share_months: r.share_months ?? null,
+  bill_id: r.bill_id ?? null,
+  bill_due: r.bill_due ?? null,
 });
 
 const toJoined = (r: JoinedRow): TransactionWithCategory | null => (r.category ? { ...toTransaction(r), category: toCategory(r.category) } : null);
 const joined = (rows: readonly JoinedRow[]) => rows.map(toJoined).filter((r): r is TransactionWithCategory => r !== null);
 
-const T_COLUMNS = 'id, kind, amount, currency, category_id, wallet_id, note, occurred_at, created_at, updated_at, share_member_id, share_months';
+const T_COLUMNS =
+  'id, kind, amount, currency, category_id, wallet_id, note, occurred_at, created_at, updated_at, share_member_id, share_months, bill_id, bill_due';
 /** A transaction with its category embedded (through the one foreign key between them). */
 const JOINED = `${T_COLUMNS}, category:categories!transactions_category_fkey(${CATEGORY_COLUMNS})`;
 
@@ -73,6 +79,10 @@ export async function createTransaction(db: Db, input: TransactionInput): Promis
   if (share && (input.kind !== 'INCOME' || !isId(input.shareMemberId) || !Number.isSafeInteger(input.shareMonths) || (input.shareMonths ?? 0) < 1)) {
     throw new DomainError('share.months');
   }
+  const bill = input.billId !== undefined;
+  if (bill && (input.kind !== 'EXPENSE' || !isId(input.billId) || !/^\d{4}-\d{2}-\d{2}$/.test(input.billDue ?? ''))) {
+    throw new DomainError('bill.notFound');
+  }
   await assertExactTotal(db, input.amount);
   const now = new Date().toISOString();
   const row = must(
@@ -85,6 +95,7 @@ export async function createTransaction(db: Db, input: TransactionInput): Promis
         category_id: input.categoryId,
         ...(input.walletId ? { wallet_id: input.walletId } : null),
         ...(share ? { share_member_id: input.shareMemberId, share_months: input.shareMonths } : null),
+        ...(bill ? { bill_id: input.billId, bill_due: input.billDue } : null),
         note,
         occurred_at: input.occurredAt,
         created_at: now,
@@ -113,6 +124,8 @@ export async function updateTransaction(db: Db, id: Id, input: TransactionInput)
         ...(input.walletId ? { wallet_id: input.walletId } : null),
         // Only income can pay a share: an expense isn't a payment any more, so its months open again.
         ...(input.kind === 'EXPENSE' ? { share_member_id: null, share_months: null } : null),
+        // Only an expense can pay a bill (0.14.0): income doesn't, so its due day opens again.
+        ...(input.kind === 'INCOME' ? { bill_id: null, bill_due: null } : null),
         note,
         occurred_at: input.occurredAt,
         updated_at: new Date().toISOString(),
@@ -226,6 +239,8 @@ export async function putTransaction(db: Db, t: Transaction): Promise<void> {
         updated_at: t.updated_at,
         share_member_id: t.share_member_id ?? null,
         share_months: t.share_months ?? null,
+        bill_id: t.bill_id ?? null,
+        bill_due: t.bill_due ?? null,
       },
       { onConflict: 'id' },
     ),

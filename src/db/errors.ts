@@ -48,7 +48,12 @@ export type DomainErrorCode =
   | 'share.notFound'
   // The bill as a picture (0.12.0).
   | 'share.picture'
-  | 'share.noSharing';
+  | 'share.noSharing'
+  // Bills (0.14.0): a name and an amount are needed; one that is gone; the database without this version's migration.
+  | 'bill.nameEmpty'
+  | 'bill.amount'
+  | 'bill.notFound'
+  | 'bill.notReady';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

@@ -28,6 +28,48 @@ export interface Transaction {
   share_member_id?: Id | null;
   /** …and how many of their months it settles, oldest first. */
   share_months?: number | null;
+  /** A bill's payment (0.14.0): the bill… (absent or null: an ordinary one). */
+  bill_id?: Id | null;
+  /** …and the due day it pays, "YYYY-MM-DD". */
+  bill_due?: string | null;
+}
+
+export type BillFrequency = 'weekly' | 'biweekly' | 'monthly' | 'yearly';
+
+/**
+ * A bill (0.14.0, §4 "Tagihan"): money paid again and again. A shared subscription shown as a bill (`share_id`)
+ * takes its name, logo, price, billing day and end from the share; the repository fills them in.
+ */
+export interface Bill {
+  id: Id;
+  /** The shared subscription it shows, or null for a bill of its own. */
+  share_id: Id | null;
+  name: string;
+  /** A key of `src/brands/logos.ts`, or null: the name's first letter. */
+  logo: string | null;
+  /** Rupiah, > 0. */
+  amount: number;
+  frequency: BillFrequency;
+  /** "YYYY-MM-DD": the first day it is due; every later one is worked out from it. */
+  first_due: string;
+  /** A monthly bill's day (1–31) when it isn't the first due day's: a share's billing day. */
+  month_day: number | null;
+  /** Where a payment comes from; null: not chosen yet, the app asks. */
+  wallet_id: Id | null;
+  category_id: Id | null;
+  /** Set when it ended: nothing is due after that day. */
+  ended_at: string | null;
+  created_at: string;
+}
+
+/** A transaction that pays a bill's due day. */
+export interface BillPayment {
+  id: Id;
+  bill_id: Id;
+  /** "YYYY-MM-DD". */
+  bill_due: string;
+  amount: number;
+  occurred_at: string;
 }
 
 /**
@@ -77,6 +119,21 @@ export interface ShareMember {
 
 export interface ShareWithMembers extends Share {
   members: ShareMember[];
+  /**
+   * Shown as a bill (0.14.0, "Show in Bills"): its bill's own columns; null when it isn't one; absent when the
+   * database couldn't say (before the 0.14.0 migration), and then saving leaves it as it is.
+   */
+  bill?: ShareBill | null;
+}
+
+/** A share's bill row (0.14.0): the rest (name, logo, price, day, end) comes from the share. */
+export interface ShareBill {
+  id: Id;
+  /** "YYYY-MM-DD". */
+  first_due: string;
+  wallet_id: Id | null;
+  category_id: Id | null;
+  created_at: string;
 }
 
 /**

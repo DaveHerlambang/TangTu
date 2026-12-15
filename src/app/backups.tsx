@@ -334,6 +334,7 @@ function BackupConfirmSheet({
         { label: t('backups.confirm.categories'), value: String(n.categories) },
         { label: t('backups.confirm.wallets'), value: t('backups.confirm.pair', { a: n.wallets, b: n.moves }) },
         { label: t('backups.confirm.shares'), value: t('backups.confirm.pair', { a: n.shares, b: n.payments }) },
+        { label: t('backups.confirm.bills'), value: String(n.bills) },
         { label: t('backups.confirm.prefs'), value: t('backups.confirm.prefs.value') },
       ]
     : [];

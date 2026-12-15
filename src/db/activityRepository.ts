@@ -12,7 +12,7 @@ import type { Category, Id, TransactionWithCategory } from '@/types/models';
 import { periodEnd, periodKey, periodLastDay, periodRange, periodStart, shiftPeriodKey } from '@/utils/format';
 import type { Currency } from '@/utils/money';
 import type { ShareBellParams } from '@/utils/shares';
-import { summarize, trendPoints } from '@/utils/summary';
+import { summarize, trendPoints, withBills } from '@/utils/summary';
 
 /** The transactions with `start <= occurred_at < end`, newest first (`listTransactions` bound to a handle). */
 export type RowsIn = (range: { start: string; end: string }) => Promise<TransactionWithCategory[]>;
@@ -239,7 +239,8 @@ export async function buildRecap(
 /**
  * "Tanggal tua" (§8.7): within the last `TANGGAL_TUA_DAYS` days of `period`, what's left and about how much
  * per day. Only when there is income in the period and something left — without income "left" means
- * nothing, and the bell never brings bad news (§5). Null otherwise.
+ * nothing, and the bell never brings bad news (§5). Null otherwise. `billsDue` (0.14.0): the period's bills not paid
+ * yet, which come off "left" as on Home (§3); asked only in those last days.
  */
 export async function buildTanggalTua(
   rowsIn: RowsIn,
@@ -247,12 +248,15 @@ export async function buildTanggalTua(
   startDay: number,
   currency: Currency,
   now: Date = new Date(),
+  billsDue: () => Promise<number> = async () => 0,
 ): Promise<ActivityParams['tanggal_tua'] | null> {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const daysLeft = Math.round((periodLastDay(period, startDay).getTime() - today.getTime()) / DAY_MS) + 1;
   if (daysLeft < 1 || daysLeft > TANGGAL_TUA_DAYS) return null;
-  const s = summarize(await rowsIn(periodRange(period, startDay)), currency, { key: period, startDay, now });
-  if (s.income <= 0 || s.left <= 0) return null;
+  const plain = summarize(await rowsIn(periodRange(period, startDay)), currency, { key: period, startDay, now });
+  if (plain.income <= 0 || plain.left <= 0) return null;
+  const s = withBills(plain, await billsDue());
+  if (s.left <= 0) return null;
   return { period, startDay, currency, daysLeft, left: s.left, perDay: Math.floor(s.left / daysLeft) };
 }
 

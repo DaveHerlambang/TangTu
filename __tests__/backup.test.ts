@@ -55,7 +55,7 @@ describe('the file', () => {
     assert.equal(backup.app, 'TangTu');
     assert.equal(backup.format, 1);
     assert.equal(backup.schemaVersion, BACKUP_SCHEMA_VERSION);
-    assert.equal(BACKUP_SCHEMA_VERSION, 6, 'shares since 0.11.0: 0.7.x-0.10.x (and older) refuse such a file as newer');
+    assert.equal(BACKUP_SCHEMA_VERSION, 7, 'bills since 0.14.0: 0.11.x-0.13.x (and older) refuse such a file as newer');
     assert.deepEqual(backupSummary(backup), { exportedAt: new Date(2026, 10, 19, 10), categories: 1, transactions: 0 });
     assert.ok(!('Activity' in backup.tables), 'the bell is never backed up');
   });
@@ -384,6 +384,67 @@ describe('shares in the file (0.11.0, schemaVersion 6)', () => {
     b.tables.Shares![0] = { ...b.tables.Shares![0], price: 999_999_999_999_999 };
     b.tables.ShareAmounts = Array.from({ length: 12 }, (_, i) => ({ member_id: 'm1', from_month: `2027-${String(i + 1).padStart(2, '0')}`, amount: 999_999_999_999_999 }));
     assert.equal(validateBackup(b).tables.Shares?.length, 1);
+  });
+});
+
+describe('bills (0.14.0, schemaVersion 7)', () => {
+  const v7 = (): BackupFile => ({
+    app: 'TangTu',
+    format: 1,
+    schemaVersion: 7,
+    exportedAt: at(2026, 12, 15),
+    prefs: {},
+    tables: {
+      Bills: [
+        {
+          id: 'b1',
+          share_id: null,
+          name: 'Kos',
+          logo: null,
+          amount: 1_500_000,
+          frequency: 'monthly',
+          first_due: '2026-12-01',
+          wallet_id: null,
+          category_id: null,
+          ended_at: null,
+          created_at: at(2026, 11, 20),
+        },
+        // A share's bill takes everything from the share.
+        { id: 'b2', share_id: 's1', name: null, logo: null, amount: null, frequency: null, first_due: '2026-12-12', wallet_id: null, category_id: null, ended_at: null, created_at: at(2026, 11, 20) },
+      ],
+    },
+  });
+  test('a file with only bills is not empty; an older version would call it newer', () => {
+    assert.equal(validateBackup(v7()).tables.Bills?.length, 2);
+    throwsCode(() => validateBackup(v7(), 6), 'backup.newer');
+  });
+  test('an amount that is not a whole number above zero, or a first due day that is not a day, makes the file damaged', () => {
+    const patches: BackupRow[] = [{ amount: 0 }, { amount: 1.5 }, { amount: null }, { first_due: '2026-12-01T00:00:00Z' }, { first_due: 'soon' }];
+    for (const patch of patches) {
+      const b = v7();
+      b.tables.Bills![0] = { ...b.tables.Bills![0], ...patch };
+      throwsCode(() => validateBackup(b), 'backup.damaged');
+    }
+  });
+  test('a payment names the day it pays', () => {
+    const tx = {
+      id: 't1',
+      kind: 'EXPENSE',
+      amount: 1_500_000,
+      currency: 'IDR',
+      category_id: 'c1',
+      note: 'Kos',
+      occurred_at: at(2026, 12, 2),
+      created_at: at(2026, 12, 2),
+      updated_at: at(2026, 12, 2),
+      bill_id: 'b1',
+      bill_due: '2026-12-01',
+    };
+    const b = v7();
+    b.tables.Transactions = [tx];
+    assert.equal(validateBackup(b).tables.Transactions?.length, 1);
+    b.tables.Transactions = [{ ...tx, bill_due: null }];
+    throwsCode(() => validateBackup(b), 'backup.damaged');
   });
 });
 

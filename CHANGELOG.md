@@ -5,6 +5,40 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.14.0 — 2026-12-15
+
+A bill calendar: every bill of the period on a calendar, paid as an expense in one tap, and "left" counting the ones
+not paid yet. MINOR: a new capability and a changed meaning of "left". **Migration** `20261215000000_bills.sql` (a
+new table, two columns on `transactions`, new versions of `put_share` and `replace_all_data`): apply it before using
+this version; export a JSON backup first. Backups are now `schemaVersion` 7.
+
+**NEW**
+- A **Tagihan / Bills** tab between Patungan and Charts (the owner's option A of three designs): what's not paid yet
+  of the period's total, a calendar of the period (day number top left, today in a small pill, the first bill's logo with
+  "+N" for more, a dot for a late one, dimmed when paid), the selected day's bills with **Pay** and **Edit** (or "See
+  the transaction"), and every bill with its next due day.
+- A bill editor: name with the service logo, amount, weekly / every 2 weeks / monthly / yearly, first due date,
+  wallet and expense category (both optional). A bill with payments is ended, one without is deleted (confirm, Undo).
+  Monthly bills on the 29th–31st fall on the last day of shorter months.
+- **Pay**: one expense transaction linked to the bill and the due day, with Undo; deleting it opens the day again.
+- A shared subscription can **Show in Bills** (a switch in its editor): its price on the calendar every billing day.
+
+**CHANGED**
+- **"Left" = income − spent − bills not paid yet** in the period (late ones included; none for a period that is over;
+  per wallet when one is shown). Home and the wide Home say how much of it is bills; the bell's "tanggal tua" uses it.
+- Backups (`schemaVersion` 7) carry the bills and the payments' links; the backup confirm and the restore review
+  count bills. Older files restore with none; 0.13.x and older refuse a 7 as newer.
+
+**UNDER THE HOOD**
+- Table `bills` (row level security; a bill of its own or a share's, checked by the schema), `transactions.bill_id` /
+  `bill_due` (an expense only), `put_share(…, p_bill)` and an 8-argument `replace_all_data` (the 7- and 4-argument
+  ones still work and clear bills). `src/utils/bills.ts` (pure: due days, states, totals, `billsStillDue`),
+  `withBills` in `summary.ts`, `src/db/billsRepository.ts`, `BillCalendar`, `BillPaySheet`, routes `(tabs)/bills` and
+  `bill/edit`. New error codes `bill.nameEmpty`, `bill.amount`, `bill.notFound`, `bill.notReady`; before the migration
+  shares still load and Home counts no bills.
+
+---
+
 ## 0.13.0 — 2026-12-13
 
 Backups kept in the account's own Database, with a history to pick from; a JSON file is still possible. MINOR: a new

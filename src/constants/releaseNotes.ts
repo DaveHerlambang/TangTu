@@ -25,6 +25,47 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.14.0',
+    date: '2026-12-15',
+    en: {
+      summary: 'A new Bills tab: every bill on a calendar, paid with one tap.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Bills: add what you pay regularly (rent, internet, streaming), weekly, every 2 weeks, monthly or yearly, and see each one on a calendar of your period, with its logo.',
+            'Tap a day to see its bills. Pay records the expense in one go, and you can undo it.',
+            'A shared subscription can show in Bills too: turn on Show in Bills in its editor.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: [
+            "What's left on Home now counts the bills you haven't paid yet this period, and says how much.",
+            'Backups keep your bills.',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Tab baru Tagihan: semua tagihan di kalender, dibayar dengan sekali ketuk.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Tagihan: tambahkan yang rutin kamu bayar (kos, internet, streaming), mingguan, tiap 2 minggu, bulanan atau tahunan, dan lihat semuanya di kalender periodemu, lengkap dengan logonya.',
+            'Ketuk satu hari untuk lihat tagihannya. Bayar langsung mencatat pengeluarannya, dan bisa dibatalkan.',
+            'Patungan juga bisa muncul di Tagihan: nyalakan Tampilkan di Tagihan di editornya.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: ['Sisa di Beranda sekarang sudah dikurangi tagihan yang belum kamu bayar di periode ini, dan menyebut jumlahnya.', 'Backup ikut menyimpan tagihanmu.'],
+        },
+      ],
+    },
+  },
+  {
     version: '0.13.0',
     date: '2026-12-13',
     en: {

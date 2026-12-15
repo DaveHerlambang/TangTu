@@ -1,6 +1,6 @@
 /**
  * The online schema's types (supabase/migrations), in the shape `supabase gen types typescript` writes.
- * Written by hand for 0.5.0 (wallets and moves added by hand in 0.7.0, shares in 0.11.0, backups in 0.13.0); regenerate with the CLI against the development project when the schema changes
+ * Written by hand for 0.5.0 (wallets and moves added by hand in 0.7.0, shares in 0.11.0, backups in 0.13.0, bills in 0.14.0); regenerate with the CLI against the development project when the schema changes
  * (`npx supabase gen types typescript --project-id <ref> --schema public`), and keep the two in step.
  */
 type CategoryRow = {
@@ -31,6 +31,26 @@ type TransactionRow = {
   /** A payment for a shared subscription (0.11.0): the member it came from and how many months it settles. */
   share_member_id: string | null;
   share_months: number | null;
+  /** A bill's payment (0.14.0): the bill and the due day ("YYYY-MM-DD") it pays. */
+  bill_id: string | null;
+  bill_due: string | null;
+};
+
+/** A bill (0.14.0). A shared subscription's bill (`share_id`) has no name, logo, amount or frequency of its own. */
+type BillRow = {
+  id: string;
+  user_id: string;
+  share_id: string | null;
+  name: string | null;
+  logo: string | null;
+  amount: number | null;
+  frequency: string | null;
+  first_due: string;
+  wallet_id: string | null;
+  category_id: string | null;
+  category_kind: string;
+  ended_at: string | null;
+  created_at: string;
 };
 
 type WalletRow = {
@@ -132,7 +152,7 @@ export type Database = {
         Row: TransactionRow;
         Insert: Optional<
           TransactionRow,
-          'id' | 'user_id' | 'currency' | 'note' | 'wallet_id' | 'created_at' | 'updated_at' | 'share_member_id' | 'share_months'
+          'id' | 'user_id' | 'currency' | 'note' | 'wallet_id' | 'created_at' | 'updated_at' | 'share_member_id' | 'share_months' | 'bill_id' | 'bill_due'
         >;
         Update: Partial<TransactionRow>;
         Relationships: [
@@ -200,6 +220,23 @@ export type Database = {
         Update: Partial<ShareAmountRow>;
         Relationships: [];
       };
+      bills: {
+        Row: BillRow;
+        Insert: Optional<
+          BillRow,
+          'id' | 'user_id' | 'share_id' | 'name' | 'logo' | 'amount' | 'frequency' | 'wallet_id' | 'category_id' | 'category_kind' | 'ended_at' | 'created_at'
+        >;
+        Update: Partial<BillRow>;
+        Relationships: [
+          {
+            foreignKeyName: 'bills_share_fkey';
+            columns: ['share_id', 'user_id'];
+            isOneToOne: true;
+            referencedRelation: 'shares';
+            referencedColumns: ['id', 'user_id'];
+          },
+        ];
+      };
       backups: {
         Row: BackupRow;
         Insert: Optional<BackupRow, 'id' | 'user_id' | 'created_at'>;
@@ -264,8 +301,23 @@ export type Database = {
               p_share_amounts: Json;
             };
             Returns: undefined;
+          }
+        | {
+            Args: {
+              p_categories: Json;
+              p_transactions: Json;
+              p_wallets: Json;
+              p_moves: Json;
+              p_shares: Json;
+              p_share_members: Json;
+              p_share_amounts: Json;
+              p_bills: Json;
+            };
+            Returns: undefined;
           };
-      put_share: { Args: { p_share: Json; p_members: Json; p_amounts: Json }; Returns: string };
+      put_share:
+        | { Args: { p_share: Json; p_members: Json; p_amounts: Json }; Returns: string }
+        | { Args: { p_share: Json; p_members: Json; p_amounts: Json; p_bill: Json }; Returns: string };
       save_backup: {
         Args: { p_kind: string; p_app_version: string; p_summary: Json; p_size_bytes: number; p_data: Json; p_keep_days: number };
         Returns: string;

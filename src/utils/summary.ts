@@ -28,8 +28,10 @@ export interface PeriodSummary {
   spent: number;
   /** Σ INCOME in the default currency. */
   income: number;
-  /** income − spent (may be negative). */
+  /** income − spent − `billsDue` (may be negative). */
   left: number;
+  /** Bills still to pay in the period (0.14.0, `withBills`); 0 when none or the period is over. */
+  billsDue: number;
   /** Every transaction in the period, any currency. */
   count: number;
   /** Other currencies used in the period, in `CURRENCIES` order. Not in the totals above. */
@@ -89,6 +91,7 @@ export function summarize(
     spent: main.spent,
     income: main.income,
     left: main.income - main.spent,
+    billsDue: 0,
     count: rows.length,
     others: CURRENCIES.filter((c) => c !== currency && totals.has(c)).map((c) => totals.get(c)!),
     byCategory: [...perCategory.values()].sort((a, b) => b.spent - a.spent || a.category.position - b.category.position),
@@ -122,7 +125,16 @@ export function moveTotals(moves: readonly Move[], walletId: Id | null): MoveTot
 export function withMoves(s: PeriodSummary, m: MoveTotals): PeriodSummary {
   const spent = s.spent + m.out;
   const income = s.income + m.in;
-  return { ...s, spent, income, left: income - spent, dailyAverage: s.daysCounted > 0 ? Math.round(spent / s.daysCounted) : 0 };
+  return { ...s, spent, income, left: income - spent - s.billsDue, dailyAverage: s.daysCounted > 0 ? Math.round(spent / s.daysCounted) : 0 };
+}
+
+/**
+ * The summary with the period's unpaid bills taken from "left" (0.14.0, owner: bills still to pay lower what's
+ * left). `due` comes from `billsStillDue` (`@/utils/bills`). Spent, income and the categories don't change: a bill
+ * is spending only once it's paid. Pure.
+ */
+export function withBills(s: PeriodSummary, due: number): PeriodSummary {
+  return due > 0 ? { ...s, billsDue: due, left: s.left - due } : s;
 }
 
 export interface DayGroup {

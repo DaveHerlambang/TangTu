@@ -36,23 +36,25 @@ describe('what a backup holds', () => {
       Transactions: [tx('t1'), tx('t2'), tx('t3', 'm1'), tx('t4', '')],
       Moves: [{ id: 'mv1' }],
       Shares: [{ id: 's1' }],
+      Bills: [{ id: 'b1' }, { id: 'b2' }],
     },
     {},
   );
 
   test('counts every kind of row; a payment is a transaction that names a member', () => {
-    assert.deepEqual(backupCounts(backup), { transactions: 4, categories: 3, wallets: 2, moves: 1, shares: 1, payments: 1 });
+    assert.deepEqual(backupCounts(backup), { transactions: 4, categories: 3, wallets: 2, moves: 1, shares: 1, payments: 1, bills: 2 });
   });
 
-  test('a file from before wallets and shares counts them as none', () => {
+  test('a file from before wallets, shares and bills counts them as none', () => {
     const old = makeBackup({ Categories: [{ id: 'c1' }], Transactions: [tx('t1')] }, {});
-    assert.deepEqual(backupCounts(old), { transactions: 1, categories: 1, wallets: 0, moves: 0, shares: 0, payments: 0 });
+    assert.deepEqual(backupCounts(old), { transactions: 1, categories: 1, wallets: 0, moves: 0, shares: 0, payments: 0, bills: 0 });
   });
 
   test('the main wallet alone is nothing worth a backup', () => {
     assert.equal(hasContent(backupCounts(makeBackup({ Wallets: [{ id: 'w1' }] }, {}))), false);
     assert.equal(hasContent(backupCounts(backup)), true);
-    assert.equal(hasContent({ transactions: 0, categories: 0, wallets: 1, moves: 0, shares: 1, payments: 0 }), true);
+    assert.equal(hasContent({ transactions: 0, categories: 0, wallets: 1, moves: 0, shares: 1, payments: 0, bills: 0 }), true);
+    assert.equal(hasContent({ transactions: 0, categories: 0, wallets: 1, moves: 0, shares: 0, payments: 0, bills: 1 }), true);
   });
 
   test('counts read back from the database are whole numbers from 0, anything else is 0', () => {
@@ -63,6 +65,7 @@ describe('what a backup holds', () => {
       moves: 0,
       shares: 0,
       payments: 0,
+      bills: 0,
     });
     assert.deepEqual(readCounts(null), readCounts([]));
   });
@@ -98,14 +101,15 @@ test('a backup is kept 60 days (owner)', () => {
 });
 
 test('the review before a restore lists each kind of row now and after', () => {
-  const now = { transactions: 486, categories: 12, wallets: 4, moves: 23, shares: 3, payments: 41 };
-  const after = { transactions: 470, categories: 12, wallets: 4, moves: 20, shares: 3, payments: 38 };
+  const now = { transactions: 486, categories: 12, wallets: 4, moves: 23, shares: 3, payments: 41, bills: 6 };
+  const after = { transactions: 470, categories: 12, wallets: 4, moves: 20, shares: 3, payments: 38, bills: 5 };
   assert.deepEqual(restoreDiff(now, after), [
     { key: 'transactions', now: 486, after: 470 },
     { key: 'categories', now: 12, after: 12 },
     { key: 'wallets', now: 4, after: 4 },
     { key: 'shares', now: 3, after: 3 },
     { key: 'payments', now: 41, after: 38 },
+    { key: 'bills', now: 6, after: 5 },
   ]);
 });
 

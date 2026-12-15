@@ -30,6 +30,7 @@ const ROW_LABEL: Record<RestoreDiffRow['key'], MessageKey> = {
   wallets: 'restore.row.wallets',
   shares: 'restore.row.shares',
   payments: 'restore.row.payments',
+  bills: 'restore.row.bills',
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;

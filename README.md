@@ -43,7 +43,7 @@ TangTu is a complete product, specified, built, tested and released end to end, 
 
 - **Spec first.** Every rule (money, dates, periods, wording) is written in the [product spec](docs/SPEC.md) before the code, and each release has a changelog, user-facing notes in two languages and a tagged git history under strict semver.
 - **A real, private backend.** Supabase Postgres with row level security on every table, composite foreign keys, `SECURITY INVOKER` SQL functions and append-only migrations that are tested on PGlite (Postgres in WebAssembly). There is no TangTu server: each user brings their own project.
-- **Correct by construction.** Money is an integer, dates are ISO UTC, and one function computes spent / income / left for every screen, so Home and Charts cannot disagree. 320 automated tests.
+- **Correct by construction.** Money is an integer, dates are ISO UTC, and one function computes spent / income / left for every screen, so Home and Charts cannot disagree. 344 automated tests.
 - **One codebase, two platforms.** An Android APK built with EAS and a PWA on Vercel, with a wide-screen ledger layout and keyboard quick entry on the web.
 - **Interaction craft.** Undo on every action, drag-and-drop reordering that also works from the keyboard and screen readers, an in-app number pad with the note docked above it, six contrast-checked themes, and calm wording (no streaks, no red shaming).
 - **Accessible and bilingual.** English and Bahasa Indonesia, every string through one translation function, with a test that fails if text is written straight into a component.
@@ -59,6 +59,7 @@ TangTu is a complete product, specified, built, tested and released end to end, 
 | **Charts** | Where it went (ranked categories), is this month worse (6-month trend), and which days (daily spend with the average). |
 | **Search** | By note or category, with date ranges and category filters, live as you type. |
 | **Shared subscriptions** | Pay a family plan and get paid back? Each member's dues grow on the billing day; "Paid" records their payment as income, oldest months first. Send the bill as a picture, to the whole group or to one member, through the share sheet (WhatsApp…). |
+| **Bills** | Rent, internet, streaming: weekly, every 2 weeks, monthly or yearly, on a calendar of your period with each service's logo. "Pay" records the expense; bills not paid yet come off what's left. A shared subscription can show there too. |
 | **Privacy** | Amounts start hidden behind an eye; they hide again when you leave Home or put the app away. |
 | **Calm, not naggy** | The bell brings a month recap and a "tanggal tua is here" note in the last week. No streaks, no red shaming. |
 | **Two languages** | English and Bahasa Indonesia, everything translated (including screen-reader labels). |
@@ -256,7 +257,7 @@ From 960 px wide the web app switches to a ledger layout made for a keyboard and
 | State | Zustand (preferences, persisted and validated like a backup file) |
 | Data | [Supabase](https://supabase.com): Postgres with **row level security on every table**, `SECURITY INVOKER` SQL functions for search, balances and the all-or-nothing restore, append-only migrations |
 | Web | react-native-web single-page export with platform twins (`*.web.ts`), PWA manifest and service worker, deployed on Vercel |
-| Quality | `node:test` suites (320 tests), migrations tested on [PGlite](https://pglite.dev) (Postgres in WebAssembly), a live check against a real project on two test accounts, ESLint, `expo-doctor` |
+| Quality | `node:test` suites (344 tests), migrations tested on [PGlite](https://pglite.dev) (Postgres in WebAssembly), a live check against a real project on two test accounts, ESLint, `expo-doctor` |
 
 Some decisions worth noting:
 

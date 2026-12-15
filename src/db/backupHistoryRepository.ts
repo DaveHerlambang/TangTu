@@ -120,7 +120,7 @@ export async function putBackSavedBackup(db: Db, row: DeletedBackup): Promise<vo
   if (error) throw fail(error, status);
 }
 
-async function count(db: Db, table: 'transactions' | 'categories' | 'wallets' | 'moves' | 'shares', payments = false): Promise<number> {
+async function count(db: Db, table: 'transactions' | 'categories' | 'wallets' | 'moves' | 'shares' | 'bills', payments = false): Promise<number> {
   let q = db.from(table).select('id', { count: 'exact', head: true });
   if (payments) q = q.not('share_member_id', 'is', null);
   const { count: n, error, status } = await q;
@@ -130,15 +130,17 @@ async function count(db: Db, table: 'transactions' | 'categories' | 'wallets' | 
 
 /** What the account holds right now, counted the way a backup's summary is. */
 export async function currentCounts(db: Db): Promise<BackupCounts> {
-  const [transactions, categories, wallets, moves, shares, payments] = await Promise.all([
+  const [transactions, categories, wallets, moves, shares, payments, bills] = await Promise.all([
     count(db, 'transactions'),
     count(db, 'categories'),
     count(db, 'wallets'),
     count(db, 'moves'),
     count(db, 'shares'),
     count(db, 'transactions', true),
+    // Before the bills migration (0.14.0) is applied the table is missing: no bills.
+    count(db, 'bills').catch(() => 0),
   ]);
-  return { transactions, categories, wallets, moves, shares, payments };
+  return { transactions, categories, wallets, moves, shares, payments, bills };
 }
 
 /** Transactions recorded after `iso`: what a restore of a backup from then would take away. */

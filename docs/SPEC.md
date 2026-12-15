@@ -272,12 +272,13 @@ can go into another while the first still has its rows. Ties in an order fall ba
 | Table | Columns (essentials) | Notes |
 |---|---|---|
 | `Categories` | `id`, `name` (NULL for an untouched template category), `template_key` (categories made from a §7.3 template, e.g. `food`; NULL otherwise), `kind` (`EXPENSE` \| `INCOME`), `icon` (Ionicons name from §7.2), `tint` (key from §7.1), `position`, `archived_at` (NULL = active), `created_at` | User-defined. Active names unique per kind. |
-| `Transactions` | `id`, `kind` (`EXPENSE` \| `INCOME`), `amount` (INTEGER > 0), `category_id` → Categories, `wallet_id` → Wallets (since 0.7.0), `note`, `occurred_at`, `created_at`, `updated_at`, `share_member_id` → ShareMembers and `share_months` (1–600) (since 0.11.0: a member's payment and how many of their months it settles; both NULL otherwise) | Sign comes from `kind`, never a negative amount. A transaction saved without a wallet (an app older than 0.7.0) goes to the main wallet (a trigger). Only an income can be a payment; a payment keeps its member from being deleted (`on delete restrict`). |
+| `Transactions` | `id`, `kind` (`EXPENSE` \| `INCOME`), `amount` (INTEGER > 0), `category_id` → Categories, `wallet_id` → Wallets (since 0.7.0), `note`, `occurred_at`, `created_at`, `updated_at`, `share_member_id` → ShareMembers and `share_months` (1–600) (since 0.11.0: a member's payment and how many of their months it settles; both NULL otherwise), `bill_id` → Bills and `bill_due` (a day, `YYYY-MM-DD`) (since 0.14.0: a bill's payment and the due day it pays; both NULL otherwise) | Sign comes from `kind`, never a negative amount. A transaction saved without a wallet (an app older than 0.7.0) goes to the main wallet (a trigger). Only an income can be a share payment and only an expense a bill payment; a share payment keeps its member from being deleted (`on delete restrict`); deleting a bill leaves its payments as ordinary expenses (`set null`). |
 | `Wallets` *(0.7.0)* | `id`, `name` (NULL only for the main wallet while not renamed: shown as "Main wallet" / "Dompet utama"), `is_main`, `icon` (§7.2), `tint` (§7.1), `position`, `start_balance` (INTEGER ≥ 0), `balance_since` (NULL until the starting balance is set), `archived_at`, `created_at` | Exactly one main wallet per account, never archived; made for every account that has data, and by the app (`ensure_main_wallet()`) on first open. Active names unique per account. |
 | `Moves` *(0.7.0)* | `id`, `from_wallet_id`, `to_wallet_id` → Wallets (different), `amount` (INTEGER > 0), `note`, `occurred_at`, `created_at`, `updated_at` | Money moved between two of the account's own wallets. Neither spending nor income (§5). |
 | `Shares` *(0.11.0)* | `id`, `name` (1–60), `logo` (a key of `src/brands/logos.ts`, or NULL: the first letter), `billing_day` (1–31), `price` (INTEGER > 0, ≤ 15 digits), `slots` (1–50), `wallet_id` → Wallets and `category_id` → Categories (INCOME only), both NULL when that row is deleted, `ended_at` (NULL = running), `created_at` | A shared subscription (§4, "Patungan"). Its own charge is not recorded here. |
 | `ShareMembers` *(0.11.0)* | `id`, `share_id` → Shares (cascade), `name` (1–40), `start_month` and `end_month` (`YYYY-MM`; end NULL = still in, never before the start), `position`, `created_at` | A name, not an account. |
 | `ShareAmounts` *(0.11.0)* | `member_id` → ShareMembers (cascade), `from_month` (`YYYY-MM`), `amount` (INTEGER > 0, ≤ 15 digits); key (`member_id`, `from_month`) | What the member pays from that month on, until the next row. |
+| `Bills` *(0.14.0)* | `id`, `share_id` → Shares (unique, cascade; NULL for a bill of its own), `name` (1–60), `logo` (as on Shares), `amount` (INTEGER > 0, ≤ 15 digits), `frequency` (`weekly` \| `biweekly` \| `monthly` \| `yearly`), `first_due` (a day, `YYYY-MM-DD`), `wallet_id` → Wallets and `category_id` → Categories (EXPENSE only), both optional and NULL when that row is deleted, `ended_at` (NULL = running), `created_at` | A bill (§4, "Tagihan"). A bill of its own has name, amount and frequency; a shared subscription's bill has none of them (and no `ended_at`): it takes the share's name, logo, price, billing day and end, and is due monthly. Due days are never stored. |
 | `Backups` *(0.13.0)* | `id`, `kind` (`manual` \| `auto` \| `before_restore`), `created_at`, `app_version`, `schema_version`, `summary` (counts by kind of row, JSON), `size_bytes`, `data` (the whole backup, the same JSON as a file: `app = 'TangTu'`) | Backups kept in the account's own database (§11). Never changed (no update policy); removed after 60 days by `save_backup`. Not touched by a restore. |
 | `Budgets` *(phase 7)* | `id`, `category_id`, `amount`, `from_period` | Applies from that period onward (like TracKar's salary history). |
 | `Activity` | `id`, `kind`, `params` (JSON), `ref_type`, `ref_id`, `dedupe_key`, `created_at` — in-app message history (§8.7) | Stores *what happened*, not sentences: text is rendered in the current language. Not backed up; cleared on restore. Online since 0.5.0 with `dedupe_key` unique per account, so two devices never write the same message twice. |
@@ -294,7 +295,8 @@ can go into another while the first still has its rows. Ties in an order fall ba
   account's backups older than the days kept (60) go out, in one transaction.
 - **A shared subscription is saved in one call** (`put_share`, 0.11.0, security invoker): the share, its members
   (kept by id; the ones not listed are removed) and every amount, or nothing. Undo uses the same call with the old
-  rows and their ids.
+  rows and their ids. Since 0.14.0 a fourth argument (`p_bill`) also sets or removes the share's bill (§4, "Tagihan");
+  the three-argument call leaves it alone.
 
 **Rules**
 - **A used category is never hard-deleted.** "Delete" on a category with transactions = **archive** (gone
@@ -308,8 +310,11 @@ can go into another while the first still has its rows. Ties in an order fall ba
 - **A wallet's balance** (0.7.0) = starting balance + income − expenses − moves out + moves in, counting only what
   happened from `balance_since` on (the "counted from" day: the starting balance is what was in it that day).
   IDR only, like every total. Computed by the database (`wallet_balances()`), the same for every screen.
-- **Totals for a period:** spent = Σ EXPENSE; income = Σ INCOME; **left = income − spent**. One function
-  computes these and every screen uses it (Home, charts and category screens must never disagree). Since
+- **Totals for a period:** spent = Σ EXPENSE; income = Σ INCOME; **left = income − spent − bills not paid yet**
+  (the bills since 0.14.0, owner 2026-12-15: every due day of the period without a payment, late ones included; a
+  period that is over counts none, its "left" is what happened; with one wallet shown, only that wallet's bills, a
+  bill without a wallet counting for the main wallet; `billsStillDue` in `src/utils/bills.ts`, then `withBills`). One
+  function computes these and every screen uses it (Home, charts and category screens must never disagree). Since
   0.5.0 it runs in TypeScript over the rows fetched for the range, not as separate sums per screen. Since 0.7.0
   the totals are the shown wallet's (or all wallets'), and moves stay out of them unless "Count moves" is on (§5).
 - **What a member owes is never stored** (0.11.0, §4): it is worked out from the start month, the billing day, the
@@ -317,6 +322,13 @@ can go into another while the first still has its rows. Ties in an order fall ba
   in the ledger opens its months again. A member with payments is not deleted but leaves after their last month; a
   share with payments is ended, not deleted. Shares are promises, not money that moved: they are not in any total
   and not in the "everything stays exact" sum below; their payments are ordinary income.
+- **When a bill is due is never stored** (0.14.0, §4): `src/utils/bills.ts` (pure, tested) works it out from the
+  first due day. Weekly and every 2 weeks: every 7 / 14 days from it. Monthly: on its day of the month, **in a
+  shorter month on the month's last day** (owner 2026-12-15: a bill on the 31st is due 28/29 Feb, 30 Apr); a shared
+  subscription's bill on the share's billing day. Yearly: the same day and month (29 Feb → 28 Feb in other years).
+  Nothing before the first day or after the day it ended. A due day is paid when a transaction names the bill and that
+  day; deleting the transaction opens the day again. Bills, like shares, are promises: not in any total but "left"
+  (above) and not in the "everything stays exact" sum; their payments are ordinary expenses.
 - Money format: `Rp 1.250.000` (dot thousands, TracKar's hand-rolled formatter), negatives `-Rp 15.000`.
 - **An amount has up to 15 digits** (0.8.0, owner: "we can't assume how rich someone is"; 12 before, a TracKar
   leftover): Rp 999.999.999.999.999. The database holds `bigint` (19 digits).
@@ -349,8 +361,9 @@ can go into another while the first still has its rows. Ties in an order fall ba
 
 ## 4. Screens & navigation (Expo Router; routes in `src/app/` only)
 
-Three tabs (since 0.11.0): **Home**, **Patungan** (English "Shared"; shared subscriptions, below) and **Charts**.
-TracKar has two (Dashboard + Notes); the middle one is TangTu's own (owner 2026-12-13). Bell and Settings buttons
+Four tabs (since 0.14.0): **Home**, **Patungan** (English "Shared"; shared subscriptions, below), **Tagihan**
+(English "Bills"; the bill calendar, below) and **Charts**. TracKar has two (Dashboard + Notes); Patungan (owner
+2026-12-13) and Tagihan (owner 2026-12-15) are TangTu's own. Bell and Settings buttons
 top-right on Home (TracKar's dashboard header).
 
 **Wide web windows (since 0.6.0, §13.9):** from **960 px** wide the web app shows the tabs as a rail on the left,
@@ -364,6 +377,7 @@ screen looked stretched).
 |---|---|
 | `(tabs)/index` | **Home**: `‹ October ›` period switcher, summary card, budgets row (phase 7), transactions grouped by day, FAB `+` |
 | `(tabs)/shares` | Since 0.11.0. **Patungan / Shared**: the shared subscriptions with who still owes (below) |
+| `(tabs)/bills` | Since 0.14.0. **Tagihan / Bills**: the bill calendar for the chosen period (below) |
 | `(tabs)/charts` | **Charts**: §9's three charts for the chosen period |
 | `transaction/new`, `transaction/[id]` | Add / edit (below) |
 | `categories` | Manage: Expense / Income segmented, tap a row to edit (name, icon, tint), add, archive/restore. **Reorder** is a mode of its own (0.10.0, owner's option B): "Reorder" at the top right turns the list into a grid of tiles (4 per row); hold a tile a moment and drag it, each drop saved at once; tapping opens nothing in the mode; **Done** ends it with a toast "Order saved" + Undo for the whole round (Android's Back ends it too). Outside the mode nothing can be dragged, so a scroll never moves a category. The form's grid keeps its own order (most-used first, step 3 below) |
@@ -372,6 +386,7 @@ screen looked stretched).
 | `move/[id]` | Since 0.7.0. Edit or delete a move (the add screen's Move form) |
 | `share/[id]` | Since 0.11.0. One shared subscription: its figures, each member's dues, **Paid** |
 | `share/edit` | Since 0.11.0. Add / edit a shared subscription and its members (a modal); End or Delete |
+| `bill/edit` | Since 0.14.0. Add / edit a bill of its own (a modal); End or Delete. A shared subscription's bill opens the share instead |
 | `category/[id]` | One category: total for the period, its trend, its transactions |
 | `day/[date]` | One day's transactions (opened from the daily chart) |
 | `notifications` | The bell's history (§8.7) |
@@ -471,6 +486,45 @@ with them by itself (§1 non-goals stay); since 0.12.0 the owner can **send a bi
   - **Member card:** "For {name}", "{n} months · Oct – Dec 2026" and the total (or "Paid up to …" and "All paid", or
     "First bill …" and their amount); their last five billed months as ticks (paid) and open rings (not yet, never
     red), "Paid: Aug, Sep · Not yet: Oct, Nov, Dec", "{amount} a month", the next bill, "As of {date}".
+
+### Bills — "Tagihan" (0.14.0, owner 2026-12-15)
+*Owner's case:* keep track of every bill there is (rent, internet, streaming…) and when each is due, on a calendar,
+in TangTu's style. Owner's answers: a bill can become a transaction; weekly, every 2 weeks, monthly and yearly; the
+calendar follows the user's period; unpaid bills lower "left"; a shared subscription can be shown as a recurring
+bill. Of three designs on a canvas the owner chose **option A** (a full calendar with the services' logos, "+N" at the
+logo's top right when a day has more), then asked for the day number **top left**, not centred.
+- **A bill** has a name (the logo follows as you type, as on Patungan, §7.5), an **amount** (integer rupiah > 0; IDR
+  only, like shares), how it **repeats** (weekly · every 2 weeks · monthly · yearly), the **first due date**, and
+  optionally the **wallet** it's paid from and its **expense category** (the payment sheet asks for the category when
+  none is set, and remembers both). The editor says when it falls: "Due every month on day 31; in shorter months on
+  the last day."
+- **The tab** (`(tabs)/bills`, third, between Patungan and Charts; on wide web the third rail item, a centred
+  column): the period header shared with Home and Charts (§8.5); a card "Rp 2.472.000 not paid yet, of Rp 5.210.000"
+  with a bar of what's paid ("All paid: …" when done, "Nothing due this month" when none); the **calendar** — the
+  period's days in Monday-first weeks, each with its number top left (today in a small pill that hugs the number), the
+  logo of its first bill (unpaid first) under it in a row of its own, so the two never touch, and "+N" at the logo's
+  top right when more are due, a small dot when one is late, dimmed when all that day is paid, the selected day a
+  soft tile with a ring (owner, after the first build: the big today circle ran into the logo). Under it the selected day (today, else the period's first due day)
+  as cards: badge, name, "Due today" / "Due tomorrow" / "Due 20 Dec" / "Not paid yet, due 1 Dec" / "Paid 2 Dec"
+  (calm, never red), the amount, and **Pay** + **Edit**, or **See the transaction** once paid. A day with nothing:
+  "Nothing due on this day." with "Add a bill" (that day as the first due date). Then **All bills**: each with "Monthly
+  · next 31 Dec 2026" (or "From Shared"), ended ones last. Amounts are not hidden by the eye here (§8.6). No bills:
+  an empty card that says what it's for, with "Add a bill".
+- **Pay** (like Patungan's Paid): a sheet with the amount (the bill's, changeable for a month that cost more or
+  less), the wallet and the expense category (lists that open in place), today's date and the note (the bill's
+  name). Saving writes **one expense transaction** linked to the bill and the due day (`bill_id`, `bill_due`), with
+  Undo; the wallet and category become the bill's. Any unpaid due day can be paid, early ones too.
+- **"Left" counts the bills not paid yet** (§3): Home's summary card says it under "left": "Counts Rp 1.150.000 in
+  bills not paid yet" (the web's wide Home too); the bell's "tanggal tua" message uses the same "left".
+- **Ending and deleting:** a bill with payments is **ended** ("End bill": nothing due after today, payments stay;
+  Undo; "Start again" in its editor); one without payments is deleted (confirm + Undo, same id).
+- **A shared subscription as a bill:** the share editor has a **Show in Bills** switch (offered once the database has
+  the 0.14.0 migration). On: the share's price shows on the calendar every month on its billing day, first on the next
+  billing day from the day it was turned on; it takes the share's name, logo, price and end; Pay records the owner's
+  own charge as an expense (members' payments stay income, on Patungan). Off: it leaves the calendar (its payments
+  stay as ordinary expenses). Edit on such a bill opens the share.
+- **Backups** carry the bills and the payments' links (§11, `schemaVersion` 7); older backups restore with none.
+- Not in 0.14.0: reminders in the bell before a due day (no OS notifications at all, §1), other currencies.
 
 ### Home
 - **Balance** (since 0.7.0): the shown wallet's balance (or all wallets') sits at the top of the summary card,
@@ -1064,7 +1118,12 @@ language and announced in the bell. `CHANGELOG.md` is the developer-facing recor
   `share_months` on transactions (a payment keeps pointing at its member under the new ids); 0.7.x–0.10.x refuse it
   as newer (they would drop the shares), and 0.11.0 reads 1–6 — an older file restores with no shares. A price and
   every amount must be a positive whole number; a file with only a shared subscription is not empty. Shares are not
-  money that moved, so they are not in the total checked below.
+  money that moved, so they are not in the total checked below. **7** since 0.14.0: the file adds `Bills` and
+  `bill_id` / `bill_due` on transactions (a payment keeps pointing at its bill and day under the new ids); 0.11.x–
+  0.13.x refuse it as newer (they would drop the bills), and 0.14.0 reads 1–7 — an older file restores with no bills.
+  A bill of its own needs an amount that is a positive whole number, every bill a first due day (`YYYY-MM-DD`), every
+  payment its due day; a file with only bills is not empty. The backup's summary and the review before a restore
+  count the bills too.
 - **Data from the offline version moves online by itself being offered:** 0.5.0 still opens the old
   `tangtu.db` on an Android phone (read only, never changed or deleted). Signed in to an account with no data,
   the app offers "Move it to this account" (the same all-or-nothing restore); the old file stays as it was.
@@ -2076,3 +2135,23 @@ Still open:
   alone), lint, expo-doctor 20/20, npm 10 `ci --dry-run`, `expo export` for Android (no dev tools, no secret key) and
   the web. **Not verified:** any of it against a real database (the migration reaches the owner's project when
   `master` is pushed), `npm run test:live`, and the screens on a phone or in a browser.
+
+**2026-12-15 — release 0.14.0 (MINOR): bills on a calendar ("Tagihan")**
+- Owner, from a screenshot of a bill calendar: a bill can become a transaction; weekly, every 2 weeks, monthly and
+  yearly; the calendar follows the user's period; unpaid bills lower "left"; a shared subscription can opt in as a
+  recurring bill. Three designs on a canvas; the owner chose **A** (a full calendar with the services' logos, "+N" at
+  the logo's top right), then the day number **top left**, and monthly bills on the 29th–31st on the **last day** of
+  shorter months. A new capability and a changed meaning of "left": MINOR (0.14.0), with a migration
+  (`20261215000000_bills.sql`). The UI audit (impeccable, taste-skill; owner notes in `docs/AUDIT-UI-0.13.0.md`, not
+  in the repo) is left for 0.14.1, as the owner asked.
+- Read as (flagged to the owner): bills are rupiah only, like shares; "left" counts every unpaid due day of the
+  period, late ones too, but nothing for a period that is over (its "left" stays what happened); a bill with payments
+  is ended, not deleted; Pay is a sheet like Patungan's Paid (the amount can be changed), not the full transaction
+  form; a shared subscription's bill is changed from the share, and turning "Show in Bills" off leaves its payments as
+  ordinary expenses.
+- Verified: typecheck, 344 tests (new: `bills.test.ts`, the due-day rules — the 31st, 29 February, weekly across a
+  daylight-saving change, ended bills, a period's dues, "left" per wallet — and `bills.schema.test.ts`, the migration on
+  PGlite: the rules, row level security between two accounts, payments and their links, `put_share` with a bill and
+  its Undo, restores with the 8-, 7- and 4-argument calls), lint, expo-doctor 20/20, npm 10 `ci --dry-run`,
+  `expo export` for Android and the web (no dev tools, no secret key). **Not verified:** the migration on a real
+  database, `npm run test:live`, and the screens on a phone or in a browser.

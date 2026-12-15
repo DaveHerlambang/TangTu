@@ -18,7 +18,7 @@ export const BACKUP_KINDS = ['manual', 'auto', 'before_restore'] as const;
 export type BackupKind = (typeof BACKUP_KINDS)[number];
 export const isBackupKind = (v: unknown): v is BackupKind => typeof v === 'string' && (BACKUP_KINDS as readonly string[]).includes(v);
 
-/** What a backup holds, by kind of row. Payments are the transactions that pay a shared subscription. */
+/** What a backup holds, by kind of row. Payments are the transactions that pay a shared subscription. Bills: 0.14.0. */
 export interface BackupCounts {
   transactions: number;
   categories: number;
@@ -26,8 +26,9 @@ export interface BackupCounts {
   moves: number;
   shares: number;
   payments: number;
+  bills: number;
 }
-export const COUNT_KEYS = ['transactions', 'categories', 'wallets', 'moves', 'shares', 'payments'] as const satisfies readonly (keyof BackupCounts)[];
+export const COUNT_KEYS = ['transactions', 'categories', 'wallets', 'moves', 'shares', 'payments', 'bills'] as const satisfies readonly (keyof BackupCounts)[];
 
 export const backupCounts = (backup: BackupFile): BackupCounts => {
   const transactions = backup.tables.Transactions ?? [];
@@ -38,6 +39,7 @@ export const backupCounts = (backup: BackupFile): BackupCounts => {
     moves: backup.tables.Moves?.length ?? 0,
     shares: backup.tables.Shares?.length ?? 0,
     payments: transactions.filter((r) => typeof r.share_member_id === 'string' && r.share_member_id !== '').length,
+    bills: backup.tables.Bills?.length ?? 0,
   };
 };
 
@@ -52,11 +54,12 @@ export function readCounts(v: unknown): BackupCounts {
     moves: n(o.moves),
     shares: n(o.shares),
     payments: n(o.payments),
+    bills: n(o.bills),
   };
 }
 
 /** Whether there is anything worth a backup (the main wallet alone isn't). */
-export const hasContent = (c: BackupCounts) => c.transactions + c.categories + c.moves + c.shares > 0;
+export const hasContent = (c: BackupCounts) => c.transactions + c.categories + c.moves + c.shares + c.bills > 0;
 
 /** Whether an automatic backup is due: there is none yet, or the newest is at least `AUTO_BACKUP_DAYS` old. */
 export function autoBackupDue(newestAt: string | null, now: Date): boolean {
@@ -71,12 +74,12 @@ export const keptUntil = (createdAt: Date): Date => new Date(createdAt.getTime()
 
 /** The review before a restore (§11): each kind of row now and after, the ones that change first. */
 export interface RestoreDiffRow {
-  key: 'transactions' | 'categories' | 'wallets' | 'shares' | 'payments';
+  key: 'transactions' | 'categories' | 'wallets' | 'shares' | 'payments' | 'bills';
   now: number;
   after: number;
 }
 export function restoreDiff(now: BackupCounts, after: BackupCounts): RestoreDiffRow[] {
-  return (['transactions', 'categories', 'wallets', 'shares', 'payments'] as const).map((key) => ({ key, now: now[key], after: after[key] }));
+  return (['transactions', 'categories', 'wallets', 'shares', 'payments', 'bills'] as const).map((key) => ({ key, now: now[key], after: after[key] }));
 }
 
 /** "11 Dec 2026, 20:15": when a backup was made, in the phone's time. */

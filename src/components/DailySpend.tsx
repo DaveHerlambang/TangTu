@@ -58,10 +58,12 @@ export function DailySpend({ days, average, currency, period }: DailySpendProps)
   return (
     <Card style={{ gap: spacing.md }}>
       <View style={{ gap: 2 }}>
-        <AppText variant="caption" tone="muted">
+        <AppText variant="heading" accessibilityRole="header">
           {t('charts.daily.title')}
         </AppText>
-        <AppText variant="label">{headline}</AppText>
+        <AppText variant="body" tone="muted">
+          {headline}
+        </AppText>
       </View>
 
       <View>

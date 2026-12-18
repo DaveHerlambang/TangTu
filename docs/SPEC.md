@@ -739,6 +739,9 @@ font size up to **1.3×**; text boxes use `minHeight`, never `height`; big numbe
 ### 6.3 Shape, spacing, components, motion
 - `radius = { sm: 10, md: 14, lg: 20, pill: 999 }`; `spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 }`.
 - Card = `surface`, radius `lg`, padding 14, theme shadow. Touch targets ≥ 44 pt (`hitSlop`).
+- **A card has a title** (0.14.4, audit T3): a card's title is `heading` (15 bold, the text colour) and the sentence
+  under it `body` in muted, not a grey 12 px caption over a bold line (Charts' three cards). A figure's name on the
+  Home summary (Balance, Spent, Income) is `label` (13); the smaller stats under it keep `caption`.
 - **A press never dims** (0.14.3, audit T2; `src/theme/press.ts`). Something with a fill (a pill, chip, cell, sheet
   row, round button) turns that fill one step darker (`track` → `border`, transparent/`surface` → `track`);
   everything else shrinks a little: a card or list row 0.985, a button / chip / swatch / the round "+" 0.97, a text

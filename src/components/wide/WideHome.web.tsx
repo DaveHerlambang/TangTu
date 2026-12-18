@@ -205,7 +205,7 @@ export function WideHome() {
 function Stat({ label, big, children }: { label: string; big?: boolean; children: React.ReactNode }) {
   return (
     <View style={{ gap: 2, minWidth: big ? 150 : 0 }}>
-      <AppText variant="caption" tone="muted" numberOfLines={1}>
+      <AppText variant={big ? 'label' : 'caption'} tone="muted" numberOfLines={1}>
         {label}
       </AppText>
       {children}

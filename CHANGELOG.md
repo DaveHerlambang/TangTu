@@ -5,6 +5,14 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.14.4 — 2026-12-18
+
+**CHANGED**
+- Charts' cards have a real title (audit T3): "Where it went", "Spent per day" and "Spent, last N months" are bold 15 in
+  the text colour (they were grey 12), and the sentence under them is quieter body text instead of a bold line, so the
+  title leads. Screen readers hear them as headings.
+- On Home's summary, Balance, Spent and Income are 13 bold (were 12 regular), phone and wide.
+
 ## 0.14.3 — 2026-12-18
 
 **CHANGED**

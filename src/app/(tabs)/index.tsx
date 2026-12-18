@@ -385,7 +385,7 @@ function SummaryCard({
       </View>
 
       <View accessible accessibilityLabel={`${t('home.summary.balance')}: ${spoken(balance, s.currency)}`} style={{ gap: 2 }}>
-        <AppText variant="caption" tone="muted">
+        <AppText variant="label" tone="muted">
           {t('home.summary.balance')}
         </AppText>
         <AmountText variant="display" numberOfLines={1} adjustsFontSizeToFit>
@@ -411,7 +411,7 @@ function SummaryCard({
         </AppText>
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
           <View style={styles.total}>
-            <AppText variant="caption" tone="muted">
+            <AppText variant="label" tone="muted">
               {t('home.summary.spent')}
             </AppText>
             <AmountText variant="title" tone="accent" numberOfLines={1} adjustsFontSizeToFit>
@@ -420,7 +420,7 @@ function SummaryCard({
           </View>
           <View style={styles.vDivider} />
           <View style={styles.total}>
-            <AppText variant="caption" tone="muted">
+            <AppText variant="label" tone="muted">
               {t('home.summary.income')}
             </AppText>
             <AmountText variant="title" tone={s.income > 0 ? 'success' : 'muted'} numberOfLines={1} adjustsFontSizeToFit>

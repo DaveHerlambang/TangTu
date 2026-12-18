@@ -87,10 +87,14 @@ export function SpendTrend({ points, selected, current, measure, currency, onSel
   return (
     <Card style={{ gap: spacing.md }}>
       <View style={{ gap: 2 }}>
-        <AppText variant="caption" tone="muted">
+        <AppText variant="heading" accessibilityRole="header">
           {t(titleKey, { count: points.length })}
         </AppText>
-        {comparison ? <AppText variant="label">{comparison}</AppText> : null}
+        {comparison ? (
+          <AppText variant="body" tone="muted">
+            {comparison}
+          </AppText>
+        ) : null}
       </View>
 
       <View>

@@ -101,10 +101,12 @@ export function CategoryBreakdown({ summary, period, isCurrent }: CategoryBreakd
   return (
     <Card style={{ gap: spacing.md }}>
       <View style={{ gap: 2 }}>
-        <AppText variant="caption" tone="muted">
+        <AppText variant="heading" accessibilityRole="header">
           {t('charts.where.title')}
         </AppText>
-        <AppText variant="label">{headline}</AppText>
+        <AppText variant="body" tone="muted">
+          {headline}
+        </AppText>
       </View>
 
       {ranking.top.length > 0 ? (

@@ -25,6 +25,34 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.14.4',
+    date: '2026-12-18',
+    en: {
+      summary: 'Clearer titles on the Charts cards and on the Home summary.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'Each card on Charts now has a bold title that leads, with a quieter line under it.',
+            'On Home, Balance, Spent and Income are a little bolder and easier to read.',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Judul yang lebih jelas di kartu Grafik dan di ringkasan Beranda.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'Setiap kartu di Grafik kini punya judul tebal yang memimpin, dengan satu baris yang lebih tenang di bawahnya.',
+            'Di Beranda, Saldo, Keluar, dan Masuk sedikit lebih tebal dan lebih mudah dibaca.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.14.3',
     date: '2026-12-18',
     en: {

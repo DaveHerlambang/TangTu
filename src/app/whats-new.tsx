@@ -9,7 +9,7 @@ import { Card } from '@/components/Card';
 import { Icon, type IconName } from '@/components/Icon';
 import { IconButton } from '@/components/IconButton';
 import { Touchable } from '@/components/Touchable';
-import { RELEASE_NOTES, findRelease, latestRelease, type ReleaseHeading, type ReleaseNotes } from '@/constants/releaseNotes';
+import { RELEASE_NOTES, findRelease, latestRelease, type ReleaseNotes } from '@/constants/releaseNotes';
 import { useT, type Language } from '@/i18n';
 import { formatDayMonthYear } from '@/i18n/dates';
 import { appVersion } from '@/services/activityEvents';
@@ -47,8 +47,6 @@ export default function WhatsNewScreen() {
   const older = RELEASE_NOTES[index + 1];
   const newer = index > 0 ? RELEASE_NOTES[index - 1] : undefined;
 
-  const headingColor: Record<ReleaseHeading, string> = { new: c.primaryText, improved: c.accentAlt, fixed: c.success };
-
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
@@ -78,7 +76,7 @@ export default function WhatsNewScreen() {
       {text.sections.map((section) => (
         <Card key={section.heading} style={{ gap: spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: headingColor[section.heading] }} />
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.primaryText }} />
             <AppText variant="title" accessibilityRole="header">{t(HEADING_KEY[section.heading])}</AppText>
           </View>
           <View style={{ gap: spacing.md }}>

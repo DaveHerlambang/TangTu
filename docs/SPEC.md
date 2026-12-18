@@ -739,6 +739,9 @@ font size up to **1.3×**; text boxes use `minHeight`, never `height`; big numbe
 ### 6.3 Shape, spacing, components, motion
 - `radius = { sm: 10, md: 14, lg: 20, pill: 999 }`; `spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 }`.
 - Card = `surface`, radius `lg`, padding 14, theme shadow. Touch targets ≥ 44 pt (`hitSlop`).
+- **`accent` is the money colour** (0.14.5, audit T7): it colours amounts and chart bars, never ordinary text. A
+  Settings row's value ("English", "Dark") is `muted`; What's new's section headings (New / Improved / Fixed) share one
+  marker, `primaryText`, and are told apart by their words.
 - **A card has a title** (0.14.4, audit T3): a card's title is `heading` (15 bold, the text colour) and the sentence
   under it `body` in muted, not a grey 12 px caption over a bold line (Charts' three cards). A figure's name on the
   Home summary (Balance, Spent, Income) is `label` (13); the smaller stats under it keep `caption`.

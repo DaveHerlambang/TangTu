@@ -25,6 +25,34 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.14.5',
+    date: '2026-12-18',
+    en: {
+      summary: 'Calmer colours in Settings and What\'s new.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'In Settings, the current value of a row (language, theme, start day) is now quiet grey, so only money has its own colour.',
+            "What's new marks every section with the same colour instead of three.",
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Warna yang lebih tenang di Pengaturan dan Yang baru.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'Di Pengaturan, nilai tiap baris (bahasa, tema, tanggal mulai) kini abu-abu yang tenang, jadi hanya uang yang punya warna sendiri.',
+            'Yang baru menandai setiap bagian dengan satu warna yang sama, bukan tiga.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.14.4',
     date: '2026-12-18',
     en: {

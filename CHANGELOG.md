@@ -5,6 +5,13 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.14.5 — 2026-12-18
+
+**CHANGED**
+- The money colour is only for money (audit T7): a Settings row's value (the language, the theme, the start day) is
+  muted grey instead of cyan or gold, and What's new's three section headings no longer wear three colours (one of them
+  under 4.5:1 in the pastel themes): they share one marker.
+
 ## 0.14.4 — 2026-12-18
 
 **CHANGED**

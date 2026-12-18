@@ -379,7 +379,7 @@ function Row({
       </View>
       {/* The value may wrap under itself in Indonesian at 1.3× rather than squeeze the label. */}
       {value ? (
-        <AppText variant="label" tone="accent" style={{ flexShrink: 1, maxWidth: '45%', textAlign: 'right' }}>
+        <AppText variant="label" tone="muted" style={{ flexShrink: 1, maxWidth: '45%', textAlign: 'right' }}>
           {value}
         </AppText>
       ) : null}

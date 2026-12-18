@@ -39,9 +39,8 @@ export function WalletSwitcher({ wallets, stretch = false }: { wallets: WalletsS
           paddingLeft: 6,
           paddingRight: spacing.md,
           borderRadius: radius.pill,
-          backgroundColor: c.track,
+          backgroundColor: pressed ? c.border : c.track,
           ...(stretch ? { flex: 1, minWidth: 0 } : { alignSelf: 'flex-start', maxWidth: '100%' }),
-          opacity: pressed ? 0.7 : 1,
         })}
       >
         {wallets.current && !wallets.isAll ? (

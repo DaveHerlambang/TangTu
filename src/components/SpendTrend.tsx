@@ -8,6 +8,7 @@ import { usePeriodSettings } from '@/hooks/usePeriodSettings';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, spacing } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import { formatPeriodName, formatPeriodShort } from '@/utils/format';
 import { formatMoney, type Currency } from '@/utils/money';
 import type { TrendPoint } from '@/utils/summary';
@@ -128,7 +129,7 @@ export function SpendTrend({ points, selected, current, measure, currency, onSel
                   height: '100%',
                   alignItems: 'center',
                   justifyContent: 'flex-end',
-                  opacity: pressed ? 0.6 : 1,
+                  ...pressScale(pressed, 'card'),
                 })}
               >
                 <View

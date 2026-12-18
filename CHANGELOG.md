@@ -5,6 +5,18 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.14.3 — 2026-12-18
+
+**CHANGED**
+- One way to show a press (audit T2): nothing dims any more (it was 0.5 to 0.85, which read as "disabled"). A thing with a
+  fill turns the fill a step darker (the wallet pill, the wide Home's filter rows, soft buttons); everything else
+  shrinks a little (cards and rows 0.985, buttons, chips and the round + 0.97, text links 0.96). Disabled is one
+  dimming, 0.4, in buttons, settings rows, the calendar's unavailable days and used categories.
+
+**UNDER THE HOOD**
+- New `src/theme/press.ts` (`pressScale`, `PRESS_SCALE`, `DISABLED_OPACITY`); about 30 hand-written press styles
+  now use it.
+
 ## 0.14.2 — 2026-12-18
 
 **CHANGED**

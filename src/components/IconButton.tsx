@@ -3,6 +3,7 @@ import { ActivityIndicator, type StyleProp, type ViewStyle } from 'react-native'
 
 import { Icon, type IconName } from '@/components/Icon';
 import { Touchable } from '@/components/Touchable';
+import { DISABLED_OPACITY, pressScale } from '@/theme/press';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export type IconButtonSize = 'md' | 'lg';
@@ -35,7 +36,7 @@ const ICON_SIZE: Record<IconButtonSize, number> = { md: 18, lg: 20 };
 /**
  * The one round icon button (0.14.2, audit T1): it replaced six hand-made sizes (32, 34, 36, 40, 44, 48) and three
  * ways of showing a press. Pressed = the fill one step darker (`track` → `border`, `surface` → `track`); `primary`
- * dims a little, as it has no darker step.
+ * shrinks a little, as it has no darker step (`theme/press.ts`).
  */
 export function IconButton({ icon, label, onPress, size = 'md', tone = 'soft', color, disabled, busy, children, style }: IconButtonProps) {
   const { theme } = useTheme();
@@ -61,8 +62,10 @@ export function IconButton({ icon, label, onPress, size = 'md', tone = 'soft', c
           alignItems: 'center',
           justifyContent: 'center',
           // The disabled look is for a button that can't act; a busy one keeps its colour around the spinner.
-          opacity: disabled ? 0.4 : tone === 'primary' && pressed ? 0.8 : 1,
+          opacity: disabled ? DISABLED_OPACITY : 1,
         },
+        // `primary` has no darker step, so it shrinks like a Button does.
+        tone === 'primary' && pressScale(pressed, 'button'),
         tone === 'soft' && { backgroundColor: pressed ? c.border : c.track },
         tone === 'outline' && { backgroundColor: pressed ? c.track : c.surface, borderWidth: 1, borderColor: c.border },
         tone === 'primary' && { backgroundColor: c.primary },

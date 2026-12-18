@@ -6,6 +6,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { Touchable } from '@/components/Touchable';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import { useT } from '@/i18n';
 import { formatWeekdayDayMonth, weekdayNarrow } from '@/i18n/dates';
 
@@ -36,7 +37,7 @@ export function DayStrip({ anchor, marked, onPick }: DayStripProps) {
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={6}
-      style={({ pressed }) => ({ width: 24, height: 56, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}
+      style={({ pressed }) => ({ width: 24, height: 56, alignItems: 'center', justifyContent: 'center', ...pressScale(pressed, 'link') })}
     >
       <Icon name={icon} size={18} />
     </Touchable>

@@ -739,6 +739,11 @@ font size up to **1.3×**; text boxes use `minHeight`, never `height`; big numbe
 ### 6.3 Shape, spacing, components, motion
 - `radius = { sm: 10, md: 14, lg: 20, pill: 999 }`; `spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 }`.
 - Card = `surface`, radius `lg`, padding 14, theme shadow. Touch targets ≥ 44 pt (`hitSlop`).
+- **A press never dims** (0.14.3, audit T2; `src/theme/press.ts`). Something with a fill (a pill, chip, cell, sheet
+  row, round button) turns that fill one step darker (`track` → `border`, transparent/`surface` → `track`);
+  everything else shrinks a little: a card or list row 0.985, a button / chip / swatch / the round "+" 0.97, a text
+  link or bare icon 0.96. Dimming is for *disabled* only, and is 0.4 everywhere (`DISABLED_OPACITY`); a dimmed ended /
+  paid / used item is a state, not a press, and keeps its own value.
 - **Round icon buttons are `IconButton`** (0.14.2, audit T1): `md` 36 with a slop to 44 (headers, rows, sheets,
   month arrows) or `lg` 44 (steppers, the backup bar, the move swap, the eye); `soft` (`track`), `outline` (`surface`
   with a border: the Home header's bell and gear) or `primary`. Pressed = the fill one step darker; disabled = 40%.

@@ -5,6 +5,7 @@ import { Icon } from '@/components/Icon';
 import { Touchable } from '@/components/Touchable';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 
 interface AddFabProps {
   label: string;
@@ -29,10 +30,7 @@ export function AddFab({ label, onPress, style }: AddFabProps) {
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={label}
-        style={({ pressed }) => [
-          styles.fab,
-          { backgroundColor: c.primary, boxShadow: `0px 8px 18px ${c.shadow}`, transform: [{ scale: pressed ? 0.94 : 1 }] },
-        ]}
+        style={({ pressed }) => [styles.fab, { backgroundColor: c.primary, boxShadow: `0px 8px 18px ${c.shadow}`, ...pressScale(pressed, 'button') }]}
       >
         <Icon name="add" size={28} color={c.onPrimary} />
       </Touchable>

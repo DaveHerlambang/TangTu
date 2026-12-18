@@ -7,6 +7,7 @@ import { useT } from '@/i18n';
 import { formatTime } from '@/i18n/dates';
 import { useThemedStyles } from '@/theme/ThemeProvider';
 import { radius, spacing, type Theme } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import type { TransactionWithCategory } from '@/types/models';
 import { categoryName } from '@/utils/categoryNames';
 import { formatMoney } from '@/utils/money';
@@ -42,7 +43,7 @@ export function TransactionRow({ item, onPress, onLongPress, walletLabel, action
       accessibilityHint={t('home.row.actions')}
       accessibilityActions={actions.map((a) => ({ name: a.key, label: a.label }))}
       onAccessibilityAction={(e) => actions.find((a) => a.key === e.nativeEvent.actionName)?.onPress()}
-      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [styles.row, pressScale(pressed, 'card')]}
     >
       <CategoryBadge icon={item.category.icon} tint={item.category.tint} />
       <View style={{ flex: 1, gap: 1 }}>

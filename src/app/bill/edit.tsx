@@ -32,6 +32,7 @@ import { showAlert } from '@/store/useDialogStore';
 import { showToast } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import type { Bill, BillFrequency, Id } from '@/types/models';
 import { BILL_FREQUENCIES, BILL_NAME_MAX, dayDate, splitDay } from '@/utils/bills';
 import { categoryName } from '@/utils/categoryNames';
@@ -354,7 +355,7 @@ export default function BillEditorScreen() {
               onPress={() => set({ letter: !draft.letter })}
               accessibilityRole="button"
               hitSlop={6}
-              style={({ pressed }) => ({ alignSelf: 'flex-start', opacity: pressed ? 0.6 : 1 })}
+              style={({ pressed }) => ({ alignSelf: 'flex-start', ...pressScale(pressed, 'link') })}
             >
               <AppText variant="label" style={{ color: c.primaryText }}>
                 {draft.letter ? t('shares.edit.useLogo', { name: brandLogo(matched)?.title ?? '' }) : t('shares.edit.useLetter')}

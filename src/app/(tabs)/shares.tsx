@@ -20,6 +20,7 @@ import { useRefreshControl } from '@/hooks/useRefreshControl';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import type { ShareWithMembers } from '@/types/models';
 import { formatMoney } from '@/utils/money';
 import { memberDues, shareTotals } from '@/utils/shares';
@@ -60,7 +61,7 @@ export default function SharesScreen() {
         onPress={() => router.push({ pathname: '/share/[id]', params: { id: s.id } })}
         accessibilityRole="button"
         accessibilityLabel={`${s.name}. ${totals.owed > 0 ? t('shares.card.owedLabel', { amount: status }) : status}`}
-        style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }] })}
+        style={({ pressed }) => pressScale(pressed, 'card')}
       >
         <Card style={{ gap: spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>

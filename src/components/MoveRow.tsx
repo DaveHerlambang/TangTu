@@ -7,6 +7,7 @@ import { useT } from '@/i18n';
 import { formatTime } from '@/i18n/dates';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import type { Id, Move } from '@/types/models';
 import { formatMoney } from '@/utils/money';
 
@@ -51,7 +52,7 @@ export function MoveRow({ move, walletId, nameOf, onPress, onLongPress }: MoveRo
         borderRadius: radius.lg,
         backgroundColor: c.surface,
         boxShadow: theme.shadow,
-        opacity: pressed ? 0.85 : 1,
+        ...pressScale(pressed, 'card'),
       })}
     >
       <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: tint.fill }}>

@@ -9,6 +9,7 @@ import { usePeriodSettings, useSelectedPeriod } from '@/hooks/usePeriodSettings'
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import { formatPeriodName, formatPeriodRange } from '@/utils/format';
 
 interface PeriodHeaderProps {
@@ -46,7 +47,7 @@ export function PeriodHeader({ caption, right }: PeriodHeaderProps) {
           accessibilityRole="button"
           accessibilityLabel={`${name}. ${t('period.change', { period: word })}`}
           hitSlop={8}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, ...pressScale(pressed, 'link') })}
         >
           <AppText variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
             {name}

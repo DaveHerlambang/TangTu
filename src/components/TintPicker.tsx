@@ -4,6 +4,7 @@ import { Touchable } from '@/components/Touchable';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TINT_PICKER_ORDER, spacing, type TintKey } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import { tintLabelKey } from '@/utils/categoryNames';
 import { hapticTick } from '@/utils/haptics';
 
@@ -43,7 +44,7 @@ export function TintPicker({ value, onChange }: { value: TintKey; onChange: (tin
                 justifyContent: 'center',
                 borderWidth: 2,
                 borderColor: selected ? theme.colors.text : 'transparent',
-                transform: [{ scale: pressed ? 0.92 : 1 }],
+                ...pressScale(pressed, 'button'),
               })}
             >
               <View

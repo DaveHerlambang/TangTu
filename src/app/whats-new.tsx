@@ -15,6 +15,7 @@ import { formatDayMonthYear } from '@/i18n/dates';
 import { appVersion } from '@/services/activityEvents';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 
 const releaseDate = (r: ReleaseNotes, lang: Language) => formatDayMonthYear(new Date(`${r.date}T12:00:00`), lang);
 
@@ -59,7 +60,7 @@ export default function WhatsNewScreen() {
           onPress={() => setPicking(true)}
           accessibilityRole="button"
           accessibilityLabel={t('whatsNew.choose', { version: release.version })}
-          style={({ pressed }) => ({ flex: 1, alignItems: 'center', opacity: pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ flex: 1, alignItems: 'center', ...pressScale(pressed, 'link') })}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <AppText variant="title" accessibilityRole="header">{t('whatsNew.version', { version: release.version })}</AppText>
@@ -144,7 +145,7 @@ function VersionSheet({ selected, current, onPick, onClose }: { selected: string
                 accessibilityRole="button"
                 accessibilityState={{ expanded }}
                 accessibilityLabel={caption}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.xs, opacity: pressed ? 0.6 : 1 })}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.xs, ...pressScale(pressed, 'link') })}
               >
                 <AppText variant="label" tone="muted" style={{ flex: 1 }}>
                   {caption}

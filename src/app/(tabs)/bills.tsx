@@ -29,6 +29,7 @@ import { formatDayMonth, formatDayMonthYear, formatWeekdayDayMonth } from '@/i18
 import { showAlert } from '@/store/useDialogStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import type { Bill } from '@/types/models';
 import { billTotals, dayDate, duesBetween, nextDueDay, periodDays, type Due } from '@/utils/bills';
 import { errorAlert } from '@/utils/errorMessage';
@@ -174,7 +175,7 @@ export default function BillsScreen() {
             gap: spacing.md,
             minHeight: 56,
             paddingVertical: spacing.sm,
-            opacity: pressed ? 0.6 : 1,
+            ...pressScale(pressed, 'card'),
           })}
         >
           <ShareBadge name={b.name} logo={b.logo} size={34} dimmed={b.ended_at !== null} />

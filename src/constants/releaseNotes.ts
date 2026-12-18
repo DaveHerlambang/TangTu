@@ -25,6 +25,32 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.14.3',
+    date: '2026-12-18',
+    en: {
+      summary: 'Every tap now responds the same way.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'Buttons, rows, cards and links now react to a touch the same way: they shrink a little, or their background gets a step darker, instead of fading out. Faded now only means unavailable.',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Setiap ketukan kini terasa sama.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'Tombol, baris, kartu, dan tautan kini bereaksi sama saat disentuh: mengecil sedikit, atau latarnya jadi selangkah lebih gelap, tidak lagi memudar. Memudar kini hanya berarti tidak tersedia.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.14.2',
     date: '2026-12-18',
     en: {

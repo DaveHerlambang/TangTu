@@ -19,6 +19,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { showToast } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import { CATEGORY_KINDS, type Category, type CategoryKind } from '@/types/models';
 import { categoryName } from '@/utils/categoryNames';
 import { errorAlert } from '@/utils/errorMessage';
@@ -119,7 +120,7 @@ export default function CategoriesScreen() {
             onPress={startReorder}
             accessibilityRole="button"
             hitSlop={8}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 4, marginRight: spacing.sm, opacity: pressed ? 0.6 : 1 })}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 4, marginRight: spacing.sm, ...pressScale(pressed, 'link') })}
           >
             <Icon name="swap-vertical-outline" size={18} color={c.primaryText} />
             <AppText variant="label" style={{ color: c.primaryText }}>

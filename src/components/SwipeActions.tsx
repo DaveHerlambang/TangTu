@@ -8,6 +8,7 @@ import { AppText } from '@/components/AppText';
 import { Icon, type IconName } from '@/components/Icon';
 import { Touchable } from '@/components/Touchable';
 import { radius, spacing } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 
 const ACTION_WIDTH = 84;
 /** A swipe starts only after this much sideways travel… */
@@ -72,7 +73,7 @@ function Actions({
               gap: 2,
               borderRadius: radius.lg,
               backgroundColor: a.color,
-              opacity: pressed ? 0.8 : 1,
+              ...pressScale(pressed, 'button'),
             })}
           >
             {a.iconNode ?? <Icon name={a.icon} size={22} color={a.contentColor} />}

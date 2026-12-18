@@ -4,6 +4,7 @@ import { AppText } from '@/components/AppText';
 import { Icon, type IconName } from '@/components/Icon';
 import { Touchable, type TouchableProps } from '@/components/Touchable';
 import { useTheme } from '@/theme/ThemeProvider';
+import { DISABLED_OPACITY, pressScale } from '@/theme/press';
 import { radius, spacing } from '@/theme/themes';
 
 type ButtonKind = 'primary' | 'soft' | 'danger' | 'ghost';
@@ -61,13 +62,13 @@ export function Button({
         {
           minHeight: HEIGHT[size],
           paddingVertical: spacing.xs + 2,
-          backgroundColor: bg,
+          backgroundColor: kind === 'soft' && pressed ? c.border : bg,
           borderRadius: radius.pill,
           paddingHorizontal: size === 'md' ? spacing.xl : spacing.lg,
           alignItems: 'center',
           justifyContent: 'center',
-          opacity: isDisabled ? 0.45 : pressed ? 0.85 : 1,
-          transform: [{ scale: pressed ? 0.98 : 1 }],
+          opacity: isDisabled ? DISABLED_OPACITY : 1,
+          ...pressScale(pressed, 'button'),
         },
         kind === 'primary' && !isDisabled && { boxShadow: `0px 6px 14px ${c.shadow}` },
         style,

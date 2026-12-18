@@ -43,6 +43,7 @@ import { usePeriodSettings, useSelectedPeriod } from '@/hooks/usePeriodSettings'
 import { useT } from '@/i18n';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { spacing, type Theme } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import { categoryName } from '@/utils/categoryNames';
 import { billsStillDue, periodDays } from '@/utils/bills';
 import { formatDayLabel, formatPeriodName, localDayKey, periodRange } from '@/utils/format';
@@ -469,7 +470,7 @@ function SummaryCard({
           accessibilityRole="button"
           accessibilityLabel={`${t('home.stat.top')}: ${top ? categoryName(top.category, lang) : t('home.stat.top.none')}`}
           accessibilityHint={top ? t('home.stat.top.hint') : undefined}
-          style={({ pressed }) => [styles.stat, { opacity: pressed ? 0.6 : 1 }]}
+          style={({ pressed }) => [styles.stat, pressScale(pressed, 'card')]}
         >
           <AppText variant="caption" tone="muted" numberOfLines={1}>
             {t('home.stat.top')}
@@ -493,7 +494,7 @@ function SummaryCard({
           accessibilityRole="button"
           accessibilityLabel={`${t('home.stat.average')}: ${spoken(s.dailyAverage, s.currency)}`}
           accessibilityHint={t('home.stat.average.hint')}
-          style={({ pressed }) => [styles.stat, { opacity: pressed ? 0.6 : 1 }]}
+          style={({ pressed }) => [styles.stat, pressScale(pressed, 'card')]}
         >
           <AppText variant="caption" tone="muted" numberOfLines={1}>
             {t('home.stat.average')}
@@ -509,7 +510,7 @@ function SummaryCard({
           accessibilityRole="button"
           accessibilityLabel={tp('count.transactions', s.count)}
           accessibilityHint={s.count > 0 ? t('home.stat.count.hint') : undefined}
-          style={({ pressed }) => [styles.stat, { opacity: pressed ? 0.6 : 1 }]}
+          style={({ pressed }) => [styles.stat, pressScale(pressed, 'card')]}
         >
           <AppText variant="caption" tone="muted" numberOfLines={1}>
             {t('home.stat.count')}

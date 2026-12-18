@@ -34,6 +34,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { showToast } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, type TintKey } from '@/theme/themes';
+import { DISABLED_OPACITY } from '@/theme/press';
 import { CATEGORY_KINDS, type Category, type CategoryKind } from '@/types/models';
 import { categoryName, iconLabelKey, shownNames, storedName, templateLabelKey } from '@/utils/categoryNames';
 import { errorAlert } from '@/utils/errorMessage';
@@ -293,7 +294,7 @@ export default function CategoryEditorScreen() {
                           backgroundColor: selected || pressed ? c.track : c.surface,
                           borderWidth: 1.5,
                           borderColor: selected ? c.primaryText : c.border,
-                          opacity: used ? 0.45 : 1,
+                          opacity: used ? DISABLED_OPACITY : 1,
                         })}
                       >
                         <CategoryBadge icon={tpl.icon} tint={tpl.tint} size={28} />

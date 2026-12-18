@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { IconButton } from '@/components/IconButton';
 import { Touchable } from '@/components/Touchable';
+import { DISABLED_OPACITY } from '@/theme/press';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
 import { useT } from '@/i18n';
@@ -112,7 +113,7 @@ export function CalendarGrid({ from, to, onPick, maxDate, shortcuts }: CalendarG
                       backgroundColor: endpoint ? c.primary : pressed ? c.border : 'transparent',
                       borderWidth: sameDay(day, today) && !endpoint ? 1.5 : 0,
                       borderColor: c.primaryText,
-                      opacity: disabled ? 0.3 : 1,
+                      opacity: disabled ? DISABLED_OPACITY : 1,
                     })}
                   >
                     <AppText variant="label" tone={endpoint ? 'onPrimary' : 'default'}>

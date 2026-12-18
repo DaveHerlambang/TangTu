@@ -14,6 +14,7 @@ import { useT } from '@/i18n';
 import { formatDayMonth } from '@/i18n/dates';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { radius, spacing, type Theme } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import { categoryName } from '@/utils/categoryNames';
 import { formatPeriodName, shiftPeriodKey } from '@/utils/format';
 import { SEARCH_RANGE_CHOICES, type PickedDays, type SearchRangeChoice } from '@/utils/searchRange';
@@ -39,7 +40,7 @@ export function SearchPanel({ search }: { search: TransactionSearch }) {
       accessibilityRole={opts.role}
       accessibilityState={opts.role === 'radio' ? { selected: opts.on } : { checked: opts.on }}
       accessibilityLabel={opts.label}
-      style={({ pressed }) => [styles.chip, !opts.leading && styles.chipPlain, opts.on && styles.chipOn, { opacity: pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.chip, !opts.leading && styles.chipPlain, opts.on && styles.chipOn, pressScale(pressed, 'button')]}
     >
       {opts.leading}
       <AppText variant="label" numberOfLines={1} style={{ color: opts.on ? c.onPrimary : c.text }}>
@@ -78,7 +79,7 @@ export function SearchPanel({ search }: { search: TransactionSearch }) {
             accessibilityRole="button"
             accessibilityLabel={t('search.exit')}
             hitSlop={8}
-            style={({ pressed }) => ({ minHeight: 46, justifyContent: 'center', paddingHorizontal: spacing.xs, opacity: pressed ? 0.6 : 1 })}
+            style={({ pressed }) => ({ minHeight: 46, justifyContent: 'center', paddingHorizontal: spacing.xs, ...pressScale(pressed, 'link') })}
           >
             <AppText variant="label" style={{ color: c.primaryText }}>
               {t('common.cancel')}

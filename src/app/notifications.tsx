@@ -16,6 +16,7 @@ import { useT } from '@/i18n';
 import { useAppStore } from '@/store/useAppStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import { activityDetail } from '@/utils/activityDetail';
 import { describeActivity, formatActivityTime } from '@/utils/activityText';
 import { formatAgo } from '@/utils/format';
@@ -84,7 +85,7 @@ export default function NotificationsScreen() {
               onPress={() => open(item)}
               accessibilityRole="button"
               accessibilityLabel={[isNew(item) ? t('notifications.new') : null, title, body.split('\n')[0]].filter(Boolean).join('. ')}
-              style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }] })}
+              style={({ pressed }) => pressScale(pressed, 'card')}
             >
               <Card
                 style={{ flexDirection: 'row', gap: spacing.md, padding: spacing.md, borderWidth: isNew(item) ? 1.5 : 0, borderColor: c.primaryText }}

@@ -11,6 +11,7 @@ import { useT } from '@/i18n';
 import { formatWeekdayDayMonth } from '@/i18n/dates';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import { formatPeriodName, localDayKey } from '@/utils/format';
 import { formatMoney, type Currency } from '@/utils/money';
 import type { DaySpend } from '@/utils/summary';
@@ -81,7 +82,13 @@ export function DailySpend({ days, average, currency, period }: DailySpendProps)
                 accessibilityRole="button"
                 accessibilityLabel={t(isToday ? 'charts.daily.bar.today' : 'charts.daily.bar', { day, amount })}
                 accessibilityHint={t('charts.daily.bar.hint')}
-                style={({ pressed }) => ({ flex: 1, height: '100%', alignItems: 'center', justifyContent: 'flex-end', opacity: pressed ? 0.6 : 1 })}
+                style={({ pressed }) => ({
+                  flex: 1,
+                  height: '100%',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  ...pressScale(pressed, 'card'),
+                })}
               >
                 <View
                   style={{

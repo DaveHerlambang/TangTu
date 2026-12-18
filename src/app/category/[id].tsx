@@ -23,6 +23,7 @@ import { useTransactionActions } from '@/hooks/useTransactionActions';
 import { useT } from '@/i18n';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { spacing, type Theme } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import { categoryName } from '@/utils/categoryNames';
 import { formatDayLabel, formatPeriodName, periodRange } from '@/utils/format';
 import { DEFAULT_CURRENCY, formatMoney } from '@/utils/money';
@@ -161,7 +162,7 @@ export default function CategoryScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={t('screen.editCategory')}
                   hitSlop={8}
-                  style={({ pressed }) => ({ padding: 4, opacity: pressed ? 0.6 : 1 })}
+                  style={({ pressed }) => ({ padding: 4, ...pressScale(pressed, 'link') })}
                 >
                   <Icon name="create-outline" size={20} color={c.text} />
                 </Touchable>

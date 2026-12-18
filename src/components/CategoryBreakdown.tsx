@@ -12,6 +12,7 @@ import { usePeriodSettings } from '@/hooks/usePeriodSettings';
 import { useT } from '@/i18n';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
 import { spacing, type Theme } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import { categoryName } from '@/utils/categoryNames';
 import { formatPeriodName } from '@/utils/format';
 import { formatMoney } from '@/utils/money';
@@ -75,7 +76,7 @@ export function CategoryBreakdown({ summary, period, isCurrent }: CategoryBreakd
         accessibilityRole="button"
         accessibilityLabel={t('charts.where.row', { category: name, amount, share })}
         accessibilityHint={t('charts.where.row.hint')}
-        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+        style={({ pressed }) => [styles.row, pressScale(pressed, 'card')]}
       >
         <CategoryBadge icon={item.category.icon} tint={item.category.tint} size={32} />
         <View style={{ flex: 1, gap: 4 }}>
@@ -116,7 +117,7 @@ export function CategoryBreakdown({ summary, period, isCurrent }: CategoryBreakd
               accessibilityState={{ expanded: false }}
               accessibilityLabel={`${t('charts.where.row', { category: otherName, amount: otherAmount, share: formatShare(otherShare) })}, ${tp('count.categories', ranking.rest.length)}`}
               accessibilityHint={t('charts.where.other.hint')}
-              style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+              style={({ pressed }) => [styles.row, pressScale(pressed, 'card')]}
             >
               <CategoryBadge icon={FALLBACK_ICON} tint="slate" size={32} />
               <View style={{ flex: 1, gap: 4 }}>
@@ -144,7 +145,7 @@ export function CategoryBreakdown({ summary, period, isCurrent }: CategoryBreakd
                 accessibilityRole="button"
                 accessibilityState={{ expanded: true }}
                 hitSlop={8}
-                style={({ pressed }) => [styles.less, { opacity: pressed ? 0.6 : 1 }]}
+                style={({ pressed }) => [styles.less, pressScale(pressed, 'link')]}
               >
                 <AppText variant="caption" style={{ color: c.primaryText }}>
                   {t('charts.where.showLess')}

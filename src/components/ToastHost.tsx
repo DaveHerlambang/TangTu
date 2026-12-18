@@ -25,6 +25,7 @@ import { showAlert } from '@/store/useDialogStore';
 import { useToastStore, type ToastKind } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TOAST_ICON_COLORS, fonts, spacing, toastColors } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import { errorAlert } from '@/utils/errorMessage';
 
 const DEFAULT_DURATION = 5000;
@@ -210,7 +211,7 @@ export function ToastHost() {
                   paddingHorizontal: spacing.sm + 2,
                   paddingVertical: spacing.sm,
                   borderRadius: HEIGHT / 2,
-                  opacity: pressed ? 0.6 : 1,
+                  ...pressScale(pressed, 'link'),
                 })}
               >
                 {/* The time left: a full ring that runs down; a screen-reader toast keeps it full (it waits). */}

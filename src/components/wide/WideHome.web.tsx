@@ -36,6 +36,7 @@ import { showAlert } from '@/store/useDialogStore';
 import { showToast } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing, type Theme } from '@/theme/themes';
+import { pressScale } from '@/theme/press';
 import { CATEGORY_KINDS, type CategoryKind, type Id, type Move, type TransactionWithCategory, type Wallet } from '@/types/models';
 import { categoryName } from '@/utils/categoryNames';
 import { errorAlert } from '@/utils/errorMessage';
@@ -772,7 +773,7 @@ function Row({
         borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: pressed ? 0.6 : 1,
+        ...pressScale(pressed, 'link'),
       })}
     >
       <Icon name={icon} size={17} color={color} />
@@ -853,8 +854,7 @@ function FilterPanel({ search, wallets }: { search: TransactionSearch; wallets: 
         minHeight: 36,
         paddingHorizontal: spacing.sm,
         borderRadius: radius.sm,
-        backgroundColor: opts.on ? c.track : 'transparent',
-        opacity: pressed ? 0.7 : 1,
+        backgroundColor: opts.on || pressed ? c.track : 'transparent',
       })}
     >
       {opts.leading}
@@ -990,8 +990,7 @@ function WalletList({ wallets }: { wallets: WalletsState }) {
         minHeight: 44,
         paddingHorizontal: spacing.sm,
         borderRadius: radius.sm,
-        backgroundColor: on ? c.track : 'transparent',
-        opacity: pressed ? 0.7 : 1,
+        backgroundColor: on || pressed ? c.track : 'transparent',
       })}
     >
       {badge}

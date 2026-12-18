@@ -23,6 +23,7 @@ import { useLegacyMove } from '@/hooks/useLegacyMove';
 import { getRestoreUndo, RESTORE_UNDO_DAYS, undoRestore, type RestoreUndo } from '@/services/backup';
 import { useAppStore } from '@/store/useAppStore';
 import { showToast } from '@/store/useToastStore';
+import { DISABLED_OPACITY } from '@/theme/press';
 import { useTheme } from '@/theme/ThemeProvider';
 import { THEME_ORDER, radius, spacing, themes, type ThemeName } from '@/theme/themes';
 import { errorAlert } from '@/utils/errorMessage';
@@ -366,7 +367,7 @@ function Row({
         gap: spacing.md,
         padding: spacing.md,
         backgroundColor: pressed ? theme.colors.track : 'transparent',
-        opacity: disabled && !busy ? 0.5 : 1,
+        opacity: disabled && !busy ? DISABLED_OPACITY : 1,
       })}
     >
       <RowIcon icon={icon} />

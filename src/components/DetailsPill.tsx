@@ -19,7 +19,7 @@ export function DetailsPill() {
     <Touchable
       onPress={() => router.navigate('/charts')}
       accessibilityRole="button"
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 2,
@@ -27,7 +27,7 @@ export function DetailsPill() {
         paddingLeft: spacing.md,
         paddingRight: spacing.sm + 2,
         borderRadius: radius.pill,
-        backgroundColor: pressed ? c.border : c.track,
+        backgroundColor: pressed || hovered ? c.border : c.track,
       })}
     >
       <AppText variant="label" style={{ color: c.primaryText }}>

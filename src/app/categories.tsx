@@ -219,14 +219,14 @@ export default function CategoriesScreen() {
                 onPress={() => router.push({ pathname: '/category/edit', params: { id: String(cat.id) } })}
                 accessibilityRole="button"
                 accessibilityLabel={t('categories.edit', { name })}
-                style={({ pressed }) => ({
+                style={({ pressed, hovered }) => ({
                   height: ROW_HEIGHT,
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: spacing.md,
                   paddingHorizontal: spacing.md,
                   borderRadius: radius.md,
-                  backgroundColor: pressed ? c.track : 'transparent',
+                  backgroundColor: pressed || hovered ? c.track : 'transparent',
                 })}
               >
                 <CategoryBadge icon={cat.icon} tint={cat.tint} />

@@ -160,7 +160,7 @@ function VersionSheet({ selected, current, onPick, onClose }: { selected: string
                       accessibilityRole="button"
                       accessibilityState={{ selected: isSelected }}
                       accessibilityLabel={`${t('whatsNew.version', { version: r.version })}, ${releaseDate(r, lang)}`}
-                      style={({ pressed }) => ({
+                      style={({ pressed, hovered }) => ({
                         flexDirection: 'row',
                         alignItems: 'center',
                         gap: spacing.md,
@@ -168,7 +168,7 @@ function VersionSheet({ selected, current, onPick, onClose }: { selected: string
                         paddingHorizontal: spacing.md,
                         paddingVertical: spacing.sm,
                         borderRadius: radius.md,
-                        backgroundColor: isSelected || pressed ? c.track : 'transparent',
+                        backgroundColor: isSelected || pressed || hovered ? c.track : 'transparent',
                       })}
                     >
                       <View style={{ flex: 1, gap: 2 }}>

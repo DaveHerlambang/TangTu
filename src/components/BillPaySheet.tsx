@@ -114,7 +114,7 @@ export function BillPaySheet({ bill, due, categories, onClose, onFail, db }: Bil
       accessibilityRole="button"
       accessibilityState={{ expanded: open === which }}
       accessibilityLabel={`${label}: ${shown}`}
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
@@ -123,7 +123,7 @@ export function BillPaySheet({ bill, due, categories, onClose, onFail, db }: Bil
         borderRadius: radius.md,
         borderWidth: 1.5,
         borderColor: c.border,
-        backgroundColor: pressed ? c.track : c.surface,
+        backgroundColor: pressed || hovered ? c.track : c.surface,
       })}
     >
       {badge}
@@ -150,14 +150,14 @@ export function BillPaySheet({ bill, due, categories, onClose, onFail, db }: Bil
       accessibilityRole="radio"
       accessibilityState={{ selected: on }}
       accessibilityLabel={label}
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
         minHeight: 48,
         paddingHorizontal: spacing.sm,
         borderRadius: radius.md,
-        backgroundColor: on || pressed ? c.track : 'transparent',
+        backgroundColor: on || pressed || hovered ? c.track : 'transparent',
       })}
     >
       {badge}

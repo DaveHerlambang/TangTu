@@ -48,13 +48,13 @@ export function NumberPad({ currency, onKey, onQuick, onHide }: NumberPadProps) 
       accessibilityRole="button"
       accessibilityLabel={a11y ?? label ?? undefined}
       accessibilityHint={k === 'back' ? t('pad.backspace.hint') : undefined}
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         flex: 1,
         height: KEY_HEIGHT,
         borderRadius: radius.md,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: pressed ? c.border : c.track,
+        backgroundColor: pressed || hovered ? c.border : c.track,
       })}
     >
       {label !== null ? (
@@ -82,7 +82,7 @@ export function NumberPad({ currency, onKey, onQuick, onHide }: NumberPadProps) 
               accessibilityLabel={t('pad.quick', { amount: formatMoney(minor, currency) })}
               // 36 high, 44 to the finger (0.14.1, audit I4): the slop stays inside the gaps around the row.
               hitSlop={{ top: 4, bottom: 4 }}
-              style={({ pressed }) => ({
+              style={({ pressed, hovered }) => ({
                 flex: 1,
                 minHeight: 36,
                 paddingHorizontal: 4,
@@ -91,7 +91,7 @@ export function NumberPad({ currency, onKey, onQuick, onHide }: NumberPadProps) 
                 justifyContent: 'center',
                 borderWidth: 1.5,
                 borderColor: c.outline,
-                backgroundColor: pressed ? c.track : 'transparent',
+                backgroundColor: pressed || hovered ? c.track : 'transparent',
               })}
             >
               {/* One size for every chip (no per-chip shrinking), so 100.000 sits as neatly as 10.000. */}
@@ -106,13 +106,13 @@ export function NumberPad({ currency, onKey, onQuick, onHide }: NumberPadProps) 
           accessibilityRole="button"
           accessibilityLabel={t('pad.hide')}
           hitSlop={4}
-          style={({ pressed }) => ({
+          style={({ pressed, hovered }) => ({
             width: 44,
             minHeight: 36,
             borderRadius: radius.pill,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: pressed ? c.border : c.track,
+            backgroundColor: pressed || hovered ? c.border : c.track,
           })}
         >
           <Icon name="chevron-down" size={20} color={c.text} />

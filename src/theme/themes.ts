@@ -276,5 +276,9 @@ export const fonts = {
   extrabold: 'Nunito_800ExtraBold',
 } as const;
 
-export const radius = { sm: 10, md: 14, lg: 20, pill: 999 } as const;
+/** `xl` (0.14.6, audit T9) is the sheet's corner; it was a loose 28. */
+export const radius = { sm: 10, md: 14, lg: 20, xl: 28, pill: 999 } as const;
+
+/** The dim over the page behind a sheet or a dialog: the same dark veil in every theme (it was typed in two places). */
+export const SCRIM = 'rgba(10, 12, 20, 0.35)';
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;

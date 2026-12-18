@@ -371,7 +371,7 @@ export default function ShareEditorScreen() {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${value}`}
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
@@ -380,7 +380,7 @@ export default function ShareEditorScreen() {
         borderRadius: radius.md,
         borderWidth: 1.5,
         borderColor: c.border,
-        backgroundColor: pressed ? c.track : c.surface,
+        backgroundColor: pressed || hovered ? c.track : c.surface,
       })}
     >
       {leading}
@@ -428,7 +428,7 @@ export default function ShareEditorScreen() {
                   }}
                   accessibilityRole="button"
                   accessibilityLabel={t('shares.edit.useName', { name: s.title })}
-                  style={({ pressed }) => ({
+                  style={({ pressed, hovered }) => ({
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: spacing.sm,
@@ -436,7 +436,7 @@ export default function ShareEditorScreen() {
                     paddingRight: spacing.md,
                     paddingVertical: 4,
                     borderRadius: radius.pill,
-                    backgroundColor: pressed ? c.border : c.track,
+                    backgroundColor: pressed || hovered ? c.border : c.track,
                   })}
                 >
                   <ShareBadge name={s.title} logo={s.key} size={26} />
@@ -612,14 +612,14 @@ export default function ShareEditorScreen() {
                     onPress={() => setStartFor(m.key)}
                     accessibilityRole="button"
                     accessibilityLabel={`${t('shares.edit.member.start')}: ${startText(m.startMonth)}`}
-                    style={({ pressed }) => ({
+                    style={({ pressed, hovered }) => ({
                       flexDirection: 'row',
                       alignItems: 'center',
                       gap: spacing.md,
                       minHeight: 48,
                       paddingHorizontal: spacing.md,
                       borderRadius: radius.md,
-                      backgroundColor: pressed ? c.border : c.track,
+                      backgroundColor: pressed || hovered ? c.border : c.track,
                     })}
                   >
                     <Icon name="calendar-outline" size={18} color={c.text} />
@@ -732,13 +732,13 @@ export default function ShareEditorScreen() {
                     accessibilityRole="radio"
                     accessibilityState={{ selected: on }}
                     accessibilityLabel={t('shares.edit.day.value', { day: String(day) })}
-                    style={({ pressed }) => ({
+                    style={({ pressed, hovered }) => ({
                       width: '13%',
                       aspectRatio: 1,
                       alignItems: 'center',
                       justifyContent: 'center',
                       borderRadius: radius.sm,
-                      backgroundColor: on ? c.primary : pressed ? c.border : c.track,
+                      backgroundColor: on ? c.primary : pressed || hovered ? c.border : c.track,
                     })}
                   >
                     <AppText variant="label" tone={on ? 'onPrimary' : 'default'}>

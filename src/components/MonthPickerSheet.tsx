@@ -58,12 +58,12 @@ export function MonthPickerSheet({ visible, value, onSelect, onClose }: MonthPic
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   accessibilityLabel={`${label} ${year}`}
-                  style={({ pressed }) => ({
+                  style={({ pressed, hovered }) => ({
                     minHeight: 44,
                     borderRadius: radius.md,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: selected ? c.primary : pressed ? c.border : c.track,
+                    backgroundColor: selected ? c.primary : pressed || hovered ? c.border : c.track,
                     borderWidth: isCurrent && !selected ? 1.5 : 0,
                     borderColor: c.primaryText,
                   })}

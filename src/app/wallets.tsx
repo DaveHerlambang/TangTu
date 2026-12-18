@@ -106,7 +106,7 @@ export default function WalletsScreen() {
         onPress={() => router.push({ pathname: '/wallet/edit', params: { id: w.id } })}
         accessibilityRole="button"
         accessibilityLabel={`${walletName(w, translator)}, ${startText(w)}`}
-        style={({ pressed }) => ({
+        style={({ pressed, hovered }) => ({
           flex: 1,
           alignSelf: 'stretch',
           flexDirection: 'row',
@@ -115,7 +115,7 @@ export default function WalletsScreen() {
           paddingLeft: spacing.md,
           borderTopLeftRadius: radius.lg,
           borderBottomLeftRadius: radius.lg,
-          backgroundColor: pressed ? c.track : 'transparent',
+          backgroundColor: pressed || hovered ? c.track : 'transparent',
         })}
       >
         <CategoryBadge icon={w.icon} tint={w.tint} size={42} />

@@ -31,7 +31,7 @@ export function WalletSwitcher({ wallets, stretch = false }: { wallets: WalletsS
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={t('wallet.switch', { name: label })}
-        style={({ pressed }) => ({
+        style={({ pressed, hovered }) => ({
           flexDirection: 'row',
           alignItems: 'center',
           gap: spacing.sm,
@@ -39,7 +39,7 @@ export function WalletSwitcher({ wallets, stretch = false }: { wallets: WalletsS
           paddingLeft: 6,
           paddingRight: spacing.md,
           borderRadius: radius.pill,
-          backgroundColor: pressed ? c.border : c.track,
+          backgroundColor: pressed || hovered ? c.border : c.track,
           ...(stretch ? { flex: 1, minWidth: 0 } : { alignSelf: 'flex-start', maxWidth: '100%' }),
         })}
       >

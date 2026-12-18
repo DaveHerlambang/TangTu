@@ -5,6 +5,19 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.14.6 — 2026-12-18
+
+**CHANGED**
+- On the web, rows, cells, pills and round buttons now answer a mouse: the fill turns a step darker on hover, the way it
+  does when pressed (audit T8). Nothing changes on a phone.
+
+**UNDER THE HOOD**
+- `Touchable`'s style and children callbacks get `{ pressed, hovered }` (`hovered` from `onHoverIn` / `onHoverOut`, web
+  only); about 45 fill-on-press styles read it. New token `radius.xl` (28, the sheet's corner) and `SCRIM` (the veil behind
+  a sheet or dialog) replace loose values in `BottomSheet` and `DialogHost` (audit T9).
+- Audit decisions (owner, 2026-12-18): the Home summary card (I11/T5) and the per-transaction cards on Home (T6) stay as
+  they are, on purpose.
+
 ## 0.14.5 — 2026-12-18
 
 **CHANGED**

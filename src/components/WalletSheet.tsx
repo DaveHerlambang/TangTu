@@ -56,14 +56,14 @@ export function WalletSheet({ title, wallets, balances, selected, onPick, onClos
         accessibilityRole="radio"
         accessibilityState={{ selected: on }}
         accessibilityLabel={name}
-        style={({ pressed }) => ({
+        style={({ pressed, hovered }) => ({
           flexDirection: 'row',
           alignItems: 'center',
           gap: spacing.md,
           minHeight: 56,
           paddingHorizontal: spacing.sm,
           borderRadius: radius.md,
-          backgroundColor: on || pressed ? c.track : 'transparent',
+          backgroundColor: on || pressed || hovered ? c.track : 'transparent',
         })}
       >
         {badge}

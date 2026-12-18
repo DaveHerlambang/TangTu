@@ -87,13 +87,13 @@ export function IconPickerSheet({ value, tint, onPick, onClose }: IconPickerShee
                           accessibilityRole="radio"
                           accessibilityState={{ selected }}
                           accessibilityLabel={t(iconLabelKey(icon))}
-                          style={({ pressed }) => ({
+                          style={({ pressed, hovered }) => ({
                             aspectRatio: 1,
                             minHeight: 44,
                             borderRadius: radius.md,
                             alignItems: 'center',
                             justifyContent: 'center',
-                            backgroundColor: selected ? fill : pressed ? c.track : 'transparent',
+                            backgroundColor: selected ? fill : pressed || hovered ? c.track : 'transparent',
                             borderWidth: selected ? 2 : 0,
                             borderColor: ink,
                           })}

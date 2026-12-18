@@ -785,14 +785,14 @@ function Row({
         onPress={() => actions.edit(item)}
         accessibilityRole="button"
         accessibilityLabel={`${name}, ${item.note ? `${item.note}, ` : ''}${income ? '+' : ''}${formatMoney(item.amount, item.currency)}`}
-        style={({ pressed }) => ({
+        style={({ pressed, hovered }) => ({
           flex: 1,
           flexDirection: 'row',
           alignItems: 'center',
           gap: spacing.md,
           paddingVertical: spacing.sm,
           paddingLeft: spacing.lg,
-          backgroundColor: pressed ? c.track : 'transparent',
+          backgroundColor: pressed || hovered ? c.track : 'transparent',
         })}
       >
         <AppText variant="caption" tone="muted" style={{ width: 44 }}>
@@ -847,14 +847,14 @@ function FilterPanel({ search, wallets }: { search: TransactionSearch; wallets: 
       accessibilityRole={opts.role}
       accessibilityState={opts.role === 'radio' ? { selected: opts.on } : { checked: opts.on }}
       accessibilityLabel={opts.label}
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.sm,
         minHeight: 36,
         paddingHorizontal: spacing.sm,
         borderRadius: radius.sm,
-        backgroundColor: opts.on || pressed ? c.track : 'transparent',
+        backgroundColor: opts.on || pressed || hovered ? c.track : 'transparent',
       })}
     >
       {opts.leading}
@@ -983,14 +983,14 @@ function WalletList({ wallets }: { wallets: WalletsState }) {
       accessibilityRole="radio"
       accessibilityState={{ selected: on }}
       accessibilityLabel={name}
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.sm,
         minHeight: 44,
         paddingHorizontal: spacing.sm,
         borderRadius: radius.sm,
-        backgroundColor: on || pressed ? c.track : 'transparent',
+        backgroundColor: on || pressed || hovered ? c.track : 'transparent',
       })}
     >
       {badge}
@@ -1130,7 +1130,7 @@ function MoveTableRow({ move, walletId, nameOf }: { move: Move; walletId: Id | n
         onPress={() => router.push({ pathname: '/move/[id]', params: { id: move.id } })}
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${move.note ? `${move.note}, ` : ''}${amount}`}
-        style={({ pressed }) => ({
+        style={({ pressed, hovered }) => ({
           flex: 1,
           flexDirection: 'row',
           alignItems: 'center',
@@ -1138,7 +1138,7 @@ function MoveTableRow({ move, walletId, nameOf }: { move: Move; walletId: Id | n
           paddingVertical: spacing.sm,
           paddingLeft: spacing.lg,
           paddingRight: spacing.sm + 96,
-          backgroundColor: pressed ? c.track : 'transparent',
+          backgroundColor: pressed || hovered ? c.track : 'transparent',
         })}
       >
         <AppText variant="caption" tone="muted" style={{ width: 44 }}>

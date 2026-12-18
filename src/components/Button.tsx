@@ -58,11 +58,11 @@ export function Button({
       // A caller may give a fuller spoken label (e.g. "Restore Coffee" for a "Restore" button).
       accessibilityLabel={rest.accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!isDisabled, busy: loading }}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }) => [
         {
           minHeight: HEIGHT[size],
           paddingVertical: spacing.xs + 2,
-          backgroundColor: kind === 'soft' && pressed ? c.border : bg,
+          backgroundColor: kind === 'soft' && (pressed || hovered) ? c.border : bg,
           borderRadius: radius.pill,
           paddingHorizontal: size === 'md' ? spacing.xl : spacing.lg,
           alignItems: 'center',

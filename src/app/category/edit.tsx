@@ -282,7 +282,7 @@ export default function CategoryEditorScreen() {
                         accessibilityRole="radio"
                         accessibilityState={{ selected, disabled: used }}
                         accessibilityLabel={used ? `${label}, ${t('editor.template.added')}` : label}
-                        style={({ pressed }) => ({
+                        style={({ pressed, hovered }) => ({
                           flexDirection: 'row',
                           alignItems: 'center',
                           gap: spacing.sm,
@@ -291,7 +291,7 @@ export default function CategoryEditorScreen() {
                           paddingRight: spacing.md,
                           paddingVertical: 4,
                           borderRadius: radius.pill,
-                          backgroundColor: selected || pressed ? c.track : c.surface,
+                          backgroundColor: selected || pressed || hovered ? c.track : c.surface,
                           borderWidth: 1.5,
                           borderColor: selected ? c.primaryText : c.border,
                           opacity: used ? DISABLED_OPACITY : 1,
@@ -324,7 +324,7 @@ export default function CategoryEditorScreen() {
                 onPress={() => setPickingIcon(true)}
                 accessibilityRole="button"
                 accessibilityLabel={`${t('editor.icon.change')}: ${t(iconLabelKey(draft.icon))}`}
-                style={({ pressed }) => ({
+                style={({ pressed, hovered }) => ({
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: spacing.md,
@@ -332,7 +332,7 @@ export default function CategoryEditorScreen() {
                   paddingHorizontal: spacing.md,
                   paddingVertical: spacing.sm,
                   borderRadius: radius.md,
-                  backgroundColor: pressed ? c.track : c.surface,
+                  backgroundColor: pressed || hovered ? c.track : c.surface,
                   borderWidth: 1.5,
                   borderColor: c.border,
                 })}

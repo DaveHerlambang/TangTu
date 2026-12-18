@@ -101,14 +101,14 @@ export function MenuItem({ label, icon, hint, destructive, onPress }: MenuItemPr
     <Touchable
       onPress={onPress}
       accessibilityRole="menuitem"
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
         paddingHorizontal: spacing.md,
         paddingVertical: spacing.md,
         borderRadius: radius.md,
-        backgroundColor: pressed ? theme.colors.track : 'transparent',
+        backgroundColor: pressed || hovered ? theme.colors.track : 'transparent',
       })}
     >
       {icon ? <Icon name={icon} size={20} color={destructive ? theme.colors.danger : theme.colors.text} /> : null}

@@ -54,7 +54,7 @@ export function IconButton({ icon, label, onPress, size = 'md', tone = 'soft', c
       accessibilityLabel={label}
       accessibilityState={{ disabled: off, busy: !!busy }}
       hitSlop={slop > 0 ? slop : undefined}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }) => [
         {
           width: d,
           height: d,
@@ -66,8 +66,8 @@ export function IconButton({ icon, label, onPress, size = 'md', tone = 'soft', c
         },
         // `primary` has no darker step, so it shrinks like a Button does.
         tone === 'primary' && pressScale(pressed, 'button'),
-        tone === 'soft' && { backgroundColor: pressed ? c.border : c.track },
-        tone === 'outline' && { backgroundColor: pressed ? c.track : c.surface, borderWidth: 1, borderColor: c.border },
+        tone === 'soft' && { backgroundColor: pressed || hovered ? c.border : c.track },
+        tone === 'outline' && { backgroundColor: pressed || hovered ? c.track : c.surface, borderWidth: 1, borderColor: c.border },
         tone === 'primary' && { backgroundColor: c.primary },
         style,
       ]}

@@ -48,13 +48,13 @@ export function StartDaySheet({ value, onPick, onClose }: { value: number; onPic
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   accessibilityLabel={t('settings.startDay.value', { day })}
-                  style={({ pressed }) => ({
+                  style={({ pressed, hovered }) => ({
                     width: 40,
                     height: 40,
                     borderRadius: radius.pill,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: selected ? c.primary : pressed ? c.track : 'transparent',
+                    backgroundColor: selected ? c.primary : pressed || hovered ? c.track : 'transparent',
                   })}
                 >
                   <AppText variant="label" tone={selected ? 'onPrimary' : 'default'}>
@@ -76,7 +76,7 @@ export function StartDaySheet({ value, onPick, onClose }: { value: number; onPic
           accessibilityRole="button"
           accessibilityState={{ selected: last }}
           accessibilityLabel={`${t('settings.startDay.last')}. ${dates}`}
-          style={({ pressed }) => ({
+          style={({ pressed, hovered }) => ({
             minHeight: 56,
             borderRadius: radius.lg,
             alignItems: 'center',
@@ -84,7 +84,7 @@ export function StartDaySheet({ value, onPick, onClose }: { value: number; onPic
             gap: 2,
             paddingVertical: spacing.sm,
             paddingHorizontal: spacing.lg,
-            backgroundColor: last ? c.primary : pressed ? c.track : c.surface,
+            backgroundColor: last ? c.primary : pressed || hovered ? c.track : c.surface,
             borderWidth: 1,
             borderColor: last ? c.primary : c.border,
           })}

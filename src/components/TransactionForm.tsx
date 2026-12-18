@@ -628,13 +628,13 @@ export function TransactionForm({
           accessibilityHint={t('tx.amount.a11yHint')}
           accessibilityState={{ expanded: padOpen }}
           onLayout={(e) => setAmountBoxWidth(e.nativeEvent.layout.width)}
-          style={({ pressed }) => ({
+          style={({ pressed, hovered }) => ({
             alignItems: 'center',
             gap: spacing.sm,
             paddingVertical: spacing.md,
             paddingHorizontal: spacing.md,
             borderRadius: radius.lg,
-            backgroundColor: pressed ? c.track : 'transparent',
+            backgroundColor: pressed || hovered ? c.track : 'transparent',
           })}
         >
           <Animated.View
@@ -802,7 +802,7 @@ export function TransactionForm({
                           accessibilityRole="radio"
                           accessibilityState={{ selected }}
                           accessibilityLabel={name}
-                          style={({ pressed }) => ({
+                          style={({ pressed, hovered }) => ({
                             alignItems: 'center',
                             gap: 4,
                             paddingVertical: spacing.sm,
@@ -810,7 +810,7 @@ export function TransactionForm({
                             borderRadius: radius.md,
                             borderWidth: 1.5,
                             borderColor: selected ? c.primaryText : 'transparent',
-                            backgroundColor: selected || pressed ? c.track : 'transparent',
+                            backgroundColor: selected || pressed || hovered ? c.track : 'transparent',
                           })}
                         >
                           <CategoryBadge icon={cat.icon} tint={cat.tint} />
@@ -832,12 +832,12 @@ export function TransactionForm({
                       }}
                       accessibilityRole="button"
                       accessibilityLabel={t('screen.newCategory')}
-                      style={({ pressed }) => ({
+                      style={({ pressed, hovered }) => ({
                         alignItems: 'center',
                         gap: 4,
                         paddingVertical: spacing.sm,
                         borderRadius: radius.md,
-                        backgroundColor: pressed ? c.track : 'transparent',
+                        backgroundColor: pressed || hovered ? c.track : 'transparent',
                       })}
                     >
                       <View
@@ -1027,7 +1027,7 @@ function WalletCard({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${name}`}
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
@@ -1037,7 +1037,7 @@ function WalletCard({
         borderRadius: radius.md,
         borderWidth: 1.5,
         borderColor: c.border,
-        backgroundColor: pressed ? c.track : c.surface,
+        backgroundColor: pressed || hovered ? c.track : c.surface,
       })}
     >
       {wallet ? <CategoryBadge icon={wallet.icon} tint={wallet.tint} /> : null}
@@ -1072,14 +1072,14 @@ function DateLeaf({ day, label, onPress }: { day: Date; label: string; onPress: 
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         width: LEAF_SIZE,
         height: LEAF_SIZE,
         borderRadius: radius.md,
         borderWidth: 1.5,
         borderColor: c.border,
         overflow: 'hidden',
-        backgroundColor: pressed ? c.track : c.surface,
+        backgroundColor: pressed || hovered ? c.track : c.surface,
       })}
     >
       {/* The month at the spec's smallest size, in ordinary letters (0.14.1, audit I5/T4: it was 9 px capitals). */}

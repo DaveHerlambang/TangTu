@@ -103,14 +103,14 @@ export function CalendarGrid({ from, to, onPick, maxDate, shortcuts }: CalendarG
                     accessibilityRole="button"
                     accessibilityState={{ selected: endpoint, disabled }}
                     accessibilityLabel={`${formatWeekdayDayMonth(day, lang)} ${day.getFullYear()}`}
-                    style={({ pressed }) => ({
+                    style={({ pressed, hovered }) => ({
                       alignSelf: 'center',
                       width: DOT,
                       height: DOT,
                       borderRadius: DOT / 2,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: endpoint ? c.primary : pressed ? c.border : 'transparent',
+                      backgroundColor: endpoint ? c.primary : pressed || hovered ? c.border : 'transparent',
                       borderWidth: sameDay(day, today) && !endpoint ? 1.5 : 0,
                       borderColor: c.primaryText,
                       opacity: disabled ? DISABLED_OPACITY : 1,
@@ -138,12 +138,12 @@ export function QuickChip({ label, selected, onPress }: { label: string; selecte
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         minHeight: 32,
         paddingHorizontal: spacing.md,
         borderRadius: radius.pill,
         justifyContent: 'center',
-        backgroundColor: selected ? c.primary : pressed ? c.border : c.track,
+        backgroundColor: selected ? c.primary : pressed || hovered ? c.border : c.track,
       })}
     >
       <AppText variant="label" tone={selected ? 'onPrimary' : 'default'}>

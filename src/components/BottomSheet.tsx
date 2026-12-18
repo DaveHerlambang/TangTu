@@ -11,7 +11,7 @@ import { useWideLayout } from '@/hooks/useWideLayout';
 import { useKeyboardInset } from '@/platform/keyboardViewport';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { spacing } from '@/theme/themes';
+import { SCRIM, radius, spacing } from '@/theme/themes';
 
 interface BottomSheetProps {
   visible: boolean;
@@ -101,7 +101,7 @@ export function BottomSheet({ visible, onClose, onOpened, children }: BottomShee
               onPress={onClose}
               accessibilityRole="button"
               accessibilityLabel={t('common.close')}
-              style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10, 12, 20, 0.35)' }]}
+              style={[StyleSheet.absoluteFill, { backgroundColor: SCRIM }]}
             />
             <Animated.View
               style={[
@@ -110,14 +110,14 @@ export function BottomSheet({ visible, onClose, onOpened, children }: BottomShee
                       width: '100%',
                       maxWidth: 440,
                       backgroundColor: theme.colors.surface,
-                      borderRadius: 28,
+                      borderRadius: radius.xl,
                       padding: spacing.xl,
                       boxShadow: `0px 16px 40px ${theme.colors.shadow}`,
                     }
                   : {
                       backgroundColor: theme.colors.surface,
-                      borderTopLeftRadius: 28,
-                      borderTopRightRadius: 28,
+                      borderTopLeftRadius: radius.xl,
+                      borderTopRightRadius: radius.xl,
                       paddingHorizontal: spacing.lg,
                       paddingTop: spacing.sm,
                       // The home indicator is under the keyboard while one is open.

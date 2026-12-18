@@ -57,7 +57,7 @@ export function DayStrip({ anchor, marked, onPick }: DayStripProps) {
             accessibilityRole="button"
             accessibilityState={{ selected }}
             accessibilityLabel={formatWeekdayDayMonth(day, lang)}
-            style={({ pressed }) => ({
+            style={({ pressed, hovered }) => ({
               flex: 1,
               minHeight: 56,
               marginHorizontal: 2,
@@ -65,7 +65,7 @@ export function DayStrip({ anchor, marked, onPick }: DayStripProps) {
               alignItems: 'center',
               justifyContent: 'center',
               gap: 2,
-              backgroundColor: selected ? c.primary : pressed ? c.track : 'transparent',
+              backgroundColor: selected ? c.primary : pressed || hovered ? c.track : 'transparent',
               borderWidth: isToday && !selected ? 1.5 : 0,
               borderColor: c.primaryText,
             })}

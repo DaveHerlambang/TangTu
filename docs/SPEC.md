@@ -737,8 +737,12 @@ font size up to **1.3×**; text boxes use `minHeight`, never `height`; big numbe
 `adjustsFontSizeToFit` + `numberOfLines={1}`. Three-letter months everywhere, from the month tables of §6.5 (never Android's "Sept").
 
 ### 6.3 Shape, spacing, components, motion
-- `radius = { sm: 10, md: 14, lg: 20, pill: 999 }`; `spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 }`.
+- `radius = { sm: 10, md: 14, lg: 20, xl: 28, pill: 999 }` (`xl` = a sheet's corner, 0.14.6; the veil behind a sheet or dialog is `SCRIM`); `spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 }`.
 - Card = `surface`, radius `lg`, padding 14, theme shadow. Touch targets ≥ 44 pt (`hitSlop`).
+- **Hover (web only)** (0.14.6, audit T8): `Touchable` hands its style `{ pressed, hovered }`; `hovered` is true only
+  with a mouse over it in a browser, never on a phone. A thing that turns its fill a step darker when pressed does the
+  same on hover (rows, cells, pills, round and soft buttons); a card or a filled `primary` button only shrinks on press
+  and has no hover.
 - **`accent` is the money colour** (0.14.5, audit T7): it colours amounts and chart bars, never ordinary text. A
   Settings row's value ("English", "Dark") is `muted`; What's new's section headings (New / Improved / Fixed) share one
   marker, `primaryText`, and are told apart by their words.

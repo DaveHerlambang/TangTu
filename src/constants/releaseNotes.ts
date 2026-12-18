@@ -25,6 +25,28 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.14.6',
+    date: '2026-12-18',
+    en: {
+      summary: 'On the web, buttons and rows now react when you point at them.',
+      sections: [
+        {
+          heading: 'improved',
+          items: ['On the web version, rows, buttons and pills get a slightly darker background when the mouse is over them. Nothing changes on your phone.'],
+        },
+      ],
+    },
+    id: {
+      summary: 'Di versi web, tombol dan baris kini bereaksi saat ditunjuk.',
+      sections: [
+        {
+          heading: 'improved',
+          items: ['Di versi web, baris, tombol, dan pill mendapat latar yang sedikit lebih gelap saat kursor ada di atasnya. Di HP tidak ada yang berubah.'],
+        },
+      ],
+    },
+  },
+  {
     version: '0.14.5',
     date: '2026-12-18',
     en: {

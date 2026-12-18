@@ -49,7 +49,7 @@ export function ChoiceSheet<K extends string>({
         accessibilityRole="radio"
         accessibilityState={{ selected }}
         accessibilityLabel={o.detail ? `${o.label}, ${o.detail}` : o.label}
-        style={({ pressed }) => ({
+        style={({ pressed, hovered }) => ({
           flexDirection: 'row',
           alignItems: 'center',
           gap: spacing.md,
@@ -57,7 +57,7 @@ export function ChoiceSheet<K extends string>({
           paddingHorizontal: spacing.md,
           paddingVertical: spacing.sm,
           borderRadius: radius.md,
-          backgroundColor: selected || pressed ? c.track : 'transparent',
+          backgroundColor: selected || pressed || hovered ? c.track : 'transparent',
         })}
       >
         {o.leading}

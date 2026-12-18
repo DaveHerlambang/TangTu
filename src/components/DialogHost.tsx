@@ -7,7 +7,7 @@ import { Touchable } from '@/components/Touchable';
 import { useT } from '@/i18n';
 import { useDialogStore } from '@/store/useDialogStore';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/themes';
+import { SCRIM, radius, spacing } from '@/theme/themes';
 
 /**
  * The web build's dialog (0.6.0; the phone uses the system's, see `showAlert`): a card in the middle of the
@@ -41,7 +41,7 @@ export function DialogHost() {
           onPress={() => close(dialog.id, cancel)}
           accessibilityRole="button"
           accessibilityLabel={t('common.close')}
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10, 12, 20, 0.35)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: SCRIM }]}
         />
         <View
           accessibilityRole="alert"

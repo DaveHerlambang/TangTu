@@ -279,7 +279,7 @@ export default function BillEditorScreen() {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${value}`}
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
@@ -288,7 +288,7 @@ export default function BillEditorScreen() {
         borderRadius: radius.md,
         borderWidth: 1.5,
         borderColor: c.border,
-        backgroundColor: pressed ? c.track : c.surface,
+        backgroundColor: pressed || hovered ? c.track : c.surface,
       })}
     >
       {leading}
@@ -333,7 +333,7 @@ export default function BillEditorScreen() {
                   }}
                   accessibilityRole="button"
                   accessibilityLabel={t('shares.edit.useName', { name: s.title })}
-                  style={({ pressed }) => ({
+                  style={({ pressed, hovered }) => ({
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: spacing.sm,
@@ -341,7 +341,7 @@ export default function BillEditorScreen() {
                     paddingRight: spacing.md,
                     paddingVertical: 4,
                     borderRadius: radius.pill,
-                    backgroundColor: pressed ? c.border : c.track,
+                    backgroundColor: pressed || hovered ? c.border : c.track,
                   })}
                 >
                   <ShareBadge name={s.title} logo={s.key} size={26} />

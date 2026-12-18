@@ -170,7 +170,7 @@ export default function BackupsScreen() {
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
                 accessibilityLabel={t('backups.item', { when, detail, age })}
-                style={({ pressed }) => ({
+                style={({ pressed, hovered }) => ({
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: spacing.md,
@@ -178,7 +178,7 @@ export default function BackupsScreen() {
                   borderRadius: radius.md,
                   borderWidth: 1.5,
                   borderColor: on ? c.primaryText : c.surface,
-                  backgroundColor: pressed ? c.track : c.surface,
+                  backgroundColor: pressed || hovered ? c.track : c.surface,
                 })}
               >
                 <View
@@ -284,7 +284,7 @@ function SheetRow({ icon, label, detail, onPress }: { icon: IconName; label: str
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={detail}
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
@@ -292,7 +292,7 @@ function SheetRow({ icon, label, detail, onPress }: { icon: IconName; label: str
         paddingHorizontal: spacing.md,
         paddingVertical: spacing.sm,
         borderRadius: radius.md,
-        backgroundColor: pressed ? theme.colors.track : 'transparent',
+        backgroundColor: pressed || hovered ? theme.colors.track : 'transparent',
       })}
     >
       <Icon name={icon} size={22} color={theme.colors.text} />

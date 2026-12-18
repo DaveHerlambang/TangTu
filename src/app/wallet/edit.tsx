@@ -265,7 +265,7 @@ export default function WalletEditorScreen() {
             onPress={() => setSheet('since')}
             accessibilityRole="button"
             accessibilityLabel={`${t('wallet.since')}: ${formatWeekdayDayMonth(draft.since, lang)}`}
-            style={({ pressed }) => ({
+            style={({ pressed, hovered }) => ({
               flexDirection: 'row',
               alignItems: 'center',
               gap: spacing.sm,
@@ -274,7 +274,7 @@ export default function WalletEditorScreen() {
               borderRadius: radius.md,
               borderWidth: 1.5,
               borderColor: c.border,
-              backgroundColor: pressed ? c.track : c.surface,
+              backgroundColor: pressed || hovered ? c.track : c.surface,
               alignSelf: 'flex-start',
             })}
           >
@@ -289,7 +289,7 @@ export default function WalletEditorScreen() {
             onPress={() => setSheet('icon')}
             accessibilityRole="button"
             accessibilityLabel={`${t('editor.icon.change')}: ${t(iconLabelKey(draft.icon))}`}
-            style={({ pressed }) => ({
+            style={({ pressed, hovered }) => ({
               flexDirection: 'row',
               alignItems: 'center',
               gap: spacing.md,
@@ -297,7 +297,7 @@ export default function WalletEditorScreen() {
               paddingHorizontal: spacing.md,
               paddingVertical: spacing.sm,
               borderRadius: radius.md,
-              backgroundColor: pressed ? c.track : c.surface,
+              backgroundColor: pressed || hovered ? c.track : c.surface,
               borderWidth: 1.5,
               borderColor: c.border,
             })}

@@ -361,12 +361,12 @@ function Row({
       accessibilityState={{ busy: !!busy, disabled: !!(busy || disabled) }}
       accessibilityLabel={value ? `${label}, ${value}` : label}
       accessibilityHint={detail}
-      style={({ pressed }) => ({
+      style={({ pressed, hovered }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
         padding: spacing.md,
-        backgroundColor: pressed ? theme.colors.track : 'transparent',
+        backgroundColor: pressed || hovered ? theme.colors.track : 'transparent',
         opacity: disabled && !busy ? DISABLED_OPACITY : 1,
       })}
     >

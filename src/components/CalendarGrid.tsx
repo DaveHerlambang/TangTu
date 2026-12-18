@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { Icon, type IconName } from '@/components/Icon';
+import { IconButton } from '@/components/IconButton';
 import { Touchable } from '@/components/Touchable';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
@@ -148,28 +148,6 @@ export function QuickChip({ label, selected, onPress }: { label: string; selecte
       <AppText variant="label" tone={selected ? 'onPrimary' : 'default'}>
         {label}
       </AppText>
-    </Touchable>
-  );
-}
-
-function IconButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  const { theme } = useTheme();
-  return (
-    <Touchable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={6}
-      style={({ pressed }) => ({
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: pressed ? theme.colors.border : theme.colors.track,
-      })}
-    >
-      <Icon name={icon} size={17} color={theme.colors.text} />
     </Touchable>
   );
 }

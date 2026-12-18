@@ -8,6 +8,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Icon, type IconName } from '@/components/Icon';
+import { IconButton } from '@/components/IconButton';
 import { LoadError } from '@/components/LoadError';
 import { Touchable } from '@/components/Touchable';
 import type { BackupFile } from '@/db/backupRepository';
@@ -233,24 +234,15 @@ export default function BackupsScreen() {
           <AppText variant="caption" tone="muted" numberOfLines={1}>
             {t('backups.selected', { when: backupWhen(selected.createdAt, translator) })}
           </AppText>
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Touchable
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <IconButton
+              icon="trash-outline"
+              size="lg"
+              label={t('backups.delete')}
+              busy={busy === 'delete'}
+              disabled={busy !== null && busy !== 'delete'}
               onPress={() => doDelete(selected)}
-              disabled={busy !== null}
-              accessibilityRole="button"
-              accessibilityLabel={t('backups.delete')}
-              style={({ pressed }) => ({
-                width: 48,
-                height: 48,
-                borderRadius: 24,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: pressed ? c.border : c.track,
-                opacity: busy !== null && busy !== 'delete' ? 0.45 : 1,
-              })}
-            >
-              {busy === 'delete' ? <ActivityIndicator size="small" color={c.textMuted} /> : <Icon name="trash-outline" size={20} color={c.text} />}
-            </Touchable>
+            />
             <Button
               label={t('backups.saveJson')}
               kind="soft"

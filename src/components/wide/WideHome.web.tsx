@@ -9,7 +9,9 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { CategoryBadge } from '@/components/CategoryBadge';
+import { DetailsPill } from '@/components/DetailsPill';
 import { Icon, type IconName } from '@/components/Icon';
+import { IconButton } from '@/components/IconButton';
 import { LoadError } from '@/components/LoadError';
 import { NotificationBell } from '@/components/NotificationBell';
 import { PeriodHeader } from '@/components/PeriodHeader';
@@ -65,7 +67,6 @@ const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDat
 export function WideHome() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
-  const c = theme.colors;
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const translator = useT();
   const { t } = translator;
@@ -136,14 +137,7 @@ export function WideHome() {
             right={
               <>
                 <NotificationBell />
-                <Touchable
-                  onPress={() => router.push('/settings')}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('home.settings')}
-                  style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.7 : 1 }]}
-                >
-                  <Icon name="settings-outline" size={18} color={c.text} />
-                </Touchable>
+                <IconButton icon="settings-outline" tone="outline" label={t('home.settings')} onPress={() => router.push('/settings')} />
               </>
             }
           />
@@ -243,8 +237,6 @@ function SummaryCard({
   /** What moved this period (shown when moves aren't counted, or between all wallets). */
   moveLine: { in: number; out: number } | { between: number } | null;
 }) {
-  const { theme } = useTheme();
-  const c = theme.colors;
   const { t, tp } = useT();
   const { spoken } = useAmounts();
   return (
@@ -253,26 +245,8 @@ function SummaryCard({
         <AppText variant="label" tone="muted" style={{ flex: 1 }}>
           {caption}
         </AppText>
-        <AmountsToggle variant="pill" />
-        <Touchable
-          onPress={() => router.navigate('/charts')}
-          accessibilityRole="button"
-          style={({ pressed }) => ({
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 2,
-            minHeight: 22,
-            paddingHorizontal: spacing.sm,
-            borderRadius: radius.pill,
-            backgroundColor: c.track,
-            opacity: pressed ? 0.7 : 1,
-          })}
-        >
-          <AppText variant="caption" style={{ color: c.primaryText }}>
-            {t('home.details')}
-          </AppText>
-          <Icon name="chevron-forward" size={12} color={c.primaryText} />
-        </Touchable>
+        <AmountsToggle />
+        <DetailsPill />
       </View>
       <View
         accessible
@@ -603,25 +577,16 @@ function QuickEntry({ amountRef, wallets }: { amountRef: React.RefObject<TextInp
           ) : null}
           {move ? (
             <>
-              <Touchable
+              <IconButton
+                icon="swap-horizontal"
+                tone="primary"
+                size="lg"
+                label={t('move.swap')}
                 onPress={() => {
                   setPickedWallet(toWalletId);
                   setPickedTo(walletId);
                 }}
-                accessibilityRole="button"
-                accessibilityLabel={t('move.swap')}
-                style={({ pressed }) => ({
-                  width: 40,
-                  height: 40,
-                  borderRadius: 20,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: c.primary,
-                  opacity: pressed ? 0.8 : 1,
-                })}
-              >
-                <Icon name="swap-horizontal" size={20} color={c.onPrimary} />
-              </Touchable>
+              />
               <WalletSelect
                 label={t('move.to')}
                 wallets={wallets.wallets.filter((w) => w.id !== walletId)}
@@ -1206,16 +1171,6 @@ const makeStyles = (t: Theme) =>
     screen: { flex: 1, flexDirection: 'row', backgroundColor: t.colors.background },
     main: { padding: spacing.xl, alignItems: 'center' },
     column: { width: '100%', maxWidth: 1200, gap: spacing.lg },
-    headerButton: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: t.colors.surface,
-      borderWidth: 1,
-      borderColor: t.colors.border,
-    },
     table: {
       borderRadius: radius.lg,
       backgroundColor: t.colors.surface,

@@ -5,12 +5,14 @@ import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanim
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AmountsToggle } from '@/components/AmountsToggle';
+import { DetailsPill } from '@/components/DetailsPill';
 import { AmountText } from '@/components/AmountText';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { CategoryBadge } from '@/components/CategoryBadge';
 import { Icon } from '@/components/Icon';
+import { IconButton } from '@/components/IconButton';
 import { LegacyOffer } from '@/components/LegacyOffer';
 import { AddFab } from '@/components/AddFab';
 import { LoadError } from '@/components/LoadError';
@@ -40,7 +42,7 @@ import { useWideLayout } from '@/hooks/useWideLayout';
 import { usePeriodSettings, useSelectedPeriod } from '@/hooks/usePeriodSettings';
 import { useT } from '@/i18n';
 import { useTheme, useThemedStyles } from '@/theme/ThemeProvider';
-import { radius, spacing, type Theme } from '@/theme/themes';
+import { spacing, type Theme } from '@/theme/themes';
 import { categoryName } from '@/utils/categoryNames';
 import { billsStillDue, periodDays } from '@/utils/bills';
 import { formatDayLabel, formatPeriodName, localDayKey, periodRange } from '@/utils/format';
@@ -162,15 +164,7 @@ function PhoneHome() {
         right={
           <>
             <NotificationBell />
-            <Touchable
-              onPress={() => router.push('/settings')}
-              accessibilityRole="button"
-              accessibilityLabel={t('home.settings')}
-              hitSlop={6}
-              style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.7 : 1 }]}
-            >
-              <Icon name="settings-outline" size={18} color={c.text} />
-            </Touchable>
+            <IconButton icon="settings-outline" tone="outline" label={t('home.settings')} onPress={() => router.push('/settings')} />
           </>
         }
       />
@@ -371,7 +365,6 @@ function SummaryCard({
   onCountPress: () => void;
 }) {
   const styles = useThemedStyles(makeStyles);
-  const { theme } = useTheme();
   const { t, tp, lang } = useT();
   const { spoken } = useAmounts();
   const top = s.byCategory[0] ?? null;
@@ -386,18 +379,8 @@ function SummaryCard({
     <Card style={{ gap: spacing.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         {switcher}
-        <AmountsToggle variant="pill" />
-        <Touchable
-          onPress={() => router.navigate('/charts')}
-          accessibilityRole="button"
-          hitSlop={{ top: 11, bottom: 11, left: 4, right: 8 }}
-          style={({ pressed }) => [styles.detailsPill, { opacity: pressed ? 0.7 : 1 }]}
-        >
-          <AppText variant="caption" style={{ color: theme.colors.primaryText }}>
-            {t('home.details')}
-          </AppText>
-          <Icon name="chevron-forward" size={12} color={theme.colors.primaryText} />
-        </Touchable>
+        <AmountsToggle />
+        <DetailsPill />
       </View>
 
       <View accessible accessibilityLabel={`${t('home.summary.balance')}: ${spoken(balance, s.currency)}`} style={{ gap: 2 }}>
@@ -541,25 +524,6 @@ function SummaryCard({
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.colors.background },
-    headerButton: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: t.colors.surface,
-      borderWidth: 1,
-      borderColor: t.colors.border,
-    },
-    detailsPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 2,
-      minHeight: 22,
-      paddingHorizontal: spacing.sm,
-      borderRadius: radius.pill,
-      backgroundColor: t.colors.track,
-    },
     stats: {
       flexDirection: 'row',
       alignItems: 'stretch',

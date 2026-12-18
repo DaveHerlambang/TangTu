@@ -22,6 +22,7 @@ import { ChoiceSheet } from '@/components/ChoiceSheet';
 import { DatePickerSheet } from '@/components/DatePickerSheet';
 import { FormField } from '@/components/FormField';
 import { Icon } from '@/components/Icon';
+import { IconButton } from '@/components/IconButton';
 import { NumberPad } from '@/components/NumberPad';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { TextField } from '@/components/TextField';
@@ -732,27 +733,17 @@ export function TransactionForm({
                 setWalletSheet('from');
               }}
             />
-            <Touchable
+            <IconButton
+              icon="swap-vertical"
+              tone="primary"
+              size="lg"
+              label={t('move.swap')}
+              style={{ alignSelf: 'center' }}
               onPress={() => {
                 hapticTick();
                 update({ walletId: toWalletId, toWalletId: walletId });
               }}
-              accessibilityRole="button"
-              accessibilityLabel={t('move.swap')}
-              hitSlop={6}
-              style={({ pressed }) => ({
-                alignSelf: 'center',
-                width: 40,
-                height: 40,
-                borderRadius: 20,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: c.primary,
-                opacity: pressed ? 0.8 : 1,
-              })}
-            >
-              <Icon name="swap-vertical" size={20} color={c.onPrimary} />
-            </Touchable>
+            />
             <WalletCard
               label={t('move.to')}
               wallet={walletOf(toWalletId)}

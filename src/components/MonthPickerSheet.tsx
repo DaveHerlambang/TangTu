@@ -4,7 +4,8 @@ import { View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
-import { Icon, type IconName } from '@/components/Icon';
+import { type IconName } from '@/components/Icon';
+import { IconButton } from '@/components/IconButton';
 import { Touchable } from '@/components/Touchable';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
@@ -29,24 +30,7 @@ export function MonthPickerSheet({ visible, value, onSelect, onClose }: MonthPic
   const current = currentKey();
   const [year, setYear] = useState(() => Number(value.slice(0, 4)));
 
-  const arrow = (icon: IconName, delta: number, label: string) => (
-    <Touchable
-      onPress={() => setYear((y) => y + delta)}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={6}
-      style={({ pressed }) => ({
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: pressed ? c.border : c.track,
-      })}
-    >
-      <Icon name={icon} size={17} color={c.text} />
-    </Touchable>
-  );
+  const arrow = (icon: IconName, delta: number, label: string) => <IconButton icon={icon} label={label} onPress={() => setYear((y) => y + delta)} />;
 
   return (
     <BottomSheet visible={visible} onClose={onClose}>

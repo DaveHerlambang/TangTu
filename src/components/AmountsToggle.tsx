@@ -4,32 +4,24 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useAmounts } from '@/hooks/useAmounts';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/themes';
 import { hapticTick } from '@/utils/haptics';
 
 import { useRevealProgress } from './AmountText';
 import { Icon } from './Icon';
-import { Touchable } from './Touchable';
+import { IconButton } from './IconButton';
 
 const layer = { position: 'absolute', top: 0, left: 0 } as const;
+const SIZE = 20;
 
-interface Props {
-  /**
-   * `pill`: the same height, fill and colour as the Home summary's "Details" pill, so the two read as
-   * one pair of controls (a round 32 pt button looked bigger than the pill; a bare icon got lost).
-   * `button`: the round, filled version for the end of a settings row.
-   */
-  variant?: 'pill' | 'button';
-}
-
-/** The eye: shows or hides the Home summary amounts. The icon shows the current state. */
-export function AmountsToggle({ variant = 'button' }: Props) {
+/**
+ * The eye: shows or hides the Home summary amounts. The icon shows the current state. A round 44 `IconButton`
+ * (0.14.2, audit T1), the same height as the wallet pill and "Details" beside it, in `primaryText` like "Details".
+ */
+export function AmountsToggle() {
   const { theme } = useTheme();
   const { visible, toggle } = useAmounts();
   const { t } = useT();
   const progress = useRevealProgress();
-  const pill = variant === 'pill';
-  const size = pill ? 15 : 18;
   // Both icons stay mounted and cross-fade with a slight scale, in step with the amounts.
   const openStyle = useAnimatedStyle(() => ({
     opacity: progress.get(),
@@ -39,33 +31,24 @@ export function AmountsToggle({ variant = 'button' }: Props) {
     opacity: 1 - progress.get(),
     transform: [{ scale: 1 - 0.3 * progress.get() }],
   }));
-  const color = pill ? theme.colors.primaryText : theme.colors.text;
+  const color = theme.colors.primaryText;
   return (
-    <Touchable
+    <IconButton
+      size="lg"
+      label={visible ? t('amounts.hide') : t('amounts.show')}
       onPress={() => {
         hapticTick();
         toggle();
       }}
-      accessibilityRole="button"
-      accessibilityLabel={visible ? t('amounts.hide') : t('amounts.show')}
-      // Still a 44 pt target: 22 + 11 + 11 tall for the pill (less on the right, where "Details" sits).
-      hitSlop={pill ? { top: 11, bottom: 11, left: 8, right: 4 } : 6}
-      style={({ pressed }) => ({
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: radius.pill,
-        backgroundColor: pressed ? theme.colors.border : theme.colors.track,
-        ...(pill ? { minHeight: 22, paddingHorizontal: spacing.sm } : { width: 32, height: 32 }),
-      })}
     >
-      <View style={{ width: size, height: size }}>
+      <View style={{ width: SIZE, height: SIZE }}>
         <Animated.View style={[layer, closedStyle]}>
-          <Icon name="eye-off-outline" size={size} color={color} />
+          <Icon name="eye-off-outline" size={SIZE} color={color} />
         </Animated.View>
         <Animated.View style={[layer, openStyle]}>
-          <Icon name="eye-outline" size={size} color={color} />
+          <Icon name="eye-outline" size={SIZE} color={color} />
         </Animated.View>
       </View>
-    </Touchable>
+    </IconButton>
   );
 }

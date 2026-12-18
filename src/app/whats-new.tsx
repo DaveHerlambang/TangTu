@@ -7,6 +7,7 @@ import { AppText } from '@/components/AppText';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Card } from '@/components/Card';
 import { Icon, type IconName } from '@/components/Icon';
+import { IconButton } from '@/components/IconButton';
 import { Touchable } from '@/components/Touchable';
 import { RELEASE_NOTES, findRelease, latestRelease, type ReleaseHeading, type ReleaseNotes } from '@/constants/releaseNotes';
 import { useT, type Language } from '@/i18n';
@@ -106,30 +107,7 @@ export default function WhatsNewScreen() {
 }
 
 function StepButton({ icon, label, target, onPress }: { icon: IconName; label: string; target: ReleaseNotes | undefined; onPress: (version: string) => void }) {
-  const { theme } = useTheme();
-  const c = theme.colors;
-  const disabled = !target;
-  return (
-    <Touchable
-      onPress={() => target && onPress(target.version)}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      hitSlop={8}
-      style={({ pressed }) => ({
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: pressed ? c.border : c.track,
-        opacity: disabled ? 0.35 : 1,
-      })}
-    >
-      <Icon name={icon} size={17} color={c.text} />
-    </Touchable>
-  );
+  return <IconButton icon={icon} label={label} disabled={!target} onPress={() => target && onPress(target.version)} />;
 }
 
 /** Every release, grouped by series (1.2.x, 1.1.x, …). Only the chosen version's series starts open. */

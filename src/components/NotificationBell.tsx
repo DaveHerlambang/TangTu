@@ -2,8 +2,7 @@ import { router } from 'expo-router';
 import { useCallback } from 'react';
 import { View } from 'react-native';
 
-import { Icon } from '@/components/Icon';
-import { Touchable } from '@/components/Touchable';
+import { IconButton } from '@/components/IconButton';
 import { countUnreadActivity } from '@/db/activityRepository';
 import type { Db } from '@/db/db';
 import { useDbQuery } from '@/hooks/useDbQuery';
@@ -25,24 +24,12 @@ export function NotificationBell() {
   const hasNew = unread > 0;
 
   return (
-    <Touchable
+    <IconButton
+      icon="notifications-outline"
+      tone="outline"
       onPress={() => router.push('/notifications')}
-      accessibilityRole="button"
-      accessibilityLabel={hasNew ? t('bell.labelNew') : t('bell.label')}
-      hitSlop={6}
-      style={({ pressed }) => ({
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: c.surface,
-        borderWidth: 1,
-        borderColor: c.border,
-        opacity: pressed ? 0.7 : 1,
-      })}
+      label={hasNew ? t('bell.labelNew') : t('bell.label')}
     >
-      <Icon name="notifications-outline" size={18} color={c.text} />
       {hasNew && (
         <View
           style={{
@@ -58,6 +45,6 @@ export function NotificationBell() {
           }}
         />
       )}
-    </Touchable>
+    </IconButton>
   );
 }

@@ -5,6 +5,21 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.14.2 — 2026-12-18
+
+**CHANGED**
+- One round icon button, `IconButton` (audit T1): 36 with a 44 target, or 44, in place of six hand-made sizes (32,
+  34, 36, 40, 44, 48) and three press styles. Month arrows, the bell and gear, the share and stepper buttons, What's
+  new's arrows, the move swap and the backup delete all use it; a press makes the fill a step darker.
+- The Home summary's first row is one height: the eye (now round) and "Details" are 44 high like the wallet pill
+  beside them (they were 22). Same on the wide Home.
+
+**UNDER THE HOOD**
+- New `IconButton` and `DetailsPill`; `CalendarGrid`'s private icon button removed; `AmountsToggle` lost its unused
+  `button` / `pill` variants.
+- Dependencies back in line with SDK 58 (`expo-doctor` flagged them): `expo` 58.1.4, `expo-router` 58.1.1,
+  `react-native-worklets` 0.13.3 (patch bumps, via `npx expo install --fix`).
+
 ## 0.14.1 — 2026-12-15
 
 **CHANGED**

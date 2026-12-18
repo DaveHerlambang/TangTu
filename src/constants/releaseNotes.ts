@@ -25,6 +25,34 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.14.2',
+    date: '2026-12-18',
+    en: {
+      summary: 'Round buttons all look and feel the same, and the top row of Home lines up.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'The round buttons (month arrows, bell, settings, share, steppers) now share one size and one look when pressed, and are easy to tap.',
+            "On Home, the eye and Details now match the wallet button's height, so the first row of the summary lines up.",
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Tombol-tombol bulat kini sama semua, dan baris atas Beranda jadi rata.',
+      sections: [
+        {
+          heading: 'improved',
+          items: [
+            'Tombol bulat (panah bulan, lonceng, pengaturan, bagikan, tombol tambah-kurang) kini sama ukuran dan sama tampilannya saat ditekan, dan mudah diketuk.',
+            'Di Beranda, tombol mata dan Detail kini setinggi tombol dompet, jadi baris pertama ringkasan terlihat rata.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.14.1',
     date: '2026-12-15',
     en: {

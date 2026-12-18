@@ -92,7 +92,7 @@ Copy-Item "$T\src\theme\*" "$K\src\theme\"
 ```
 | Copy as-is | Files |
 |---|---|
-| Components | `Touchable`, `AppText`, `Icon`, `Card`, `Button`, `TextField`, `CurrencyField`, `FormField`, `SegmentedControl`, `BottomSheet`, `PopoverMenu`, `SwipeActions`, `ToastHost`, `MonthSwitcher`, `MonthPickerSheet`, `DatePickerSheet`, `CalendarGrid`, `DayStrip`, `ProgressBar`, `LoadingCards` (0.14.1), `SortableList`, `SortableGrid`, `ThemeSwatch`, `ThemedSplash`, `AmountText`, `AmountsToggle`, `NotificationBell`, `ShareBadge` (0.11.0), `DevToolsGear` (all in `src/components/`, `.tsx`) |
+| Components | `Touchable`, `AppText`, `Icon`, `Card`, `Button`, `TextField`, `CurrencyField`, `FormField`, `SegmentedControl`, `BottomSheet`, `PopoverMenu`, `SwipeActions`, `ToastHost`, `MonthSwitcher`, `MonthPickerSheet`, `DatePickerSheet`, `CalendarGrid`, `DayStrip`, `ProgressBar`, `LoadingCards` (0.14.1), `IconButton` and `DetailsPill` (0.14.2), `SortableList`, `SortableGrid`, `ThemeSwatch`, `ThemedSplash`, `AmountText`, `AmountsToggle`, `NotificationBell`, `ShareBadge` (0.11.0), `DevToolsGear` (all in `src/components/`, `.tsx`) |
 | Hooks | `src/hooks/useDbQuery.ts`, `useHideOnScroll.ts`, `useNow.ts`, `useAmounts.ts` |
 | Utils / store | `src/utils/format.ts`, `haptics.ts`, `sanitizePrefs.ts`; `src/store/useAppStore.ts`, `useToastStore.ts`; `src/db/errors.ts` |
 
@@ -529,7 +529,8 @@ logo's top right when a day has more), then asked for the day number **top left*
 ### Home
 - **Balance** (since 0.7.0): the shown wallet's balance (or all wallets') sits at the top of the summary card,
   under the wallet pill, hidden with the other amounts. Since 0.7.1 the card's first row is the wallet pill, the
-  eye and Details; "This month" (or the period's name) labels Spent | Income instead. Under the stats: "Moved in Rp X · out Rp Y" when moves aren't counted (or
+  eye and Details, all three **44 high** since 0.14.2 (the eye a round `IconButton`, Details a `DetailsPill`; they
+  were 22-high pills beside a 44 wallet pill, audit T1); "This month" (or the period's name) labels Spent | Income instead. Under the stats: "Moved in Rp X · out Rp Y" when moves aren't counted (or
   "Moved between wallets: Rp Z" on All wallets), and a **Move money** button once there are two wallets.
 - **Summary card** (since 0.3.0, owner): caption = "This month" / "This period" (or the period's name when
   another one is shown) + eye pill + "Details" pill → **Spent | Income side by side at the same size**
@@ -738,6 +739,11 @@ font size up to **1.3×**; text boxes use `minHeight`, never `height`; big numbe
 ### 6.3 Shape, spacing, components, motion
 - `radius = { sm: 10, md: 14, lg: 20, pill: 999 }`; `spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 }`.
 - Card = `surface`, radius `lg`, padding 14, theme shadow. Touch targets ≥ 44 pt (`hitSlop`).
+- **Round icon buttons are `IconButton`** (0.14.2, audit T1): `md` 36 with a slop to 44 (headers, rows, sheets,
+  month arrows) or `lg` 44 (steppers, the backup bar, the move swap, the eye); `soft` (`track`), `outline` (`surface`
+  with a border: the Home header's bell and gear) or `primary`. Pressed = the fill one step darker; disabled = 40%.
+  No hand-made round buttons in screens. (Chips such as the number pad's hide key and the wide table's row tools
+  are not icon buttons.)
 - Components behave exactly as in TracKar: Button pill 48/36; SegmentedControl (track + raised thumb);
   BottomSheet (260 ms ease-out, shared-value transform, inputs focus `onOpened`; since 0.14.1 its handle (`outline`)
   drags down to close); ToastHost (0.14.1, owner's option B "Pulau ringkas": a

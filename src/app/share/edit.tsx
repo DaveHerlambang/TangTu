@@ -12,6 +12,7 @@ import { CategoryBadge } from '@/components/CategoryBadge';
 import { ChoiceSheet } from '@/components/ChoiceSheet';
 import { FormField } from '@/components/FormField';
 import { Icon } from '@/components/Icon';
+import { IconButton } from '@/components/IconButton';
 import { LoadError } from '@/components/LoadError';
 import { ShareBadge } from '@/components/ShareBadge';
 import { TextField } from '@/components/TextField';
@@ -390,24 +391,7 @@ export default function ShareEditorScreen() {
   );
 
   const stepButton = (icon: 'remove' | 'add' | 'chevron-back' | 'chevron-forward', label: string, onPress: () => void, disabled: boolean) => (
-    <Touchable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={4}
-      style={({ pressed }) => ({
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: pressed ? c.border : c.track,
-        opacity: disabled ? 0.4 : 1,
-      })}
-    >
-      <Icon name={icon} size={18} color={c.text} />
-    </Touchable>
+    <IconButton icon={icon} label={label} disabled={disabled} onPress={onPress} />
   );
 
   const nameMessage = tried && !draft.name.trim() ? t('error.share.nameEmpty') : null;

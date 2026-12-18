@@ -9,6 +9,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { CategoryBadge } from '@/components/CategoryBadge';
 import { Icon } from '@/components/Icon';
+import { IconButton } from '@/components/IconButton';
 import { LoadError } from '@/components/LoadError';
 import { ShareBadge } from '@/components/ShareBadge';
 import { Touchable } from '@/components/Touchable';
@@ -207,22 +208,11 @@ export default function ShareScreen() {
                         </AppText>
                       </View>
                       {/* Their own bill as a picture (0.12.0). */}
-                      <Touchable
+                      <IconButton
+                        icon="share-outline"
+                        label={t('shareCard.sendMember', { name: m.name })}
                         onPress={() => router.push({ pathname: '/share/card', params: { id: share.id, member: m.id } })}
-                        accessibilityRole="button"
-                        accessibilityLabel={t('shareCard.sendMember', { name: m.name })}
-                        hitSlop={6}
-                        style={({ pressed }) => ({
-                          width: 36,
-                          height: 36,
-                          borderRadius: 18,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: pressed ? c.border : c.track,
-                        })}
-                      >
-                        <Icon name="share-outline" size={18} color={c.text} />
-                      </Touchable>
+                      />
                       {d.owed.length > 0 ? (
                         <Button
                           label={t('shares.paid')}
@@ -435,46 +425,14 @@ function PaySheet({
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <Touchable
-            onPress={() => step(-1)}
-            disabled={months <= 1}
-            accessibilityRole="button"
-            accessibilityLabel={t('shares.pay.fewer')}
-            style={({ pressed }) => ({
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: pressed ? c.border : c.track,
-              opacity: months <= 1 ? 0.4 : 1,
-            })}
-          >
-            <Icon name="remove" size={20} color={c.text} />
-          </Touchable>
+          <IconButton icon="remove" size="lg" label={t('shares.pay.fewer')} disabled={months <= 1} onPress={() => step(-1)} />
           <View style={{ flex: 1, alignItems: 'center' }} accessibilityLiveRegion="polite">
             <AppText variant="heading">{tp('count.months', months)}</AppText>
             <AppText variant="caption" tone="muted">
               {formatMonthSpan(paid.months, lang)}
             </AppText>
           </View>
-          <Touchable
-            onPress={() => step(1)}
-            disabled={months >= dues.owed.length}
-            accessibilityRole="button"
-            accessibilityLabel={t('shares.pay.more')}
-            style={({ pressed }) => ({
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: pressed ? c.border : c.track,
-              opacity: months >= dues.owed.length ? 0.4 : 1,
-            })}
-          >
-            <Icon name="add" size={20} color={c.text} />
-          </Touchable>
+          <IconButton icon="add" size="lg" label={t('shares.pay.more')} disabled={months >= dues.owed.length} onPress={() => step(1)} />
         </View>
         <AppText variant="caption" tone="muted" style={{ textAlign: 'center' }}>
           {months < dues.owed.length

@@ -25,6 +25,7 @@ import { Touchable } from '@/components/Touchable';
 import { WideHome } from '@/components/wide/WideHome';
 import type { Db } from '@/db/db';
 import { loadBillsBetween } from '@/db/billsRepository';
+import { loadCardsData } from '@/db/cardsRepository';
 import { listTransactions, SEARCH_LIMIT } from '@/db/transactionsRepository';
 import { useAmounts, useHideAmountsOnLeave } from '@/hooks/useAmounts';
 import { useDbQuery } from '@/hooks/useDbQuery';
@@ -46,6 +47,7 @@ import { spacing, type Theme } from '@/theme/themes';
 import { pressScale } from '@/theme/press';
 import { categoryName } from '@/utils/categoryNames';
 import { billsStillDue, periodDays } from '@/utils/bills';
+import { cardsStillDue } from '@/utils/creditCard';
 import { formatDayLabel, formatPeriodName, localDayKey, periodRange } from '@/utils/format';
 import { DEFAULT_CURRENCY, formatMoney } from '@/utils/money';
 import {
@@ -87,6 +89,8 @@ function PhoneHome() {
   // The wallet shown (0.7.0): reads wait until the wallets are known, so "All wallets" never flashes first.
   const wallets = useWallets();
   const { ready: walletsReady, walletId } = wallets;
+  const mainId = wallets.main?.id;
+  const cardList = useMemo(() => wallets.wallets.filter((w) => w.kind === 'card'), [wallets.wallets]);
   const countMoves = useAppStore((s) => s.countMoves);
   const load = useCallback(
     async (db: Db) => {
@@ -98,9 +102,11 @@ function PhoneHome() {
         listMoves(db, { ...range, walletId }),
         loadBillsBetween(db, days.from, days.to),
       ]);
-      return { rows, moves, bills };
+      // The cards' statements due in the period come off the paying wallet's own "left" (0.15.0): the main one.
+      const cards = walletId !== undefined && walletId === mainId ? await loadCardsData(db, cardList, bills.bills) : [];
+      return { rows, moves, bills, cards };
     },
-    [key, startDay, walletsReady, walletId],
+    [key, startDay, walletsReady, walletId, mainId, cardList],
   );
   const { data: read, error, reload } = useDbQuery(load);
   const data = read?.rows;
@@ -113,13 +119,16 @@ function PhoneHome() {
     // Bills not paid yet in this period come off "left" (0.14.0, §3).
     const bills = read?.bills;
     if (!bills) return base;
-    const due = billsStillDue(bills.bills, bills.payments, { key, startDay }, localDayKey(new Date()), {
+    const today = localDayKey(new Date());
+    const due = billsStillDue(bills.bills, bills.payments, { key, startDay }, today, {
       walletId: walletId ?? null,
       mainId: wallets.main?.id ?? null,
     });
-    return withBills(base, due);
+    return withBills(base, due + cardsStillDue(read?.cards ?? [], periodDays(key, startDay), today));
   }, [rows, currency, key, startDay, countMoves, walletId, moved, read, wallets.main]);
   const balance = walletId ? (wallets.balances.get(walletId) ?? 0) : wallets.total;
+  // A credit card shows what it owes (0.15.0) and opens its own screen.
+  const shownCard = wallets.current?.kind === 'card' && !wallets.isAll ? wallets.current : null;
   const walletLabelOf = (id: string) => {
     const w = wallets.wallets.find((x) => x.id === id);
     return w ? wallets.name(w) : t('wallet.main');
@@ -170,7 +179,7 @@ function PhoneHome() {
         }
       />
       <LegacyOffer />
-      {wallets.current && wallets.current.balance_since === null && !search.active ? (
+      {wallets.current && wallets.current.kind !== 'card' && wallets.current.balance_since === null && !search.active ? (
         <Card style={{ gap: spacing.md }}>
           <View style={{ gap: 2 }}>
             <AppText variant="heading">{t('wallet.setup.title')}</AppText>
@@ -208,6 +217,11 @@ function PhoneHome() {
           <SummaryCard
             summary={summary}
             balance={balance}
+            card={
+              shownCard
+                ? { owed: wallets.owed(shownCard), onOpen: () => router.push({ pathname: '/wallet/[id]', params: { id: shownCard.id } }) }
+                : null
+            }
             moveLine={
               walletId
                 ? !countMoves && (moved.in || moved.out)
@@ -347,6 +361,7 @@ function PhoneHome() {
 function SummaryCard({
   summary: s,
   balance,
+  card,
   moveLine,
   canMove,
   switcher,
@@ -356,6 +371,8 @@ function SummaryCard({
   summary: PeriodSummary;
   /** The shown wallet's balance (or every wallet's), 0.7.0. */
   balance: number;
+  /** A credit card is shown (0.15.0): what it owes instead of a balance, and its screen. */
+  card: { owed: number; onOpen: () => void } | null;
   /** Moves this period: in/out of one wallet, or between wallets in "All wallets"; null = none to show. */
   moveLine: { in: number; out: number } | { between: number } | null;
   canMove: boolean;
@@ -384,14 +401,35 @@ function SummaryCard({
         <DetailsPill />
       </View>
 
-      <View accessible accessibilityLabel={`${t('home.summary.balance')}: ${spoken(balance, s.currency)}`} style={{ gap: 2 }}>
-        <AppText variant="label" tone="muted">
-          {t('home.summary.balance')}
-        </AppText>
-        <AmountText variant="display" numberOfLines={1} adjustsFontSizeToFit>
-          {(f) => (balance < 0 ? `\u2212${f(-balance, s.currency)}` : f(balance, s.currency))}
-        </AmountText>
-      </View>
+      {card ? (
+        <Touchable
+          onPress={card.onOpen}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('card.owedNow')}: ${card.owed > 0 ? spoken(card.owed, s.currency) : t('card.noDebt')}`}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, ...pressScale(pressed, 'card') })}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText variant="label" tone="muted">
+              {t('card.owedNow')}
+            </AppText>
+            <AmountText variant="display" numberOfLines={1} adjustsFontSizeToFit>
+              {(f) =>
+                card.owed > 0 ? f(card.owed, s.currency) : card.owed < 0 ? t('card.holds', { amount: f(-card.owed, s.currency) }) : t('card.noDebt')
+              }
+            </AmountText>
+          </View>
+          <Icon name="chevron-forward" size={20} color={styles.chevron.color} />
+        </Touchable>
+      ) : (
+        <View accessible accessibilityLabel={`${t('home.summary.balance')}: ${spoken(balance, s.currency)}`} style={{ gap: 2 }}>
+          <AppText variant="label" tone="muted">
+            {t('home.summary.balance')}
+          </AppText>
+          <AmountText variant="display" numberOfLines={1} adjustsFontSizeToFit>
+            {(f) => (balance < 0 ? `\u2212${f(-balance, s.currency)}` : f(balance, s.currency))}
+          </AmountText>
+        </View>
+      )}
 
       <View
         accessible
@@ -534,6 +572,7 @@ const makeStyles = (t: Theme) =>
       borderTopColor: t.colors.border,
     },
     stat: { flex: 1, gap: 4, justifyContent: 'center' },
+    chevron: { color: t.colors.textMuted },
     total: { flex: 1, gap: 2 },
     vDivider: { width: 1, backgroundColor: t.colors.border },
     sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.md, paddingBottom: spacing.sm },

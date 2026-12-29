@@ -11,6 +11,8 @@ import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/themes';
 import type { Id, Wallet } from '@/types/models';
+import { walletAmountText } from '@/utils/cardText';
+import { owedFromBalance } from '@/utils/creditCard';
 import { formatMoney, maskMoney } from '@/utils/money';
 import { walletName } from '@/utils/walletNames';
 
@@ -28,6 +30,10 @@ interface WalletSheetProps {
   all?: { total: number };
   /** A wallet that can't be picked here (a move's other side). */
   exclude?: Id | null;
+  /** Leaves the credit cards out (0.15.0: a move's "from", money coming in). */
+  noCards?: boolean;
+  /** The old debt still on each card (0.15.0), so a card reads what it owes. */
+  oldDebt?: ReadonlyMap<Id, number>;
   /** Which balances the open eye shows: only the shown wallet's, unless "All wallets" is shown (owner). */
   reveals: (choice: WalletChoice) => boolean;
   /** "Add wallet" and "Manage wallets" under the list (the switcher). */
@@ -39,15 +45,32 @@ interface WalletSheetProps {
  * each with its balance, and "All wallets" at the bottom when asked for. Scrolls when there are many: ten wallets
  * read as easily as two (owner: no sideways scrolling).
  */
-export function WalletSheet({ title, wallets, balances, selected, onPick, onClose, all, exclude, reveals, actions }: WalletSheetProps) {
+export function WalletSheet({
+  title,
+  wallets,
+  balances,
+  selected,
+  onPick,
+  onClose,
+  all,
+  exclude,
+  noCards = false,
+  oldDebt,
+  reveals,
+  actions,
+}: WalletSheetProps) {
   const { theme } = useTheme();
   const c = theme.colors;
   const translator = useT();
   const { t } = translator;
   const { visible } = useAmounts();
   const shown = (amount: number, choice: WalletChoice) => (visible && reveals(choice) ? formatMoney(amount, 'IDR') : maskMoney(amount, 'IDR'));
+  const amountOf = (w: Wallet) => {
+    const balance = balances.get(w.id) ?? 0;
+    return walletAmountText(w, balance, owedFromBalance(balance, oldDebt?.get(w.id) ?? 0), (n) => shown(n, w.id), translator);
+  };
 
-  const row = (key: string, choice: WalletChoice, name: string, badge: React.ReactNode, amount: number) => {
+  const row = (key: string, choice: WalletChoice, name: string, badge: React.ReactNode, amountLine: string) => {
     const on = selected === choice;
     return (
       <Touchable
@@ -72,7 +95,7 @@ export function WalletSheet({ title, wallets, balances, selected, onPick, onClos
             {name}
           </AppText>
           <AppText variant="caption" tone="muted" numberOfLines={1}>
-            {shown(amount, choice)}
+            {amountLine}
           </AppText>
         </View>
         {on ? <Icon name="checkmark" size={20} color={c.primaryText} /> : null}
@@ -88,8 +111,8 @@ export function WalletSheet({ title, wallets, balances, selected, onPick, onClos
         </AppText>
         <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 2 }} accessibilityRole="radiogroup">
           {wallets
-            .filter((w) => w.id !== exclude)
-            .map((w) => row(w.id, w.id, walletName(w, translator), <CategoryBadge icon={w.icon} tint={w.tint} />, balances.get(w.id) ?? 0))}
+            .filter((w) => w.id !== exclude && !(noCards && w.kind === 'card'))
+            .map((w) => row(w.id, w.id, walletName(w, translator), <CategoryBadge icon={w.icon} tint={w.tint} />, amountOf(w)))}
           {all ? (
             <>
               <View style={{ height: 1, marginVertical: spacing.xs, backgroundColor: c.border }} />
@@ -100,7 +123,7 @@ export function WalletSheet({ title, wallets, balances, selected, onPick, onClos
                 <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.track }}>
                   <Icon name="layers-outline" size={20} color={c.text} />
                 </View>,
-                all.total,
+                shown(all.total, 'all'),
               )}
             </>
           ) : null}

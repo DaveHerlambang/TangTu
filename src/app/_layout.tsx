@@ -17,6 +17,7 @@ import { ThemedSplash } from '@/components/ThemedSplash';
 import { ToastHost } from '@/components/ToastHost';
 import { useActivityEvents } from '@/hooks/useActivityEvents';
 import { useAutoBackup } from '@/hooks/useAutoBackup';
+import { useCardBills } from '@/hooks/useCardBills';
 import { usePrefsSync } from '@/hooks/usePrefsSync';
 import { useHideAmountsInBackground } from '@/hooks/useAmounts';
 import { useWideGutter } from '@/hooks/useWideLayout';
@@ -49,13 +50,14 @@ function Loading() {
 }
 
 /**
- * What runs only while someone is signed in: the bell's checks, the preferences that follow the account and the
- * automatic backup (0.13.0).
+ * What runs only while someone is signed in: the bell's checks, the preferences that follow the account, the
+ * automatic backup (0.13.0) and the card bills recorded by themselves (0.15.0).
  */
 function SignedInEffects() {
   useActivityEvents();
   usePrefsSync();
   useAutoBackup();
+  useCardBills();
   return null;
 }
 
@@ -105,8 +107,10 @@ function ThemedStack() {
           <Stack.Screen
             name="wallet/edit"
             options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-            dangerouslySingular={(name, params) => `${name}:${String(params.id ?? 'new')}`}
+            dangerouslySingular={(name, params) => `${name}:${String(params.id ?? params.kind ?? 'new')}`}
           />
+          {/* A credit card's own screen (0.15.0, option B): its title is the card's name. */}
+          <Stack.Screen name="wallet/[id]" options={{ title: '' }} dangerouslySingular />
           <Stack.Screen name="move/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} dangerouslySingular />
           {/* Shared subscriptions (0.11.0): the title is the subscription's name. A title is set here too: until the
               screen has loaded and sets its own, the header would show the route's file name. */}

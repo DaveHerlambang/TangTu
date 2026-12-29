@@ -117,6 +117,14 @@ describe('start day 31 (clamps to short months)', () => {
   });
 });
 
+test('30 is the 30th, 31 the end of the month: the same in November, a day apart in December', () => {
+  assert.equal(periodKey(d(2026, 11, 30), 30), '2026-12');
+  assert.equal(periodKey(d(2026, 11, 30), 31), '2026-12');
+  assert.equal(periodKey(d(2026, 12, 30), 30), '2027-01');
+  assert.equal(periodKey(d(2026, 12, 30), 31), '2026-12');
+  assert.equal(periodKey(d(2026, 12, 31), 31), '2027-01');
+});
+
 test('every start day 1–31 tiles a year', () => {
   for (let s = 1; s <= 31; s++) assertTiles(s, 2027);
 });

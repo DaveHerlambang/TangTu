@@ -108,6 +108,20 @@ export function describeActivity(a: Activity, translator: Translator): ActivityT
         body: t('activity.shareDue.body', { list }),
       };
     }
+    case 'card_recorded': {
+      const p = a.params;
+      const list = p.items
+        .map((i) => {
+          const day = parseDayKey(i.day);
+          return t('activity.cardRecorded.item', {
+            name: i.name,
+            amount: formatMoney(i.amount, 'IDR'),
+            date: day ? formatDayMonth(day, lang) : i.day,
+          });
+        })
+        .join(', ');
+      return { title: t('activity.cardRecorded.title', { card: p.card }), body: list };
+    }
   }
 }
 

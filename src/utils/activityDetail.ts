@@ -153,6 +153,7 @@ export function activityDetail(a: Activity, translator: Translator): ActivityDet
       return { tiles: [], text: t('activity.restoreUndone.body') };
     case 'whats_new':
     case 'share_due':
-      return null; // opens its own page (the release notes, the subscription)
+    case 'card_recorded':
+      return null; // opens its own page (the release notes, the subscription, the card)
   }
 }

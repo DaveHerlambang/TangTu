@@ -1,6 +1,6 @@
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -26,7 +26,7 @@ import { unlessGone } from '@/db/errors';
 import { useDbQuery } from '@/hooks/useDbQuery';
 import { useWallets } from '@/hooks/useWallets';
 import { useT } from '@/i18n';
-import { formatDayMonth, formatDayMonthYear } from '@/i18n/dates';
+import { formatDayMonth, formatDayMonthYear, formatMonthYear } from '@/i18n/dates';
 import { useAppStore } from '@/store/useAppStore';
 import { showAlert } from '@/store/useDialogStore';
 import { showToast } from '@/store/useToastStore';
@@ -39,7 +39,8 @@ import { categoryName } from '@/utils/categoryNames';
 import { errorAlert } from '@/utils/errorMessage';
 import { localDayKey } from '@/utils/format';
 import { hapticSuccess, hapticTick } from '@/utils/haptics';
-import { currencySymbol, formatQuickAmount } from '@/utils/money';
+import { installmentParts } from '@/utils/creditCard';
+import { currencySymbol, formatMoney, formatQuickAmount } from '@/utils/money';
 import { brandSuggestions, matchBrand } from '@/utils/shares';
 
 interface Draft {
@@ -52,6 +53,10 @@ interface Draft {
   firstDue: string;
   walletId: Id | null;
   categoryId: Id | null;
+  /** An installment on a card (0.15.0): its price and months, as typed. */
+  installment: boolean;
+  price: string;
+  months: string;
 }
 
 const invalidate = () => useAppStore.getState().invalidateData();
@@ -72,7 +77,7 @@ export default function BillEditorScreen() {
   const c = theme.colors;
   const translator = useT();
   const { t, lang } = translator;
-  const params = useLocalSearchParams<{ id?: string; day?: string }>();
+  const params = useLocalSearchParams<{ id?: string; day?: string; wallet?: string; installment?: string }>();
   const id = params.id ?? null;
   const startDay = params.day && DAY.test(params.day) ? params.day : localDayKey(new Date());
 
@@ -105,8 +110,22 @@ export default function BillEditorScreen() {
           firstDue: b.first_due,
           walletId: b.wallet_id,
           categoryId: b.category_id,
+          installment: !!b.installment_total,
+          price: b.installment_total ? String(b.installment_total) : '',
+          months: b.installment_months ? String(b.installment_months) : '',
         }
-      : { name: '', letter: false, amount: '', frequency: 'monthly', firstDue: startDay, walletId: null, categoryId: null };
+      : {
+          name: '',
+          letter: false,
+          amount: '',
+          frequency: 'monthly',
+          firstDue: startDay,
+          walletId: params.wallet ?? null,
+          categoryId: null,
+          installment: params.installment === '1',
+          price: '',
+          months: '',
+        };
   const draft = edits ?? (id === null || data ? fromBill(existing) : null);
   const set = (patch: Partial<Draft>) => setEdits({ ...(draft as Draft), ...patch });
 
@@ -150,8 +169,15 @@ export default function BillEditorScreen() {
   const matched = matchBrand(draft.name);
   const logo = draft.letter ? null : matched;
   const suggestions = brandSuggestions(draft.name);
-  const amount = Number(draft.amount || 0);
   const wallet = wallets.wallets.find((w) => w.id === draft.walletId) ?? null;
+  // On a credit card (0.15.0): recorded by itself, so a category is needed; it may be an installment.
+  const onCard = (wallet ?? wallets.main)?.kind === 'card';
+  const installment = onCard && draft.installment;
+  const price = Number(draft.price || 0);
+  const months = Number(draft.months || 0);
+  const installmentOk = installment && price >= months && months >= 2 && months <= 120;
+  const parts = installmentOk ? installmentParts(price, months, draft.firstDue) : null;
+  const amount = installment ? (installmentOk ? Math.floor(price / months) : 0) : Number(draft.amount || 0);
   const category = categories.find((x) => x.id === draft.categoryId) ?? null;
   const first = dayDate(draft.firstDue);
   const [, , firstDay] = splitDay(draft.firstDue);
@@ -177,12 +203,13 @@ export default function BillEditorScreen() {
     firstDue: draft.firstDue,
     walletId: draft.walletId,
     categoryId: draft.categoryId,
+    installment: installment ? { total: price, months } : null,
   });
 
   const save = async () => {
     if (busy) return;
     setTried(true);
-    if (!draft.name.trim() || amount <= 0) return;
+    if (!draft.name.trim() || amount <= 0 || (onCard && !draft.categoryId)) return;
     setBusy(true);
     try {
       if (existing) {
@@ -203,6 +230,8 @@ export default function BillEditorScreen() {
               firstDue: before.first_due,
               walletId: before.wallet_id,
               categoryId: before.category_id,
+              installment:
+                before.installment_total && before.installment_months ? { total: before.installment_total, months: before.installment_months } : null,
             });
             invalidate();
           },
@@ -300,7 +329,8 @@ export default function BillEditorScreen() {
   );
 
   const nameMessage = tried && !draft.name.trim() ? t('error.bill.nameEmpty') : null;
-  const amountMessage = tried && amount <= 0 ? t('error.bill.amount') : null;
+  const amountMessage = tried && amount <= 0 ? t(installment ? 'error.bill.installment' : 'error.bill.amount') : null;
+  const categoryMessage = tried && onCard && !draft.categoryId ? t('error.bill.cardCategory') : null;
   const shownWallet = wallet ?? wallets.main;
 
   return (
@@ -369,6 +399,66 @@ export default function BillEditorScreen() {
           ) : null}
         </FormField>
 
+        {onCard ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 }}>
+            <AppText variant="label" style={{ flex: 1 }}>
+              {t('bill.installment.toggle')}
+            </AppText>
+            <Switch
+              value={draft.installment}
+              onValueChange={(on) => set({ installment: on, ...(on ? { frequency: 'monthly' as const } : null) })}
+              accessibilityLabel={t('bill.installment.toggle')}
+              trackColor={{ false: c.track, true: c.primary }}
+              thumbColor={c.surface}
+            />
+          </View>
+        ) : null}
+
+        {installment ? (
+          <View style={{ gap: spacing.sm }}>
+            <View style={{ flexDirection: 'row', gap: spacing.md }}>
+              <View style={{ flex: 2 }}>
+                <FormField label={t('bill.installment.price')} message={amountMessage}>
+                  <TextField
+                    value={shown(draft.price)}
+                    onChangeText={(v) => set({ price: digitsOf(v) })}
+                    accessibilityLabel={t('bill.installment.price')}
+                    keyboardType="number-pad"
+                    inputMode="numeric"
+                    leading={
+                      <AppText variant="label" tone="muted">
+                        {currencySymbol('IDR')}
+                      </AppText>
+                    }
+                  />
+                </FormField>
+              </View>
+              <View style={{ flex: 1 }}>
+                <FormField label={t('bill.installment.months')}>
+                  <TextField
+                    value={draft.months}
+                    onChangeText={(v) => set({ months: v.replace(/\D/g, '').slice(0, 3) })}
+                    accessibilityLabel={t('bill.installment.months')}
+                    keyboardType="number-pad"
+                    inputMode="numeric"
+                    maxLength={3}
+                  />
+                </FormField>
+              </View>
+            </View>
+            {parts ? (
+              <AppText variant="caption" tone="muted">
+                {t('bill.installment.hint', {
+                  amount: formatMoney(amount, 'IDR'),
+                  month: (() => {
+                    const [y, m] = splitDay(parts[parts.length - 1].day);
+                    return formatMonthYear(y, m, lang);
+                  })(),
+                })}
+              </AppText>
+            ) : null}
+          </View>
+        ) : (
         <FormField label={t('bills.edit.amount')} message={amountMessage}>
           <TextField
             value={shown(draft.amount)}
@@ -384,13 +474,16 @@ export default function BillEditorScreen() {
             }
           />
         </FormField>
+        )}
 
-        <FormField label={t('bills.edit.frequency')}>
-          <SegmentedControl options={frequencyOptions} value={draft.frequency} onChange={(frequency) => set({ frequency })} />
-        </FormField>
+        {installment ? null : (
+          <FormField label={t('bills.edit.frequency')}>
+            <SegmentedControl options={frequencyOptions} value={draft.frequency} onChange={(frequency) => set({ frequency })} />
+          </FormField>
+        )}
 
-        <FormField label={t('bills.edit.first')}>
-          {fieldButton(t('bills.edit.first'), formatDayMonthYear(first, lang), () => setSheet('date'), (
+        <FormField label={installment ? t('bill.installment.first') : t('bills.edit.first')}>
+          {fieldButton(installment ? t('bill.installment.first') : t('bills.edit.first'), formatDayMonthYear(first, lang), () => setSheet('date'), (
             <Icon name="calendar-outline" size={18} color={c.text} />
           ))}
           <AppText variant="caption" tone="muted">
@@ -405,9 +498,14 @@ export default function BillEditorScreen() {
             () => setSheet('wallet'),
             shownWallet ? <CategoryBadge icon={shownWallet.icon} tint={shownWallet.tint} size={28} /> : null,
           )}
+          {onCard ? (
+            <AppText variant="caption" tone="muted">
+              {t('bill.onCard.hint')}
+            </AppText>
+          ) : null}
         </FormField>
 
-        <FormField label={t('tx.category')} optional>
+        <FormField label={t('tx.category')} optional={!onCard} message={categoryMessage}>
           {categories.length > 0
             ? fieldButton(
                 t('tx.category'),
@@ -432,7 +530,7 @@ export default function BillEditorScreen() {
         <View style={{ gap: spacing.sm }}>
           <Button label={t('common.save')} onPress={() => void save()} loading={busy} />
           {existing ? (
-            existing.ended_at !== null ? (
+            existing.ended_at !== null && !existing.installment_total ? (
               <>
                 <AppText variant="caption" tone="muted">
                   {t('bills.endedOn', { date: formatDayMonthYear(new Date(existing.ended_at), lang) })}
@@ -479,6 +577,7 @@ export default function BillEditorScreen() {
           title={t('tx.wallet.payFrom')}
           wallets={wallets.wallets}
           balances={wallets.balances}
+          oldDebt={wallets.oldDebt}
           selected={shownWallet?.id ?? null}
           reveals={() => true}
           onClose={() => setSheet(null)}

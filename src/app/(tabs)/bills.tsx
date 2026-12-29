@@ -7,6 +7,7 @@ import { AddFab, FAB_CLEARANCE } from '@/components/AddFab';
 import { AppText } from '@/components/AppText';
 import { BillCalendar } from '@/components/BillCalendar';
 import { BillPaySheet } from '@/components/BillPaySheet';
+import { CardPaySheet } from '@/components/CardPaySheet';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Icon } from '@/components/Icon';
@@ -17,9 +18,11 @@ import { ProgressBar } from '@/components/ProgressBar';
 import { ShareBadge } from '@/components/ShareBadge';
 import { Touchable } from '@/components/Touchable';
 import { listBillPayments, listBills } from '@/db/billsRepository';
+import { loadCardsData } from '@/db/cardsRepository';
 import { listCategories } from '@/db/categoriesRepository';
 import type { Db } from '@/db/db';
 import { DomainError } from '@/db/errors';
+import { isCard, listWallets } from '@/db/walletsRepository';
 import { usePeriodSettings, useSelectedPeriod } from '@/hooks/usePeriodSettings';
 import { useDbQuery } from '@/hooks/useDbQuery';
 import { useHideOnScroll } from '@/hooks/useHideOnScroll';
@@ -30,8 +33,10 @@ import { showAlert } from '@/store/useDialogStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/themes';
 import { pressScale } from '@/theme/press';
-import type { Bill } from '@/types/models';
-import { billTotals, dayDate, duesBetween, nextDueDay, periodDays, type Due } from '@/utils/bills';
+import type { Bill, Wallet } from '@/types/models';
+import { billTotals, dayDate, dueAmount, duesBetween, nextDueDay, periodDays, type Due } from '@/utils/bills';
+import { cardDuesBetween, oldDebtLeft, type StatementView } from '@/utils/creditCard';
+import { walletName } from '@/utils/walletNames';
 import { errorAlert } from '@/utils/errorMessage';
 import { localDayKey } from '@/utils/format';
 import { formatMoney } from '@/utils/money';
@@ -40,7 +45,9 @@ import { formatMoney } from '@/utils/money';
  * Tagihan (0.14.0, §4; owner's option A): the bills of the period Home and Charts show, as a calendar. On top what's
  * still to pay of the period's total; tapping a day lists its bills with Pay and Edit (or the payment's transaction).
  * Under it every bill with its next due day, ended ones last. A shared subscription shown as a bill opens the share.
- * Amounts aren't hidden by the eye here, like Patungan and Charts (§8.6).
+ * Amounts aren't hidden by the eye here, like Patungan and Charts (§8.6). Since 0.15.0 a credit card's due day shows
+ * "Pay the card" with what is left to pay (not in the period's bill total: the card's bills are in it already), and a
+ * bill on a card is recorded by itself, so it has no Pay.
  */
 export default function BillsScreen() {
   const insets = useSafeAreaInsets();
@@ -53,8 +60,14 @@ export default function BillsScreen() {
   const { from, to } = useMemo(() => periodDays(key, startDay), [key, startDay]);
   const load = useCallback(
     async (db: Db) => {
-      const [bills, payments, categories] = await Promise.all([listBills(db), listBillPayments(db, from, to), listCategories(db, 'EXPENSE')]);
-      return { bills, payments, categories };
+      const [bills, payments, categories, wallets] = await Promise.all([
+        listBills(db),
+        listBillPayments(db, from, to),
+        listCategories(db, 'EXPENSE'),
+        listWallets(db),
+      ]);
+      const cards = await loadCardsData(db, wallets.filter(isCard), bills);
+      return { bills, payments, categories, cards };
     },
     [from, to],
   );
@@ -65,11 +78,49 @@ export default function BillsScreen() {
   const today = useMemo(() => (data ? localDayKey(new Date()) : localDayKey(new Date())), [data]);
   const dues = useMemo(() => (data ? duesBetween(data.bills, data.payments, from, to, today) : []), [data, from, to, today]);
   const totals = useMemo(() => billTotals(dues), [dues]);
+  // "Pay the card" (0.15.0): each card's statements due in the period, shown on the calendar as a due of their own.
+  const cardDues = useMemo(() => {
+    const out = new Map<string, { card: Wallet; view: StatementView; oldDebt: number }>();
+    for (const cd of data?.cards ?? []) {
+      for (const view of cardDuesBetween(cd, from, to, today)) {
+        out.set(`card:${cd.card.id}:${view.closes}`, { card: cd.card, view, oldDebt: oldDebtLeft(cd.card, cd.oldDebtPayments) });
+      }
+    }
+    return out;
+  }, [data, from, to, today]);
+  const shownDues = useMemo(() => {
+    const extra: Due[] = [...cardDues.entries()].map(([id, { card, view }]) => {
+      const paid = view.leftToPay === 0;
+      const bill = {
+        id,
+        share_id: null,
+        name: walletName(card, translator),
+        logo: null,
+        amount: paid ? view.total : view.leftToPay,
+        frequency: 'monthly',
+        first_due: view.due,
+        month_day: null,
+        wallet_id: null,
+        category_id: null,
+        ended_at: null,
+        created_at: card.created_at,
+      } satisfies Bill;
+      return {
+        bill,
+        day: view.due,
+        payment: paid ? { id: '', bill_id: id, bill_due: view.due, amount: view.total, occurred_at: dayDate(view.due).toISOString() } : null,
+        state: paid ? 'paid' : view.due < today ? 'late' : view.due === today ? 'today' : 'later',
+      };
+    });
+    return [...dues, ...extra].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  }, [dues, cardDues, today, translator]);
   const [picked, setPicked] = useState<string | null>(null);
   const [paying, setPaying] = useState<Due | null>(null);
+  const [payingCard, setPayingCard] = useState<{ card: Wallet; view: StatementView; oldDebt: number } | null>(null);
+  const cardIds = useMemo(() => new Set((data?.cards ?? []).map((cd) => cd.card.id)), [data]);
 
-  const selected = picked !== null && picked >= from && picked <= to ? picked : today >= from && today <= to ? today : (dues[0]?.day ?? from);
-  const dayDues = dues.filter((d) => d.day === selected);
+  const selected = picked !== null && picked >= from && picked <= to ? picked : today >= from && today <= to ? today : (shownDues[0]?.day ?? from);
+  const dayDues = shownDues.filter((d) => d.day === selected);
   const active = (data?.bills ?? []).filter((b) => b.ended_at === null);
   const ended = (data?.bills ?? []).filter((b) => b.ended_at !== null);
   const money = (n: number) => formatMoney(n, 'IDR');
@@ -101,8 +152,59 @@ export default function BillsScreen() {
     }
   };
 
+  const cardDueCard = (d: Due, { card, view, oldDebt }: { card: Wallet; view: StatementView; oldDebt: number }) => {
+    const paid = view.leftToPay === 0;
+    return (
+      <Card key={d.bill.id} style={{ gap: spacing.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 12,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: c.track,
+              opacity: paid ? 0.5 : 1,
+            }}
+          >
+            <Icon name="card-outline" size={20} color={c.text} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <AppText variant="heading" numberOfLines={1}>
+              {t('bills.payCard')}
+            </AppText>
+            <AppText variant="caption" tone="muted" numberOfLines={2}>
+              {`${paid ? t('card.paid') : stateText(d)} · ${t('bills.onCard', { card: walletName(card, translator) })}`}
+            </AppText>
+          </View>
+          <AppText variant="label" tone={paid ? 'muted' : 'default'}>
+            {money(paid ? view.total : view.leftToPay)}
+          </AppText>
+        </View>
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          {paid ? null : (
+            <Button label={t('bills.pay')} size="sm" icon="checkmark" style={{ flex: 1 }} onPress={() => setPayingCard({ card, view, oldDebt })} />
+          )}
+          <Button
+            label={t('card.open')}
+            kind="soft"
+            size="sm"
+            icon="card-outline"
+            style={{ flex: 1 }}
+            onPress={() => router.push({ pathname: '/wallet/[id]', params: { id: card.id } })}
+          />
+        </View>
+      </Card>
+    );
+  };
+
   const dueCard = (d: Due) => {
+    const forCard = cardDues.get(d.bill.id);
+    if (forCard) return cardDueCard(d, forCard);
     const paid = d.payment !== null;
+    // A bill on a credit card is recorded by itself (0.15.0): no Pay.
+    const onCard = d.bill.wallet_id !== null && cardIds.has(d.bill.wallet_id);
     return (
       <Card key={`${d.bill.id}|${d.day}`} style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -116,7 +218,7 @@ export default function BillsScreen() {
             </AppText>
           </View>
           <AppText variant="label" tone={paid ? 'muted' : 'default'}>
-            {money(d.payment?.amount ?? d.bill.amount)}
+            {money(d.payment?.amount ?? dueAmount(d.bill, d.day))}
           </AppText>
         </View>
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
@@ -129,7 +231,7 @@ export default function BillsScreen() {
               style={{ flex: 1 }}
               onPress={() => d.payment && router.push({ pathname: '/transaction/[id]', params: { id: d.payment.id } })}
             />
-          ) : (
+          ) : onCard ? null : (
             <Button
               label={t('bills.pay')}
               size="sm"
@@ -250,7 +352,7 @@ export default function BillsScreen() {
             </Card>
 
             <Card style={{ paddingHorizontal: spacing.xs + 2 }}>
-              <BillCalendar from={from} to={to} dues={dues} today={today} selected={selected} onSelect={setPicked} />
+              <BillCalendar from={from} to={to} dues={shownDues} today={today} selected={selected} onSelect={setPicked} />
             </Card>
 
             <AppText variant="label" tone="muted" accessibilityRole="header">
@@ -285,6 +387,17 @@ export default function BillsScreen() {
 
       {paying && data ? (
         <BillPaySheet bill={paying.bill} due={paying.day} categories={data.categories} onClose={() => setPaying(null)} onFail={fail} db={db} />
+      ) : null}
+      {payingCard && data ? (
+        <CardPaySheet
+          card={payingCard.card}
+          amount={payingCard.view.leftToPay}
+          oldDebt={payingCard.oldDebt}
+          categories={data.categories}
+          db={db}
+          onClose={() => setPayingCard(null)}
+          onFail={fail}
+        />
       ) : null}
     </View>
   );

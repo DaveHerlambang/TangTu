@@ -89,9 +89,11 @@ export default function WalletsScreen() {
   );
 
   const startText = (w: Wallet) =>
-    w.balance_since
-      ? t('wallet.startText', { amount: formatMoney(w.start_balance, 'IDR'), date: formatDayMonthYear(new Date(w.balance_since), lang) })
-      : t('wallet.startText.unset');
+    w.kind === 'card'
+      ? t('card.terms', { day: w.statement_day ?? 1, days: w.due_after_days ?? 1 })
+      : w.balance_since
+        ? t('wallet.startText', { amount: formatMoney(w.start_balance, 'IDR'), date: formatDayMonthYear(new Date(w.balance_since), lang) })
+        : t('wallet.startText.unset');
 
   const chevron = (
     <View style={{ width: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -103,7 +105,8 @@ export default function WalletsScreen() {
   const walletCard = (w: Wallet, trailing: ReactNode) => (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, backgroundColor: c.surface, boxShadow: theme.shadow }}>
       <Touchable
-        onPress={() => router.push({ pathname: '/wallet/edit', params: { id: w.id } })}
+        // A credit card opens its own screen (0.15.0); a wallet its editor.
+        onPress={() => router.push(w.kind === 'card' ? { pathname: '/wallet/[id]', params: { id: w.id } } : { pathname: '/wallet/edit', params: { id: w.id } })}
         accessibilityRole="button"
         accessibilityLabel={`${walletName(w, translator)}, ${startText(w)}`}
         style={({ pressed, hovered }) => ({

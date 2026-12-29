@@ -348,8 +348,10 @@ can go into another while the first still has its rows. Ties in an order fall ba
   November (31 Oct – 29 Nov) and 30 Nov starts December (30 Nov – 30 Dec); February starts on the 28th (29th in a
   leap year). Stored as 31, so nothing in a backup or in the preferences changed.
 - **The start-day setting explains itself with real dates** (0.7.3, owner: make it clearer). The sheet: one short
-  line ("Pick your payday. Your history is regrouped right away; nothing is changed or lost."), the grid of 1–30, a
-  small note for 29 and 30, and a "Last day of the month" button whose second line lists the start days in the
+  line ("Pick your payday. Your history is regrouped right away; nothing is changed or lost."), the grid of 1–31
+  (31 and the "Last day of the month" button are the same choice; the grid stopped at 30 before 0.15.0, and the owner
+  took 30 for the end of the month: the same in November, a day early in December), a small note that 30 is always the
+  30th and 31 is the end of the month, and a "Last day of the month" button whose second line lists the start days in the
   theme's primary text colour ("Starts 30 Nov, 31 Dec, 31 Jan, 28 Feb…", counted from today). The Settings row shows
   the period the choice gives, in the same colour: "This period: 30 Nov – 30 Dec" ("This month: …" for day 1); its
   value reads "Day 25" or "Last day".
@@ -525,6 +527,73 @@ logo's top right when a day has more), then asked for the day number **top left*
   stay as ordinary expenses). Edit on such a bill opens the share.
 - **Backups** carry the bills and the payments' links (§11, `schemaVersion` 7); older backups restore with none.
 - Not in 0.14.0: reminders in the bell before a due day (no OS notifications at all, §1), other currencies.
+
+### Credit cards — "Kartu kredit" (0.15.0, owner 2026-12-15 / 18 / 22)
+*Owner's case:* every month bills (gym, internet, iCloud, Netflix in US dollars, the shared subscriptions), an
+installment and some one-off purchases go on a credit card; the month after, the card is paid from the main wallet.
+Recording the card payment as spending as well as the purchases would count everything twice. Of three designs the
+owner chose **option B**: the card has a screen of its own. The plan and its experiments are in
+`docs/PLAN-0.15.0.md` (not in the repo: it holds real statement figures); the cycle rules are `src/utils/creditCard.ts` (pure, tested).
+- **A card is a kind of wallet** (`wallets.kind` = `card`), chosen when it is added and never changed; never the main
+  wallet. It has a **statement day** (1–31, a shorter month's last day), the **days until it is due** (1–60: a
+  bank may print on the 20th and want the money 16 days later, so 6 Oct, 5 Nov, 6 Dec — never a fixed day of
+  the month), an optional **limit**, and the **debt already on it** when it is added ("utang lama", below).
+- **Its balance can go below zero**: what is owed shows as **"Utang Rp X"**, never "−Rp X"; money on the card (paid
+  too much) as "The card holds Rp X". Over the limit is allowed, with a calm note ("Rp 120.000 over the limit"), never
+  red. **All wallets** shows one net number: money minus what the cards owe. A card has no starting balance and no
+  "since" day: every purchase on it counts, whatever its date.
+- **Spending on the card is ordinary spending**, in its period by the day it happened (an expense whose wallet is the
+  card). **Paying the card is a move** from a wallet to the card: never spending, not even with "Count moves" on. No
+  move from a card to a wallet (no cash advance).
+- **A statement** (cycle) collects the charges from the day after the previous statement through the statement day;
+  its total = the previous total − payments − refunds + charges (the bank's arithmetic). **To pay** = the latest
+  statement's total − what was paid since (never below 0). Not stored: worked out from the rows.
+- **Bills paid with a card are recorded by themselves** (owner 2026-12-15): when the app opens, every due day of a
+  bill whose wallet is a card, up to today, becomes an expense on the card with the bill's category, dated on its due
+  day, with a toast ("Gym Rp 350.000 recorded on Kartu kredit", Undo) and a message in the bell. A bill keeps a
+  **recorded-through day**: a recorded day deleted by hand (or undone) is never recorded again. The database records
+  them in one call per bill (`record_bill_dues`) that skips days already recorded, so two devices never record a day
+  twice (a unique index on the bill and the due day). A card bill needs a category; on Tagihan it has no **Pay** (bills
+  from ordinary wallets keep it). It is looked for at most every 5 minutes, on opening the app and on coming back to
+  it; the bell's message opens the card.
+- **Installments** (cicilan, rupiah; owner 2026-12-18, A1): a card bill with a **price and a number of months**.
+  Each month's part counts in Spent that month, as the bank bills it; equal whole-rupiah parts, the remainder on the
+  first. It ends after the last part. Shown with "7 of 12" and what is left ("Rp 3.000.000 left, ends May 2027"). An
+  installment already running when it is added starts on its first part's month and is recorded from today on.
+- **Match the statement** (owner 2026-12-18, B1): on the card screen the owner types the printed total. A difference
+  explained by charges of the last 3 days before the statement day is **timing** (the bank posted them later; they
+  are on the next statement): offered as "on the next statement", nothing recorded. What is left is **money** (an
+  exchange rate, a fee, interest): one expense on the card in the category **"Selisih kartu" / "Card difference"**
+  (made when first needed), on the statement day, with Undo — a refund when the bank says less. The printed total
+  and that expense are saved together (`match_card_statement`), and the statement is then marked matched
+  (`card_statements`); the screen says when the latest one isn't.
+- **A refund** (owner 2026-12-18) **lowers its category's spending** in its period: an expense marked as a refund
+  (`transactions.refund`) counts as minus in Spent, in its category and in the balance. It is not income. In the lists
+  it shows "+Rp X" and says "Refund".
+- **The debt already on the card** ("utang lama", owner 2026-12-15): the purchases behind it were never recorded in
+  TangTu, so paying it **is** spending, in the old "Kartu kredit" category, as the owner did before 0.15.0. Paying
+  the card while some of it is left records that part as an expense from the paying wallet that pays the card's old
+  debt (`transactions.old_debt_card_id`) and the rest as a move. What the card owes = its new debt + the old debt not
+  paid yet. Once it is paid, TangTu offers to archive the old category (archive, never delete).
+- **The transaction form** says, for a card, which statement a purchase goes on ("On the 20 Dec statement, due
+  5 Jan"); recording "pay the card" as an expense from a wallet (a category named like the card's old one) shows a
+  hint with **Make it a move to the card** ("Spending on the card is already counted"), once no old debt is left (while
+  some is, paying it is spending). A move into a card comes from the main wallet by default; a card is never offered
+  as "from".
+- **On the Tagihan calendar** (owner 2026-12-18) the card's due day shows **"Pay the card"** with what is left to
+  pay; **Pay** opens the card's pay sheet (the amount, the wallet it comes from, the old-debt part) and **Open the
+  card** its screen. It is not part of the period's bill total (the card's bills are in it already). It lowers "left"
+  only in the main wallet's own view (the card is paid from it), on the phone and the wide Home, never in All wallets,
+  where the card's spending is already counted.
+- **The card screen** (option B, `wallet/[id]`, opened from Home's **Owed now** when the card is the shown wallet —
+  **Open the card** on the wide Home —, Manage wallets, Tagihan and the bell): what is owed with a
+  bar of the limit; the statement to pay (total, due day, "matched" or **Match the statement**, and **Pay from Main
+  wallet**); the running cycle (spent so far, card bills still to come, the estimate); each installment with its
+  progress. Amounts are not hidden by the eye here, as on Tagihan.
+- **Backups** (`schemaVersion` 8) carry the cards' fields, the old debt, the refunds, the installments, the
+  recorded-through days and the matched statements. Older files restore with no cards; 0.14.x and older refuse an 8.
+- Not in 0.15.0: a minimum payment, interest worked out by TangTu, cash advances, other currencies, the bank's own
+  data.
 
 ### Home
 - **Balance** (since 0.7.0): the shown wallet's balance (or all wallets') sits at the top of the summary card,
@@ -1000,6 +1069,9 @@ exception to "Ionicons only", accepted by the owner with these mitigations:
    - **A shared subscription's bill** (0.11.0, kind `share_due`): once its billing day has come and someone hasn't
      paid, "Spotify Premium Family · bill 12 Dec" / "Not paid yet: Budi (3 months), Sari (1 month)"; once per
      subscription per billed month (`share:<id>:<YYYY-MM>`). Tapping it opens the subscription, not a sheet.
+   - **Card bills recorded** (0.15.0, kind `card_recorded`): "Recorded on Kartu kredit" / "Gym Rp 350.000 (1 Dec),
+     iCloud Rp 15.000 (3 Dec)", one message per card each time some are recorded (the card's name as it was then).
+     Tapping it opens the card.
    - On the last day of a period "tanggal tua" reads "Last day of November 2026: you have Rp X left." (0.8.1): "about
      X a day" would only repeat what's left.
    - **The detail sheet** (0.8.1, owner's choice of five designs, option B) shows figures, not a paragraph: number
@@ -2190,3 +2262,20 @@ Still open:
   its Undo, restores with the 8-, 7- and 4-argument calls), lint, expo-doctor 20/20, npm 10 `ci --dry-run`,
   `expo export` for Android and the web (no dev tools, no secret key). **Not verified:** the migration on a real
   database, `npm run test:live`, and the screens on a phone or in a browser.
+
+**2026-12-30 — release 0.15.0 (MINOR): credit cards ("Kartu kredit")**
+- Owner's flow: bills, an installment and one-off purchases go on a credit card each month; the month after, the card
+  is paid from the main wallet. Decisions 2026-12-15 / 18 / 22 (a card is a wallet that goes below zero; paying it is
+  a move; card bills recorded by themselves; the old debt is spending when paid; A1 installments; B1 match the
+  statement; refunds lower their category; "Pay the card" on Tagihan) and mockup **option B** (the card's own screen).
+  A new capability and a changed meaning of the balance and of All wallets: MINOR, with a migration
+  (`20261222000000_cards.sql`, applied by the owner and recorded in the migration history).
+- Read as (flagged to the owner): a card counts every purchase whatever its date (no "since" day); the opening debt
+  sits on the latest statement on or before the day the card was added; a matched statement's printed total is what
+  is "to pay"; the paying wallet in "left" is the main wallet; only the pay sheet splits off the old debt (a plain move
+  into the card doesn't); the last 3 days before the statement day count as timing (a guess until a statement's
+  lines are seen).
+- Verified: typecheck, 394 tests (new: `creditCard.test.ts`, `cards.test.ts`, `cards.schema.test.ts`; backup v8), lint,
+  expo-doctor 20/20, npm 10 `ci --dry-run`, `expo export` for Android and the web (no dev tools, no secret key), and
+  the two-devices race on test account B against the real project. **Not verified:** the screens on a phone or in a
+  browser.

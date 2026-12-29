@@ -160,18 +160,42 @@ export interface BillTotals {
   open: number;
 }
 
+/**
+ * What one due day costs: the bill's amount, except an installment's first part, which also takes the remainder of
+ * the division (0.15.0, `installmentParts` in `@/utils/creditCard`).
+ */
+export function dueAmount(bill: Pick<Bill, 'amount' | 'first_due' | 'installment_total' | 'installment_months'>, day: string): number {
+  const total = bill.installment_total ?? null;
+  const months = bill.installment_months ?? null;
+  if (total === null || months === null || day !== bill.first_due) return bill.amount;
+  return total - Math.floor(total / months) * (months - 1);
+}
+
 export function billTotals(dues: readonly Due[]): BillTotals {
   const t: BillTotals = { total: 0, paid: 0, unpaid: 0, open: 0 };
   for (const d of dues) {
-    t.total += d.bill.amount;
-    if (d.payment) t.paid += d.bill.amount;
+    const amount = dueAmount(d.bill, d.day);
+    t.total += amount;
+    if (d.payment) t.paid += amount;
     else {
-      t.unpaid += d.bill.amount;
+      t.unpaid += amount;
       t.open += 1;
     }
   }
   return t;
 }
+
+/**
+ * A card bill's due days not recorded yet, up to `today` (0.15.0): after its recorded-through day (or from its first
+ * day), oldest first, each with what it costs. The database skips any of them recorded meanwhile.
+ */
+export function unrecordedDues(bill: Bill, today: string): { day: string; amount: number }[] {
+  const from = bill.recorded_through ? nextDay(bill.recorded_through) : bill.first_due;
+  return dueDays(bill, from, today).map((day) => ({ day, amount: dueAmount(bill, day) }));
+}
+
+/** The day after a day key. */
+export const nextDay = (key: string): string => fromDayNumber(dayNumber(key) + 1);
 
 /**
  * What the bills still take from "left" in period `key` (owner, 2026-12-15: unpaid bills lower "left"): every unpaid

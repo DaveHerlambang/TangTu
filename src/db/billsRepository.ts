@@ -11,7 +11,9 @@ import { fetchAll, iso, isConnectionFailure, isId, isoOrNull, isSignedOutFailure
 import { DomainError } from '@/db/errors';
 import { createTransaction } from '@/db/transactionsRepository';
 import type { Bill, BillFrequency, BillPayment, Id } from '@/types/models';
-import { BILL_NAME_MAX, isBillFrequency } from '@/utils/bills';
+import { BILL_NAME_MAX, dayDate, isBillFrequency } from '@/utils/bills';
+import { addDays, installmentParts } from '@/utils/creditCard';
+import { localDayKey } from '@/utils/format';
 import { cleanName } from '@/utils/shares';
 
 type BillRow = Database['public']['Tables']['bills']['Row'];
@@ -21,7 +23,8 @@ type ReadRow = Omit<BillRow, 'user_id' | 'category_kind'> & { share: ShareBits |
 /** The largest amount the schema takes (15 digits). */
 export const BILL_AMOUNT_MAX = 999_999_999_999_999;
 
-const BILL_COLUMNS = 'id, share_id, name, logo, amount, frequency, first_due, wallet_id, category_id, ended_at, created_at';
+const BILL_COLUMNS =
+  'id, share_id, name, logo, amount, frequency, first_due, wallet_id, category_id, ended_at, created_at, installment_total, installment_months, recorded_through';
 const READ_COLUMNS = `${BILL_COLUMNS}, share:shares!bills_share_fkey(name, logo, price, billing_day, ended_at)`;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -58,6 +61,9 @@ function toBill(r: ReadRow): Bill | null {
       category_id: r.category_id,
       ended_at: isoOrNull(r.share.ended_at),
       created_at: iso(r.created_at),
+      installment_total: null,
+      installment_months: null,
+      recorded_through: r.recorded_through ?? null,
     };
   }
   if (r.name === null || r.amount === null || !isBillFrequency(r.frequency)) return null;
@@ -74,6 +80,9 @@ function toBill(r: ReadRow): Bill | null {
     category_id: r.category_id,
     ended_at: isoOrNull(r.ended_at),
     created_at: iso(r.created_at),
+    installment_total: r.installment_total === null || r.installment_total === undefined ? null : Number(r.installment_total),
+    installment_months: r.installment_months ?? null,
+    recorded_through: r.recorded_through ?? null,
   };
 }
 
@@ -115,6 +124,16 @@ export async function listBillPayments(db: Db, from: string, to: string): Promis
     .map((r) => ({ id: r.id, bill_id: r.bill_id, bill_due: r.bill_due, amount: Number(r.amount), occurred_at: iso(r.occurred_at) }));
 }
 
+/** Payments by their transactions' ids (what `recordBillDues` just made: their amounts and days, for the toast). */
+export async function billPaymentsByIds(db: Db, ids: readonly Id[]): Promise<BillPayment[]> {
+  const valid = ids.filter(isId);
+  if (valid.length === 0) return [];
+  const rows = ok(await db.from('transactions').select('id, bill_id, bill_due, amount, occurred_at').in('id', valid).order('bill_due'));
+  return (rows ?? [])
+    .filter((r): r is typeof r & { bill_id: string; bill_due: string } => r.bill_id !== null && r.bill_due !== null)
+    .map((r) => ({ id: r.id, bill_id: r.bill_id, bill_due: r.bill_due, amount: Number(r.amount), occurred_at: iso(r.occurred_at) }));
+}
+
 /** Whether a bill has any payment (then it is ended rather than deleted, so they keep pointing at it). */
 export async function billHasPayments(db: Db, id: Id): Promise<boolean> {
   const row = must(await db.from('transactions').select('id').eq('bill_id', id).limit(1).maybeSingle());
@@ -131,39 +150,105 @@ export interface BillInput {
   firstDue: string;
   walletId: Id | null;
   categoryId: Id | null;
+  /**
+   * An installment (0.15.0, on a card): the price and the number of months. Then `amount` is ignored (a month's part
+   * is worked out), the bill is monthly and it ends on its last part.
+   */
+  installment?: { total: number; months: number } | null;
+}
+
+/** The fields an installment sets (0.15.0): a month's part, monthly, and the day of its last part. Pure. */
+export function installmentFields(
+  installment: { total: number; months: number },
+  firstDue: string,
+): { amount: number; installment_total: number; installment_months: number; lastDue: string } {
+  const { total, months } = installment;
+  if (!Number.isSafeInteger(total) || total <= 0 || total > BILL_AMOUNT_MAX) throw new DomainError('bill.amount');
+  if (!Number.isSafeInteger(months) || months < 2 || months > 120 || total < months) throw new DomainError('bill.installment');
+  const parts = installmentParts(total, months, firstDue);
+  return { amount: Math.floor(total / months), installment_total: total, installment_months: months, lastDue: parts[parts.length - 1].day };
 }
 
 /** The rules the app checks before saving (the schema checks them again). Returns the cleaned name. */
 export function cleanBill(input: BillInput): { name: string } {
   const name = cleanName(input.name, BILL_NAME_MAX);
   if (!name) throw new DomainError('bill.nameEmpty');
-  if (!Number.isSafeInteger(input.amount) || input.amount <= 0 || input.amount > BILL_AMOUNT_MAX) throw new DomainError('bill.amount');
+  if (!input.installment && (!Number.isSafeInteger(input.amount) || input.amount <= 0 || input.amount > BILL_AMOUNT_MAX)) throw new DomainError('bill.amount');
   if (!isBillFrequency(input.frequency)) throw new Error('bill frequency unknown');
   if (!DAY.test(input.firstDue)) throw new Error('bill first due day is not a day');
   return { name };
 }
 
-/** Saves a new bill (`id` null) or an edit of one of its own (a share's bill is changed from the share). */
-export async function saveBill(db: Db, id: Id | null, input: BillInput): Promise<Id> {
+/** Whether a wallet is a card (0.15.0): a card's bills are recorded by themselves and need a category. */
+async function walletIsCard(db: Db, walletId: Id | null): Promise<boolean> {
+  if (!walletId || !isId(walletId)) return false;
+  const row = ok(await db.from('wallets').select('kind').eq('id', walletId).maybeSingle());
+  return row?.kind === 'card';
+}
+
+/**
+ * Saves a new bill (`id` null) or an edit of one of its own (a share's bill is changed from the share).
+ * A bill on a card (0.15.0) needs a category and is recorded by itself from today on: the days before it was put on
+ * the card are never recorded (`recorded_through` = yesterday). `today` is the user's day, "YYYY-MM-DD".
+ */
+export async function saveBill(db: Db, id: Id | null, input: BillInput, today: string = localDayKey(new Date())): Promise<Id> {
   const { name } = cleanBill(input);
+  const onCard = await walletIsCard(db, input.walletId);
+  if (onCard && !input.categoryId) throw new DomainError('bill.cardCategory');
+  if (input.installment && !onCard) throw new DomainError('bill.installment');
+  const inst = input.installment ? installmentFields(input.installment, input.firstDue) : null;
   const fields = {
     name,
     logo: input.logo,
-    amount: input.amount,
-    frequency: input.frequency,
+    amount: inst ? inst.amount : input.amount,
+    frequency: inst ? ('monthly' as const) : input.frequency,
     first_due: input.firstDue,
     wallet_id: input.walletId,
     category_id: input.categoryId,
+    installment_total: inst ? inst.installment_total : null,
+    installment_months: inst ? inst.installment_months : null,
+    ...(inst ? { ended_at: dayDate(inst.lastDue).toISOString() } : null),
   };
+  const yesterday = addDays(today, -1);
   if (id) {
     if (!isId(id)) throw new DomainError('bill.notFound');
-    const row = ok(await db.from('bills').update(fields).eq('id', id).is('share_id', null).select('id').maybeSingle());
+    const before = await getBill(db, id);
+    if (!before || before.share_id) throw new DomainError('bill.notFound');
+    // Put on a card now: nothing before today is recorded by itself.
+    const cursor = onCard && (!before.recorded_through || before.recorded_through < yesterday) ? { recorded_through: yesterday } : null;
+    // No longer an installment: it runs again until it is ended by hand.
+    const ended = !inst && before.installment_total ? { ended_at: null } : null;
+    const row = ok(await db.from('bills').update({ ...fields, ...cursor, ...ended }).eq('id', id).is('share_id', null).select('id').maybeSingle());
     if (!row) throw new DomainError('bill.notFound');
     return id;
   }
-  const row = ok(await db.from('bills').insert(fields).select('id').single());
+  const row = ok(await db.from('bills').insert({ ...fields, ...(onCard ? { recorded_through: yesterday } : null) }).select('id').single());
   if (!row) throw new Error('insert returned no row');
   return row.id;
+}
+
+/** One due day to record by itself (0.15.0): the day, the amount, when it happened (ISO UTC) and the note. */
+export interface DueToRecord {
+  due: string;
+  amount: number;
+  occurredAt: string;
+  note: string;
+}
+
+/**
+ * Records a card bill's due days, each once (`record_bill_dues`): days up to the bill's recorded-through day and days
+ * already paid are skipped, so two devices never record a day twice. Returns the new transactions' ids (for Undo).
+ */
+export async function recordBillDues(db: Db, billId: Id, dues: readonly DueToRecord[], through: string): Promise<Id[]> {
+  if (!isId(billId) || !DAY.test(through) || dues.some((d) => !DAY.test(d.due))) throw new DomainError('bill.notFound');
+  const ids = ok(
+    await db.rpc('record_bill_dues', {
+      p_bill: billId,
+      p_dues: dues.map((d) => ({ due: d.due, amount: d.amount, occurred_at: d.occurredAt, note: d.note })),
+      p_through: through,
+    }),
+  );
+  return (ids ?? []).map(String);
 }
 
 /** A bill's own row, for Undo after a delete. */

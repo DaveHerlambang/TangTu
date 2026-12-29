@@ -25,6 +25,66 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.15.0',
+    date: '2026-12-30',
+    en: {
+      summary: 'Credit cards: spend on the card, pay it off later, and nothing is counted twice.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Add a credit card as a wallet, with its statement day, the days until it is due and its limit. What it owes shows as "Owes Rp X", and All wallets shows money minus what your cards owe.',
+            'Paying the card is a move from your main wallet, not spending: the purchases on the card were counted already.',
+            'Each card has its own screen: what it owes, the statement to pay and its due day, this cycle so far, and your installments.',
+            'Bills paid with the card are recorded by themselves on their due day, with Undo and a message in the bell.',
+            'Installments: give the price and the number of months, and each month counts its part.',
+            'Match the statement: type the total the bank printed, and TangTu tells you whether it fits. A real difference (a fee, the exchange rate) is recorded in "Card difference".',
+            'Mark an expense as money back (a refund): it lowers that category\'s spending instead of counting as income.',
+            'Debt already on the card when you add it is counted as spending when you pay it, as before; once it is paid, you can archive its old category.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: ['Tagihan shows "Pay the card" on the card\'s due day, and the main wallet\'s "left" keeps that money aside.'],
+        },
+        {
+          heading: 'fixed',
+          items: [
+            '"Month starts on" now has a 31, for the end of the month. If you picked 30 for that, choose 31 or "Last day of the month": 30 starts a day early in months with 31 days.',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: 'Kartu kredit: belanja pakai kartu, bayar belakangan, dan tidak ada yang terhitung dua kali.',
+      sections: [
+        {
+          heading: 'new',
+          items: [
+            'Tambahkan kartu kredit sebagai dompet, dengan tanggal cetak tagihan, jumlah hari sampai jatuh tempo, dan limitnya. Utangnya tampil sebagai "Utang Rp X", dan Semua dompet menampilkan uangmu dikurangi utang kartu.',
+            'Membayar kartu adalah pindah uang dari dompet utama, bukan pengeluaran: belanja di kartu sudah terhitung sebelumnya.',
+            'Setiap kartu punya halaman sendiri: utangnya, tagihan yang harus dibayar beserta jatuh temponya, siklus berjalan, dan cicilanmu.',
+            'Tagihan yang dibayar pakai kartu tercatat sendiri di hari jatuh temponya, bisa dibatalkan, dan ada pesannya di lonceng.',
+            'Cicilan: isi harga dan jumlah bulan, lalu tiap bulan menghitung bagiannya.',
+            'Cocokkan tagihan: ketik total yang dicetak bank, dan TangTu memberi tahu apakah sudah pas. Selisih sungguhan (biaya, kurs) dicatat di "Selisih kartu".',
+            'Tandai pengeluaran sebagai uang kembali (refund): pengeluaran kategorinya berkurang, bukan dihitung sebagai pemasukan.',
+            'Utang yang sudah ada di kartu saat kamu menambahkannya tetap dihitung sebagai pengeluaran saat kamu bayar, seperti dulu; setelah lunas, kamu bisa mengarsipkan kategori lamanya.',
+          ],
+        },
+        {
+          heading: 'improved',
+          items: ['Tagihan menampilkan "Bayar kartu" di hari jatuh tempo kartu, dan "sisa" dompet utama menyisihkan uang itu.'],
+        },
+        {
+          heading: 'fixed',
+          items: [
+            '"Bulan mulai tanggal" kini punya pilihan 31, untuk akhir bulan. Kalau kamu memilih 30 untuk itu, ganti ke 31 atau "Tanggal terakhir tiap bulan": 30 mulai sehari lebih cepat di bulan yang punya 31 hari.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.14.6',
     date: '2026-12-18',
     en: {

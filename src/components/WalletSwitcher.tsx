@@ -62,6 +62,7 @@ export function WalletSwitcher({ wallets, stretch = false }: { wallets: WalletsS
           title={t('wallet.choose')}
           wallets={wallets.wallets}
           balances={wallets.balances}
+          oldDebt={wallets.oldDebt}
           selected={wallets.isAll ? 'all' : (wallets.current?.id ?? null)}
           all={{ total: wallets.total }}
           reveals={(choice) => wallets.isAll || choice === wallets.current?.id}

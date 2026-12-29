@@ -5,6 +5,55 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.15.0 — 2026-12-30
+
+**NEW**
+- Credit cards (SPEC §4 "Kartu kredit", owner 2026-12-15 / 18 / 22, mockup option B). A card is a wallet kind (chosen
+  on Add, never changed, never main, no starting balance) with a statement day, days until due, an optional limit and
+  the debt already on it. Its balance goes below zero and shows as "Owes Rp X"; All wallets is money minus what the
+  cards owe (old debt included).
+- Paying the card is a move (from the main wallet by default); no move out of a card. The part that pays the old debt
+  is an expense from the paying wallet (`old_debt_card_id`); once the old debt is paid, TangTu offers to archive its
+  category.
+- The card screen `wallet/[id]`: owed now with the limit, the latest statement (total, due day, to pay, Pay from Main
+  wallet, Match the statement), the running cycle, installments. Opened from Home's "Owed now" (phone) / "Open the
+  card" (wide), Manage wallets, Tagihan and the bell.
+- Card bills are recorded by themselves (`useCardBills`, on open and on coming back, at most every 5 minutes) through
+  `record_bill_dues`, with a toast + Undo and a bell message (`card_recorded`, opens the card).
+- Installments: a monthly card bill with a price and a number of months; the remainder goes on the first part; ends
+  after the last part.
+- Match the statement (B1): the printed total; the last 3 days before the statement day are timing; a money
+  difference is one expense (or refund) in "Card difference" / "Selisih kartu", saved with the statement in one call
+  (`match_card_statement`).
+- Refunds: an expense marked as a refund counts as minus in Spent, its category and the balance; rows show "+" and
+  "Refund".
+- Tagihan: "Pay the card" on each statement's due day (Pay opens the card's pay sheet), outside the period's bill
+  total; card bills have no Pay. The main wallet's "left" (phone and wide Home) keeps back what is still to pay.
+- The transaction form: which statement a card purchase goes on; a "pay the card" expense hint with "Make it a move to
+  the card" (once no old debt is left); a move into a card comes from the main wallet; Refund switch on expenses.
+
+**FIXED**
+- "Month starts on" offered days 1–30 only, so 30 looked like the end of the month and a month with 31 days switched a
+  day early (30 Dec already showed January). The grid now has 31, the same choice as "Last day of the month", and the
+  note says 30 is always the 30th. The period maths didn't change; a saved 30 stays 30.
+
+**UNDER THE HOOD**
+- Migration `20261222000000_cards.sql` (applied by the owner and recorded in the migration history): `wallets.kind`
+  and card terms, `moves.from_wallet_kind` (no move out of a card, by a foreign key), `transactions.refund` /
+  `old_debt_card_id`, a unique index on a bill's due day, `bills.installment_*` / `recorded_through`,
+  `card_statements`, `record_bill_dues`, `match_card_statement`, refunds in `wallet_balances`, the old debt in
+  `account_money_total`, and a 9-argument `replace_all_data` (the 8-argument one still works).
+- Backups: `schemaVersion` 8 (cards, old debt, refunds, installments, recorded-through days, `CardStatements`); 7 and
+  older restore with none; 0.14.x refuses an 8.
+- New `src/utils/creditCard.ts` (statement days, the cycle, owed, statements, installments, dues), `cardText.ts`,
+  `cardsRepository.ts`, `CardPaySheet`, `CardMatchSheet`, `useCardBills`; `summary.ts` counts refunds as minus
+  (`spendOf`); `bills.ts` `dueAmount` / `unrecordedDues`.
+- Tests: `creditCard.test.ts`, `cards.test.ts`, `cards.schema.test.ts` (PGlite: the rules, row level security, the
+  cursor, restores), backup v8. The two-devices race (five `record_bill_dues` calls at once) was run on test account B
+  against the real project: each due day recorded once.
+- Dependencies back in line with SDK 58 (`expo-doctor` flagged them): `expo` 58.1.5, `expo-router` 58.1.2,
+  `expo-linking` 58.0.18, `expo-sharing` 58.0.25, `expo-splash-screen` 58.0.16, `expo-sqlite` 58.0.20.
+
 ## 0.14.6 — 2026-12-18
 
 **CHANGED**

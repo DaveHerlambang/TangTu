@@ -55,7 +55,7 @@ describe('the file', () => {
     assert.equal(backup.app, 'TangTu');
     assert.equal(backup.format, 1);
     assert.equal(backup.schemaVersion, BACKUP_SCHEMA_VERSION);
-    assert.equal(BACKUP_SCHEMA_VERSION, 7, 'bills since 0.14.0: 0.11.x-0.13.x (and older) refuse such a file as newer');
+    assert.equal(BACKUP_SCHEMA_VERSION, 8, 'cards since 0.15.0: 0.14.x (and older) refuse such a file as newer');
     assert.deepEqual(backupSummary(backup), { exportedAt: new Date(2026, 10, 19, 10), categories: 1, transactions: 0 });
     assert.ok(!('Activity' in backup.tables), 'the bell is never backed up');
   });
@@ -445,6 +445,99 @@ describe('bills (0.14.0, schemaVersion 7)', () => {
     assert.equal(validateBackup(b).tables.Transactions?.length, 1);
     b.tables.Transactions = [{ ...tx, bill_due: null }];
     throwsCode(() => validateBackup(b), 'backup.damaged');
+  });
+});
+
+describe('credit cards (0.15.0, schemaVersion 8)', () => {
+  const card = {
+    id: 'w2',
+    name: 'Kartu kredit',
+    is_main: 0,
+    icon: 'card',
+    tint: 'rose',
+    position: 1,
+    start_balance: 0,
+    balance_since: null,
+    archived_at: null,
+    created_at: at(2026, 12, 22),
+    kind: 'card',
+    statement_day: 20,
+    due_after_days: 16,
+    card_limit: 10_000_000,
+    opening_debt: 2_780_406,
+  };
+  const v8 = (): BackupFile => ({
+    app: 'TangTu',
+    format: 1,
+    schemaVersion: 8,
+    exportedAt: at(2026, 12, 22),
+    prefs: {},
+    tables: {
+      Wallets: [card],
+      Categories: [{ id: 'c1', name: 'Langganan', template_key: null, kind: 'EXPENSE', icon: 'receipt', tint: 'slate', position: 0, archived_at: null, created_at: at(2026, 12, 1) }],
+      Transactions: [
+        {
+          id: 't1',
+          kind: 'EXPENSE',
+          amount: 41,
+          currency: 'IDR',
+          category_id: 'c1',
+          wallet_id: 'w2',
+          note: '',
+          occurred_at: at(2026, 12, 20),
+          created_at: at(2026, 12, 20),
+          updated_at: at(2026, 12, 20),
+          refund: 1,
+          old_debt_card_id: null,
+        },
+      ],
+      Bills: [
+        {
+          id: 'b1',
+          share_id: null,
+          name: 'HP',
+          logo: null,
+          amount: 600_000,
+          frequency: 'monthly',
+          first_due: '2026-06-10',
+          wallet_id: 'w2',
+          category_id: 'c1',
+          ended_at: null,
+          created_at: at(2026, 12, 22),
+          installment_total: 7_200_000,
+          installment_months: 12,
+          recorded_through: '2026-12-21',
+        },
+      ],
+      CardStatements: [{ wallet_id: 'w2', closes: '2026-11-20', printed: 2_780_406, created_at: at(2026, 12, 22) }],
+    },
+  });
+  test('a file with cards reads; 0.14.x would call it newer', () => {
+    const b = validateBackup(v8());
+    assert.equal(b.tables.CardStatements?.length, 1);
+    throwsCode(() => validateBackup(v8(), 7), 'backup.newer');
+  });
+  test("a card's terms, limit, old debt, a statement and a bill's recorded-through day must be sound", () => {
+    const walletPatches: BackupRow[] = [{ opening_debt: -1 }, { opening_debt: 1.5 }, { card_limit: 0 }, { statement_day: null }, { due_after_days: null }];
+    for (const patch of walletPatches) {
+      const b = v8();
+      b.tables.Wallets = [{ ...card, ...patch }];
+      throwsCode(() => validateBackup(b), 'backup.damaged');
+    }
+    for (const patch of [{ printed: 1.5 }, { closes: 'soon' }, { closes: null }] as BackupRow[]) {
+      const b = v8();
+      b.tables.CardStatements = [{ ...b.tables.CardStatements![0], ...patch }];
+      throwsCode(() => validateBackup(b), 'backup.damaged');
+    }
+    const b = v8();
+    b.tables.Bills = [{ ...b.tables.Bills![0], recorded_through: '2026-12-21T00:00:00Z' }];
+    throwsCode(() => validateBackup(b), 'backup.damaged');
+  });
+  test('the old debt counts in the exact-total guard', () => {
+    const b = v8();
+    b.tables.Wallets = [{ ...card, opening_debt: 999_999_999_999_999 }, { ...card, id: 'w3', opening_debt: 999_999_999_999_999 }];
+    for (let i = 0; i < 9; i++) b.tables.Wallets.push({ ...card, id: `w${i + 4}`, opening_debt: 999_999_999_999_999 });
+    throwsCode(() => validateBackup(b), 'backup.tooLarge');
   });
 });
 

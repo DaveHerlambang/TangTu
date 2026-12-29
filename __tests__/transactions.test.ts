@@ -71,6 +71,8 @@ describe('transactions', () => {
       share_months: null,
       bill_id: null,
       bill_due: null,
+      refund: false,
+      old_debt_card_id: null,
     });
     assert.equal(t.kind, 'INCOME');
     assert.equal(t.bill_id, null, 'not a bill payment (0.14.0)');

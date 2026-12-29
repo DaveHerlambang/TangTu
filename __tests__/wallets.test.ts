@@ -21,7 +21,8 @@ const move = (id: number, from: string, to: string, amount: number): Move => ({
   id: testId(id), from_wallet_id: from, to_wallet_id: to, amount, note: '', occurred_at: at(25), created_at: at(25), updated_at: at(25),
 });
 const wallet = (id: string, patch: Partial<Wallet> = {}): Wallet => ({
-  id, name: 'W', is_main: false, icon: 'wallet', tint: 'sky', position: 1, start_balance: 0, balance_since: null, archived_at: null, created_at: at(1), ...patch,
+  id, name: 'W', is_main: false, icon: 'wallet', tint: 'sky', position: 1, start_balance: 0, balance_since: null, archived_at: null, created_at: at(1),
+  kind: 'wallet', statement_day: null, due_after_days: null, card_limit: null, opening_debt: 0, ...patch,
 });
 
 describe('moves in the totals', () => {

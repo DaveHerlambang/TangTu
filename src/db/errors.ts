@@ -53,7 +53,16 @@ export type DomainErrorCode =
   | 'bill.nameEmpty'
   | 'bill.amount'
   | 'bill.notFound'
-  | 'bill.notReady';
+  | 'bill.notReady'
+  // Credit cards (0.15.0): a card's terms, limit or old debt out of range; a move out of a card; an installment's
+  // price or months; a card bill without a category; a statement day that isn't one.
+  | 'wallet.cardTerms'
+  | 'wallet.cardLimit'
+  | 'wallet.openingDebt'
+  | 'move.fromCard'
+  | 'bill.installment'
+  | 'bill.cardCategory'
+  | 'card.statement';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

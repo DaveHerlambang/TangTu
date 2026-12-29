@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, BackHandler, Dimensions, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, Dimensions, Switch, View } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardController, KeyboardStickyView } from 'react-native-keyboard-controller';
 import Animated, {
   cancelAnimation,
@@ -39,13 +39,17 @@ import {
 import type { Db } from '@/db/db';
 import { useDbQuery } from '@/hooks/useDbQuery';
 import { useT } from '@/i18n';
-import { formatWeekdayDayMonth, MONTHS_SHORT } from '@/i18n/dates';
+import { formatDayMonth, formatWeekdayDayMonth, MONTHS_SHORT } from '@/i18n/dates';
 import { useAppStore } from '@/store/useAppStore';
 import { showToast } from '@/store/useToastStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing } from '@/theme/themes';
 import { CATEGORY_KINDS, type Category, type CategoryKind, type Id, type Transaction, Move, Wallet } from '@/types/models';
+import { walletAmountText } from '@/utils/cardText';
 import { categoryName } from '@/utils/categoryNames';
+import { owedFromBalance, statementFor } from '@/utils/creditCard';
+import { localDayKey } from '@/utils/format';
+import { dayDate } from '@/utils/bills';
 import { errorAlert } from '@/utils/errorMessage';
 import { fitFontSize } from '@/utils/fitText';
 import { hapticNudge, hapticSuccess, hapticTick } from '@/utils/haptics';
@@ -89,6 +93,8 @@ interface Form {
   walletId: Id | null;
   /** A move's "to"; null = the first other wallet. */
   toWalletId: Id | null;
+  /** Money back (0.15.0): an expense that counts as minus. */
+  refund: boolean;
 }
 
 type DateChoice = 'today' | 'yesterday' | 'pick';
@@ -192,6 +198,7 @@ export function TransactionForm({
           move: initialKind === 'MOVE',
           walletId: null,
           toWalletId: null,
+          refund: false,
         }
       : null,
   );
@@ -208,6 +215,7 @@ export function TransactionForm({
             move: false,
             walletId: existing.wallet_id,
             toWalletId: null,
+            refund: existing.refund === true,
           }
         : existingMove
           ? {
@@ -220,6 +228,7 @@ export function TransactionForm({
               move: true,
               walletId: existingMove.from_wallet_id,
               toWalletId: existingMove.to_wallet_id,
+              refund: false,
             }
           : null,
     [existing, existingMove],
@@ -360,10 +369,18 @@ export function TransactionForm({
   const categoryMissing = missing === 'category' && category === null;
   // Wallets (0.7.0): the default is the wallet Home shows (the main one in "All wallets"); a move's "to" defaults
   // to the first other wallet.
-  const defaultWallet = wallets.current?.id ?? wallets.main?.id ?? null;
+  // A move never leaves a credit card (0.15.0): from a card's view it comes from the main wallet into the card.
+  const shownCard = wallets.current?.kind === 'card' ? wallets.current : null;
+  const defaultWallet = (f.move && shownCard ? wallets.main?.id : wallets.current?.id) ?? wallets.main?.id ?? null;
   const walletId = f.walletId ?? defaultWallet;
-  const toWalletId = f.toWalletId ?? wallets.wallets.find((w) => w.id !== walletId)?.id ?? null;
+  const toWalletId = f.toWalletId ?? (f.move && shownCard ? shownCard.id : null) ?? wallets.wallets.find((w) => w.id !== walletId)?.id ?? null;
   const walletOf = (id: Id | null): Wallet | null => (id ? (wallets.wallets.find((w) => w.id === id) ?? null) : null);
+  const payingCard = walletOf(walletId)?.kind === 'card' ? walletOf(walletId) : null;
+  // Paying a card as spending (0.15.0): a category named like a card while a card has no old debt left. It is
+  // already counted on the card, so the form offers the move instead.
+  const cardLike = (name: string) =>
+    /kartu kredit|credit card/i.test(name) ||
+    wallets.wallets.some((w) => w.kind === 'card' && w.name !== null && name.toLowerCase().includes(w.name.toLowerCase()));
   const nameOf = (id: Id | null) => {
     const w = walletOf(id);
     return w ? wallets.name(w) : t('wallet.main');
@@ -503,6 +520,7 @@ export function TransactionForm({
       currency: f.currency,
       categoryId: category.id,
       walletId: walletId ?? undefined,
+      refund: f.kind === 'EXPENSE' && f.refund,
       note: f.note,
       occurredAt: occurredAt(f.day, existing ? new Date(existing.occurred_at) : new Date()),
     };
@@ -727,6 +745,7 @@ export function TransactionForm({
               wallet={walletOf(walletId)}
               name={nameOf(walletId)}
               balance={walletId ? (wallets.balances.get(walletId) ?? 0) : 0}
+              oldDebt={walletId ? (wallets.oldDebt.get(walletId) ?? 0) : 0}
               after={existingMove || amount === 0 ? null : -amount}
               onPress={() => {
                 setPadOpen(false);
@@ -741,6 +760,7 @@ export function TransactionForm({
               style={{ alignSelf: 'center' }}
               onPress={() => {
                 hapticTick();
+                if (walletOf(toWalletId)?.kind === 'card') return fail(new DomainError('move.fromCard'));
                 update({ walletId: toWalletId, toWalletId: walletId });
               }}
             />
@@ -749,6 +769,7 @@ export function TransactionForm({
               wallet={walletOf(toWalletId)}
               name={nameOf(toWalletId)}
               balance={toWalletId ? (wallets.balances.get(toWalletId) ?? 0) : 0}
+              oldDebt={toWalletId ? (wallets.oldDebt.get(toWalletId) ?? 0) : 0}
               after={existingMove || amount === 0 ? null : amount}
               onPress={() => {
                 setPadOpen(false);
@@ -772,6 +793,16 @@ export function TransactionForm({
                 }}
               />
             ) : null}
+            {payingCard && f.kind === 'EXPENSE'
+              ? (() => {
+                  const cycle = statementFor(payingCard, localDayKey(f.day));
+                  return (
+                    <AppText variant="caption" tone="muted" style={{ marginTop: -spacing.sm }}>
+                      {t('tx.cardStatement', { closes: formatDayMonth(dayDate(cycle.closes), lang), due: formatDayMonth(dayDate(cycle.due), lang) })}
+                    </AppText>
+                  );
+                })()
+              : null}
 
             {/* 3. Category. Picking one puts the pad away: the amount is done. */}
             <View onLayout={(e) => (categoryY.current = e.nativeEvent.layout.y)}>
@@ -868,6 +899,48 @@ export function TransactionForm({
                 ) : null}
               </FormField>
             </View>
+
+            {(() => {
+              // Paying a card as spending (0.15.0): offer the move instead (never while its old debt is unpaid).
+              const card = wallets.wallets.find((w) => w.kind === 'card' && (wallets.oldDebt.get(w.id) ?? 0) === 0 && w.id !== walletId);
+              if (existing || f.kind !== 'EXPENSE' || payingCard || !card || !category || !cardLike(categoryName(category, lang))) return null;
+              return (
+                <Card style={{ gap: spacing.sm }}>
+                  <AppText variant="body">{t('tx.payCard.hint')}</AppText>
+                  <Button
+                    label={t('tx.payCard.action')}
+                    kind="soft"
+                    size="sm"
+                    icon="swap-horizontal"
+                    onPress={() => {
+                      hapticTick();
+                      update({ move: true, toWalletId: card.id, categoryId: null });
+                    }}
+                  />
+                </Card>
+              );
+            })()}
+
+            {f.kind === 'EXPENSE' ? (
+              <View style={{ gap: 2 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 }}>
+                  <AppText variant="label" style={{ flex: 1 }}>
+                    {t('tx.refund')}
+                  </AppText>
+                  <Switch
+                    value={f.refund}
+                    onValueChange={(refund) => update({ refund })}
+                    disabled={existing?.old_debt_card_id != null}
+                    accessibilityLabel={t('tx.refund')}
+                    trackColor={{ false: c.track, true: c.primary }}
+                    thumbColor={c.surface}
+                  />
+                </View>
+                <AppText variant="caption" tone="muted">
+                  {t('tx.refund.hint')}
+                </AppText>
+              </View>
+            ) : null}
           </>
         )}
 
@@ -946,15 +1019,22 @@ export function TransactionForm({
           title={walletSheet === 'to' ? t('move.to') : f.move ? t('move.from') : f.kind === 'INCOME' ? t('tx.wallet.into') : t('tx.wallet.payFrom')}
           wallets={wallets.wallets}
           balances={wallets.balances}
+          oldDebt={wallets.oldDebt}
           selected={walletSheet === 'to' ? toWalletId : walletId}
           exclude={walletSheet === 'to' ? walletId : null}
+          noCards={f.move && walletSheet === 'from'}
           reveals={(choice) => wallets.isAll || choice === wallets.current?.id}
           onClose={() => setWalletSheet(null)}
           onPick={(choice) => {
             if (choice === 'all') return;
             if (walletSheet === 'to') update({ toWalletId: choice });
-            // Picking the "to" wallet as "from" swaps them, so a move never goes to itself.
-            else update({ walletId: choice, toWalletId: choice === toWalletId ? walletId : toWalletId });
+            // Picking the "to" wallet as "from" swaps them, so a move never goes to itself (unless the other is a card,
+            // which never sends a move: then "to" goes back to its default).
+            else
+              update({
+                walletId: choice,
+                toWalletId: choice === toWalletId ? (walletOf(walletId)?.kind === 'card' ? null : walletId) : toWalletId,
+              });
             setWalletSheet(null);
           }}
         />
@@ -1009,6 +1089,7 @@ function WalletCard({
   wallet,
   name,
   balance,
+  oldDebt = 0,
   after,
   onPress,
 }: {
@@ -1016,12 +1097,17 @@ function WalletCard({
   wallet: Wallet | null;
   name: string;
   balance?: number;
+  /** A card's old debt left (0.15.0), so it reads what it owes. */
+  oldDebt?: number;
   /** The change a new move makes (− from, + to); null = no preview. */
   after?: number | null;
   onPress: () => void;
 }) {
   const { theme } = useTheme();
   const c = theme.colors;
+  const translator = useT();
+  const text = (fmt: (n: number, cur: Currency) => string, b: number) =>
+    wallet ? walletAmountText(wallet, b, owedFromBalance(b, oldDebt), (n) => fmt(n, DEFAULT_CURRENCY), translator) : fmt(b, DEFAULT_CURRENCY);
   return (
     <Touchable
       onPress={onPress}
@@ -1050,7 +1136,7 @@ function WalletCard({
         </AppText>
         {balance !== undefined ? (
           <AmountText variant="caption" tone={after && after > 0 ? 'success' : 'muted'}>
-            {(fmt) => (after ? `${fmt(balance, DEFAULT_CURRENCY)} \u2192 ${fmt(balance + after, DEFAULT_CURRENCY)}` : fmt(balance, DEFAULT_CURRENCY))}
+            {(fmt) => (after ? `${text(fmt, balance)} \u2192 ${text(fmt, balance + after)}` : text(fmt, balance))}
           </AmountText>
         ) : null}
       </View>

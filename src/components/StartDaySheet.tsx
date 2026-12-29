@@ -11,13 +11,13 @@ import { hapticTick } from '@/utils/haptics';
 
 /** 31 is stored for "the last day of the month": no month has more, so it always clamps to the final day (§3). */
 export const LAST_DAY = 31;
-const DAYS = Array.from({ length: 30 }, (_, i) => i + 1);
+const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const COLUMNS = 7;
 
 /**
- * Pick the day a period starts on (§3): a 7-column grid of 1–30 and, below it, "Last day of the month" (0.7.3,
- * for pay on the last day: 31 Oct starts November, 30 Nov starts December). Real dates instead of rules: the
- * button lists the next start days in the theme's colour, and Settings shows the period the choice gives.
+ * Pick the day a period starts on (§3): a 7-column grid of 1–31 and, below it, "Last day of the month" (0.7.3,
+ * for pay on the last day: 31 Oct starts November, 30 Nov starts December), which is the same choice as 31. The grid
+ * stopped at 30 before 0.15.0, so 30 was taken for the end of the month. Real dates instead of rules: the button lists the next start days in the theme's colour, and Settings shows the period the choice gives.
  */
 export function StartDaySheet({ value, onPick, onClose }: { value: number; onPick: (day: number) => void; onClose: () => void }) {
   const { theme } = useTheme();
@@ -47,7 +47,7 @@ export function StartDaySheet({ value, onPick, onClose }: { value: number; onPic
                   }}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  accessibilityLabel={t('settings.startDay.value', { day })}
+                  accessibilityLabel={day === LAST_DAY ? t('settings.startDay.last') : t('settings.startDay.value', { day })}
                   style={({ pressed, hovered }) => ({
                     width: 40,
                     height: 40,

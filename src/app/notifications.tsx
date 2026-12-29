@@ -30,6 +30,7 @@ const ICONS: Record<ActivityKind, IconName> = {
   restore_undone: 'arrow-undo-outline',
   whats_new: 'sparkles-outline',
   share_due: 'people-outline',
+  card_recorded: 'card-outline',
 };
 
 /**
@@ -70,6 +71,7 @@ export default function NotificationsScreen() {
   const open = (a: Activity) => {
     if (a.kind === 'whats_new') router.push({ pathname: '/whats-new', params: { version: a.params.version } });
     else if (a.kind === 'share_due') router.push({ pathname: '/share/[id]', params: { id: a.params.shareId } });
+    else if (a.kind === 'card_recorded') router.push({ pathname: '/wallet/[id]', params: { id: a.params.cardId } });
     else setSelected(a);
   };
 

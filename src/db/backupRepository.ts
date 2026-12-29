@@ -25,14 +25,17 @@ export const BACKUP_FORMAT = 1;
  * `wallet_id`: 0.5.x–0.6.x refuse it as newer (they would lose the wallets). 6 (0.11.0) adds `Shares`,
  * `ShareMembers` and `ShareAmounts` and a transaction's `share_member_id` / `share_months` (a member's payment):
  * 0.7.x–0.10.x refuse it as newer (they would lose the shares). 7 (0.14.0) adds `Bills` and a transaction's
- * `bill_id` / `bill_due` (a bill's payment): 0.11.x–0.13.x refuse it as newer (they would lose the bills). This
- * version reads 1-7; a file without wallets restores into one main wallet, one without shares or bills restores none.
- * It goes up when the rows change.
+ * `bill_id` / `bill_due` (a bill's payment): 0.11.x–0.13.x refuse it as newer (they would lose the bills). 8 (0.15.0)
+ * adds credit cards: a wallet's `kind`, `statement_day`, `due_after_days`, `card_limit`, `opening_debt`; a
+ * transaction's `refund` and `old_debt_card_id`; a bill's `installment_total`, `installment_months`,
+ * `recorded_through`; and `CardStatements`: 0.14.x and older refuse it as newer (they would lose the cards). This
+ * version reads 1-8; a file without wallets restores into one main wallet, one without shares, bills or cards
+ * restores none. It goes up when the rows change.
  */
-export const BACKUP_SCHEMA_VERSION = 7;
+export const BACKUP_SCHEMA_VERSION = 8;
 
 /** Insert order (parents before children). The bell is never backed up. */
-export const BACKUP_TABLES = ['Wallets', 'Categories', 'Shares', 'ShareMembers', 'ShareAmounts', 'Bills', 'Transactions', 'Moves'] as const;
+export const BACKUP_TABLES = ['Wallets', 'Categories', 'Shares', 'ShareMembers', 'ShareAmounts', 'Bills', 'Transactions', 'Moves', 'CardStatements'] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 export type BackupRow = Record<string, string | number | null>;
 
@@ -62,12 +65,15 @@ export const backupSummary = (backup: BackupFile): BackupSummary => ({
 
 const CATEGORY_COLUMNS = 'id, name, template_key, kind, icon, tint, position, archived_at, created_at';
 const TRANSACTION_COLUMNS =
-  'id, kind, amount, currency, category_id, wallet_id, note, occurred_at, created_at, updated_at, share_member_id, share_months, bill_id, bill_due';
+  'id, kind, amount, currency, category_id, wallet_id, note, occurred_at, created_at, updated_at, share_member_id, share_months, bill_id, bill_due, refund, old_debt_card_id';
 const SHARE_COLUMNS = 'id, name, logo, billing_day, price, slots, wallet_id, category_id, ended_at, created_at';
 const SHARE_MEMBER_COLUMNS = 'id, share_id, name, start_month, end_month, position, created_at';
 const SHARE_AMOUNT_COLUMNS = 'member_id, from_month, amount';
 // Due days (`first_due`, a payment's `bill_due`) are calendar days, "YYYY-MM-DD", and stay as they are.
-const BILL_COLUMNS = 'id, share_id, name, logo, amount, frequency, first_due, wallet_id, category_id, ended_at, created_at';
+const BILL_COLUMNS =
+  'id, share_id, name, logo, amount, frequency, first_due, wallet_id, category_id, ended_at, created_at, installment_total, installment_months, recorded_through';
+// A card's matched statements (0.15.0): `closes` is a calendar day.
+const CARD_STATEMENT_COLUMNS = 'wallet_id, closes, printed, created_at';
 const isoDate = (v: unknown) => (typeof v === 'string' ? new Date(v).toISOString() : v);
 const DATE_COLUMNS = new Set(['archived_at', 'created_at', 'occurred_at', 'updated_at', 'balance_since', 'ended_at']);
 
@@ -100,6 +106,9 @@ export async function createBackup(db: Db, prefs: Partial<PersistedPrefs>, now: 
     db.from('share_amounts').select(SHARE_AMOUNT_COLUMNS).order('member_id').order('from_month').range(from, to),
   );
   const bills = await fetchAll((from, to) => db.from('bills').select(BILL_COLUMNS).order('created_at').order('id').range(from, to));
+  const statements = await fetchAll((from, to) =>
+    db.from('card_statements').select(CARD_STATEMENT_COLUMNS).order('wallet_id').order('closes').range(from, to),
+  );
   return makeBackup(
     {
       Wallets: wallets.map(asFileRow),
@@ -110,6 +119,7 @@ export async function createBackup(db: Db, prefs: Partial<PersistedPrefs>, now: 
       Bills: bills.map(asFileRow),
       Transactions: transactions.map(asFileRow),
       Moves: moves.map(asFileRow),
+      CardStatements: statements.map(asFileRow),
     },
     prefs,
     now,
@@ -151,10 +161,18 @@ export function validateBackup(parsed: unknown, currentSchemaVersion: number = B
   for (const row of [...(b.tables.Transactions ?? []), ...(b.tables.Moves ?? [])]) {
     if (!isAmount(row.amount) || !isIsoDate(row.occurred_at)) throw new DomainError('backup.damaged');
   }
+  const wholeOrNone = (v: unknown, min: number) => v === undefined || v === null || (typeof v === 'number' && Number.isSafeInteger(v) && v >= min);
   for (const row of b.tables.Wallets ?? []) {
     const start = row.start_balance ?? 0;
     if (typeof start !== 'number' || !Number.isSafeInteger(start) || start < 0) throw new DomainError('backup.damaged');
     if (row.balance_since !== undefined && row.balance_since !== null && !isIsoDate(row.balance_since)) throw new DomainError('backup.damaged');
+    // A card (0.15.0): its terms in range, a limit above zero, an old debt of 0 or more.
+    if (!wholeOrNone(row.opening_debt, 0) || !wholeOrNone(row.card_limit, 1)) throw new DomainError('backup.damaged');
+    if (row.kind === 'card' && (!wholeOrNone(row.statement_day, 1) || !wholeOrNone(row.due_after_days, 1) || row.statement_day == null || row.due_after_days == null))
+      throw new DomainError('backup.damaged');
+  }
+  for (const row of b.tables.CardStatements ?? []) {
+    if (typeof row.printed !== 'number' || !Number.isSafeInteger(row.printed) || !isDay(row.closes)) throw new DomainError('backup.damaged');
   }
   // Shares (0.11.0): a price and every amount a whole number above zero. They're promises, not money that moved,
   // so they're not in the total below.
@@ -164,6 +182,7 @@ export function validateBackup(parsed: unknown, currentSchemaVersion: number = B
   for (const row of b.tables.Bills ?? []) {
     if ((row.share_id === undefined || row.share_id === null) && !isAmount(row.amount)) throw new DomainError('backup.damaged');
     if (!isDay(row.first_due)) throw new DomainError('backup.damaged');
+    if (row.recorded_through !== undefined && row.recorded_through !== null && !isDay(row.recorded_through)) throw new DomainError('backup.damaged');
   }
   for (const row of b.tables.Transactions ?? []) {
     if (row.bill_id !== undefined && row.bill_id !== null && !isDay(row.bill_due)) throw new DomainError('backup.damaged');
@@ -171,7 +190,7 @@ export function validateBackup(parsed: unknown, currentSchemaVersion: number = B
   // Everything together must stay within what the app adds up exactly (0.8.0, §3), like every save.
   let total = 0n;
   for (const row of [...(b.tables.Transactions ?? []), ...(b.tables.Moves ?? [])]) total += BigInt(row.amount as number);
-  for (const row of b.tables.Wallets ?? []) total += BigInt((row.start_balance ?? 0) as number);
+  for (const row of b.tables.Wallets ?? []) total += BigInt((row.start_balance ?? 0) as number) + BigInt((row.opening_debt ?? 0) as number);
   if (total > BigInt(MAX_EXACT_TOTAL)) throw new DomainError('backup.tooLarge');
   // Restoring replaces everything, so an empty file would silently wipe the account. Wallets alone don't count:
   // every account has its main wallet.
@@ -207,7 +226,7 @@ function restoreError(error: { message: string; code?: string }, status?: number
  */
 export async function replaceAllData(db: Db, backup: BackupFile): Promise<void> {
   // A file without wallets (schemaVersion ≤ 4) gives NULL: everything lands in a new main wallet. One without
-  // shares (≤ 5) or bills (≤ 6) gives NULL: none.
+  // shares (≤ 5), bills (≤ 6) or matched statements (≤ 7) gives NULL: none.
   const { error, status } = await db.rpc('replace_all_data', {
     p_categories: (backup.tables.Categories ?? []) as unknown as Json,
     p_transactions: (backup.tables.Transactions ?? []) as unknown as Json,
@@ -217,6 +236,7 @@ export async function replaceAllData(db: Db, backup: BackupFile): Promise<void> 
     p_share_members: (backup.tables.ShareMembers ?? null) as unknown as Json,
     p_share_amounts: (backup.tables.ShareAmounts ?? null) as unknown as Json,
     p_bills: (backup.tables.Bills ?? null) as unknown as Json,
+    p_card_statements: (backup.tables.CardStatements ?? null) as unknown as Json,
   });
   if (error) throw restoreError(error, status);
 }
@@ -232,6 +252,7 @@ export async function deleteAllData(db: Db): Promise<void> {
     p_share_members: null,
     p_share_amounts: null,
     p_bills: null,
+    p_card_statements: null,
   });
   if (error) throw restoreError(error, status);
 }

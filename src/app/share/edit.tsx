@@ -756,6 +756,8 @@ export default function ShareEditorScreen() {
           title={t('tx.wallet.into')}
           wallets={wallets.wallets}
           balances={wallets.balances}
+          oldDebt={wallets.oldDebt}
+          noCards
           selected={wallet?.id ?? wallets.main?.id ?? null}
           reveals={() => true}
           onClose={() => setSheet(null)}

@@ -5,8 +5,11 @@
  * Currencies (§14.1): totals, "left", the top category and the daily average count only the
  * default currency. Transactions in other currencies are listed per currency in `others`
  * ("not in totals") until conversion exists.
+ *
+ * A refund (0.15.0, owner 2026-12-18) is an expense that counts as minus: it lowers spending, its category's too,
+ * in its period. It is never income.
  */
-import type { Category, Id, Move, TransactionWithCategory } from '@/types/models';
+import type { Category, Id, Move, Transaction, TransactionWithCategory } from '@/types/models';
 import { localDayKey, periodKey, periodLastDay, periodStart, shiftPeriodKey } from '@/utils/format';
 import { CURRENCIES, type Currency } from '@/utils/money';
 
@@ -44,6 +47,9 @@ export interface PeriodSummary {
   daysCounted: number;
 }
 
+/** An expense as spending counts it (0.15.0): a refund is minus. */
+export const spendOf = (t: Pick<Transaction, 'amount' | 'refund'>): number => (t.refund ? -t.amount : t.amount);
+
 const DAY_MS = 86_400_000;
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const daysBetween = (a: Date, b: Date) => Math.round((startOfDay(b).getTime() - startOfDay(a).getTime()) / DAY_MS);
@@ -63,7 +69,7 @@ export function totalsByCurrency(rows: readonly TransactionWithCategory[]): Map<
   for (const r of rows) {
     const t = totals.get(r.currency) ?? { currency: r.currency, spent: 0, income: 0, count: 0 };
     t.count += 1;
-    if (r.kind === 'EXPENSE') t.spent += r.amount;
+    if (r.kind === 'EXPENSE') t.spent += spendOf(r);
     else t.income += r.amount;
     totals.set(r.currency, t);
   }
@@ -80,7 +86,7 @@ export function summarize(
   for (const r of rows) {
     if (r.kind === 'EXPENSE' && r.currency === currency) {
       const c = perCategory.get(r.category_id) ?? { category: r.category, spent: 0 };
-      c.spent += r.amount;
+      c.spent += spendOf(r);
       perCategory.set(r.category_id, c);
     }
   }
@@ -162,7 +168,7 @@ export function groupByDay(rows: readonly TransactionWithCategory[], currency: C
     }
     g.items.push(r);
     if (r.currency === currency) {
-      if (r.kind === 'EXPENSE') g.spent += r.amount;
+      if (r.kind === 'EXPENSE') g.spent += spendOf(r);
       else g.income += r.amount;
     }
   }
@@ -221,7 +227,7 @@ export function spendByDay(rows: readonly TransactionWithCategory[], currency: C
   for (const r of rows) {
     if (r.kind !== 'EXPENSE' || r.currency !== currency) continue;
     const k = localDayKey(new Date(r.occurred_at));
-    byKey.set(k, (byKey.get(k) ?? 0) + r.amount);
+    byKey.set(k, (byKey.get(k) ?? 0) + spendOf(r));
   }
   const first = periodStart(period.key, period.startDay);
   const last = periodLastDay(period.key, period.startDay);

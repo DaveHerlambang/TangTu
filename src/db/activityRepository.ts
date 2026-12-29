@@ -77,9 +77,20 @@ export interface ActivityParams {
   whats_new: { version: string };
   /** A shared subscription was billed and some members haven't paid (0.11.0): who, and for how many months. */
   share_due: ShareBellParams;
+  /** Bills on a credit card were recorded by themselves (0.15.0): the card (its name then) and what, on which day. */
+  card_recorded: { cardId: Id; card: string; items: { name: string; amount: number; day: string }[] };
 }
 export type ActivityKind = keyof ActivityParams;
-export const ACTIVITY_KINDS: readonly ActivityKind[] = ['recap', 'tanggal_tua', 'year_recap', 'restore', 'restore_undone', 'whats_new', 'share_due'];
+export const ACTIVITY_KINDS: readonly ActivityKind[] = [
+  'recap',
+  'tanggal_tua',
+  'year_recap',
+  'restore',
+  'restore_undone',
+  'whats_new',
+  'share_due',
+  'card_recorded',
+];
 
 export type Activity = {
   [K in ActivityKind]: { id: Id; kind: K; params: ActivityParams[K]; created_at: string };

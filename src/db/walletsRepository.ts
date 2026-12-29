@@ -8,6 +8,9 @@
  * - A starting balance is a whole number of rupiah ≥ 0. A wallet with transactions or moves is archived, never
  *   deleted (it is in history), and can be restored.
  * - A move goes between two different wallets, for a whole amount above zero.
+ * - A card (0.15.0) is a wallet of another kind, chosen once: never the main wallet, no starting balance, a statement
+ *   day (1–31) and the days until due (1–60), an optional limit, the debt already on it ("utang lama"). A move never
+ *   leaves a card (no cash advance).
  */
 import { FALLBACK_ICON, isCategoryIcon, type CategoryIcon } from '@/constants/categories';
 import type { Database } from '@/db/database.types';
@@ -16,14 +19,17 @@ import { DomainError } from '@/db/errors';
 import { assertExactTotal } from '@/db/moneyRepository';
 import { NOTE_MAX_LENGTH } from '@/db/transactionsRepository';
 import { TINT_ORDER, type TintKey } from '@/theme/themes';
-import type { Id, Move, Wallet } from '@/types/models';
+import type { Id, Move, Wallet, WalletKind } from '@/types/models';
 
 type WalletRow = Database['public']['Tables']['wallets']['Row'];
 type MoveRow = Database['public']['Tables']['moves']['Row'];
 
 const isTint = (v: string): v is TintKey => (TINT_ORDER as readonly string[]).includes(v);
 
-export const toWallet = (r: Omit<WalletRow, 'user_id'>): Wallet => ({
+type WalletRead = Omit<WalletRow, 'user_id'>;
+type MoveRead = Omit<MoveRow, 'user_id' | 'from_wallet_kind'>;
+
+export const toWallet = (r: WalletRead): Wallet => ({
   id: r.id,
   name: r.name,
   is_main: r.is_main,
@@ -34,9 +40,16 @@ export const toWallet = (r: Omit<WalletRow, 'user_id'>): Wallet => ({
   balance_since: isoOrNull(r.balance_since),
   archived_at: isoOrNull(r.archived_at),
   created_at: iso(r.created_at),
+  kind: r.kind === 'card' ? 'card' : 'wallet',
+  statement_day: r.statement_day ?? null,
+  due_after_days: r.due_after_days ?? null,
+  card_limit: r.card_limit === null || r.card_limit === undefined ? null : Number(r.card_limit),
+  opening_debt: Number(r.opening_debt ?? 0),
 });
 
-export const toMove = (r: Omit<MoveRow, 'user_id'>): Move => ({
+export const isCard = (w: Pick<Wallet, 'kind'> | null | undefined): boolean => w?.kind === 'card';
+
+export const toMove = (r: MoveRead): Move => ({
   id: r.id,
   from_wallet_id: r.from_wallet_id,
   to_wallet_id: r.to_wallet_id,
@@ -47,7 +60,8 @@ export const toMove = (r: Omit<MoveRow, 'user_id'>): Move => ({
   updated_at: iso(r.updated_at),
 });
 
-export const WALLET_COLUMNS = 'id, name, is_main, icon, tint, position, start_balance, balance_since, archived_at, created_at';
+export const WALLET_COLUMNS =
+  'id, name, is_main, icon, tint, position, start_balance, balance_since, archived_at, created_at, kind, statement_day, due_after_days, card_limit, opening_debt';
 export const MOVE_COLUMNS = 'id, from_wallet_id, to_wallet_id, amount, note, occurred_at, created_at, updated_at';
 
 /** The main wallet first, then the user's order. */
@@ -105,9 +119,30 @@ export interface WalletInput {
   name: string | null;
   icon: CategoryIcon;
   tint: TintKey;
+  /** 0 for a card. */
   startBalance: number;
   /** ISO UTC: 00:00 local of the day the balance counts from. */
   balanceSince: string;
+  /** A card's terms (0.15.0); absent for a wallet. Only on create can it make a card; an edit keeps the kind. */
+  card?: CardInput;
+}
+
+export interface CardInput {
+  statementDay: number;
+  dueAfterDays: number;
+  /** Rupiah, or null: no limit. */
+  limit: number | null;
+  /** What the card owed when it was added. */
+  openingDebt: number;
+}
+
+/** A card's terms as stored, or `wallet.cardTerms` (the schema checks them again). Pure. */
+export function cleanCard(card: CardInput): { statement_day: number; due_after_days: number; card_limit: number | null; opening_debt: number } {
+  const whole = (v: number, lo: number, hi: number) => Number.isSafeInteger(v) && v >= lo && v <= hi;
+  if (!whole(card.statementDay, 1, 31) || !whole(card.dueAfterDays, 1, 60)) throw new DomainError('wallet.cardTerms');
+  if (card.limit !== null && !whole(card.limit, 1, 999_999_999_999_999)) throw new DomainError('wallet.cardLimit');
+  if (!whole(card.openingDebt, 0, 999_999_999_999_999)) throw new DomainError('wallet.openingDebt');
+  return { statement_day: card.statementDay, due_after_days: card.dueAfterDays, card_limit: card.limit, opening_debt: card.openingDebt };
 }
 
 /**
@@ -137,10 +172,13 @@ function cleanStart(v: number): number {
 
 export async function createWallet(db: Db, input: WalletInput): Promise<Id> {
   const name = cleanWalletName(input.name, false);
+  const card = input.card ? cleanCard(input.card) : null;
+  const start = card ? 0 : cleanStart(input.startBalance);
   const all = await listWallets(db, { includeArchived: true });
   if (findWalletClash(name, all)) throw new DomainError('wallet.nameTaken', { name: name ?? '' });
   const position = all.reduce((max, w) => Math.max(max, w.position), 0) + 1;
-  await assertExactTotal(db, cleanStart(input.startBalance));
+  await assertExactTotal(db, start + (card?.opening_debt ?? 0));
+  const kind: WalletKind = card ? 'card' : 'wallet';
   const row = must(
     await db
       .from('wallets')
@@ -149,8 +187,11 @@ export async function createWallet(db: Db, input: WalletInput): Promise<Id> {
         icon: input.icon,
         tint: input.tint,
         position,
-        start_balance: cleanStart(input.startBalance),
-        balance_since: input.balanceSince,
+        start_balance: start,
+        // A card's balance counts everything on it (a purchase may be recorded with an earlier day).
+        balance_since: card ? null : input.balanceSince,
+        kind,
+        ...card,
       })
       .select('id')
       .single(),
@@ -162,22 +203,34 @@ export async function createWallet(db: Db, input: WalletInput): Promise<Id> {
 export async function updateWallet(db: Db, id: Id, input: WalletInput): Promise<void> {
   const current = await requireWallet(db, id);
   const name = cleanWalletName(input.name, current.is_main);
+  // The kind never changes: a card keeps its terms (new ones if given), a wallet never gets any.
+  const card = isCard(current) ? cleanCard(input.card ?? cardInputOf(current)) : null;
+  const start = card ? 0 : cleanStart(input.startBalance);
   const all = await listWallets(db, { includeArchived: true });
   if (findWalletClash(name, all, id)) throw new DomainError('wallet.nameTaken', { name: name ?? '' });
-  await assertExactTotal(db, cleanStart(input.startBalance), current.start_balance);
+  await assertExactTotal(db, start + (card?.opening_debt ?? 0), current.start_balance + current.opening_debt);
   must(
     await db
       .from('wallets')
-      .update({ name, icon: input.icon, tint: input.tint, start_balance: cleanStart(input.startBalance), balance_since: input.balanceSince })
+      .update({ name, icon: input.icon, tint: input.tint, start_balance: start, balance_since: card ? null : input.balanceSince, ...card })
       .eq('id', id),
   );
 }
 
-/** Transactions plus moves (either side) that use the wallet. */
+/** A card's terms as the editor's input. */
+export const cardInputOf = (w: Pick<Wallet, 'statement_day' | 'due_after_days' | 'card_limit' | 'opening_debt'>): CardInput => ({
+  statementDay: w.statement_day ?? 1,
+  dueAfterDays: w.due_after_days ?? 1,
+  limit: w.card_limit,
+  openingDebt: w.opening_debt,
+});
+
+/** Transactions plus moves (either side) that use the wallet, and expenses that paid its old debt (a card). */
 export async function walletUsage(db: Db, id: Id): Promise<number> {
   if (!isId(id)) return 0;
   const counts = await Promise.all([
     db.from('transactions').select('id', { count: 'exact', head: true }).eq('wallet_id', id),
+    db.from('transactions').select('id', { count: 'exact', head: true }).eq('old_debt_card_id', id),
     db.from('moves').select('id', { count: 'exact', head: true }).eq('from_wallet_id', id),
     db.from('moves').select('id', { count: 'exact', head: true }).eq('to_wallet_id', id),
   ]);
@@ -226,6 +279,11 @@ export async function putWallet(db: Db, w: Wallet): Promise<void> {
         balance_since: w.balance_since,
         archived_at: w.archived_at,
         created_at: w.created_at,
+        kind: w.kind,
+        statement_day: w.statement_day,
+        due_after_days: w.due_after_days,
+        card_limit: w.card_limit,
+        opening_debt: w.opening_debt,
       },
       { onConflict: 'id' },
     ),
@@ -251,11 +309,17 @@ export function cleanMove(input: MoveInput): { note: string } {
   return { note: input.note.trim().replace(/\s+/g, ' ').slice(0, NOTE_MAX_LENGTH) };
 }
 
+/** A move out of a card is refused by the schema (no cash advance, 0.15.0): `move.fromCard`. */
+function moveResult<T>(result: { data: T; error: { message: string; code?: string } | null; status?: number }): T {
+  if (result.error?.code === '23503' && /moves_from_kind_fkey/.test(result.error.message)) throw new DomainError('move.fromCard');
+  return must(result);
+}
+
 export async function createMove(db: Db, input: MoveInput): Promise<Id> {
   const { note } = cleanMove(input);
   await assertExactTotal(db, input.amount);
   const now = new Date().toISOString();
-  const row = must(
+  const row = moveResult(
     await db
       .from('moves')
       .insert({
@@ -285,7 +349,7 @@ export async function updateMove(db: Db, id: Id, input: MoveInput): Promise<void
   if (!before) throw new DomainError('move.notFound');
   const { note } = cleanMove(input);
   await assertExactTotal(db, input.amount, before.amount);
-  must(
+  moveResult(
     await db
       .from('moves')
       .update({

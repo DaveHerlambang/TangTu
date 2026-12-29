@@ -49,6 +49,9 @@ import { useWallets, type WalletsState } from '@/hooks/useWallets';
 import { createMove, deleteMove, listMoves } from '@/db/walletsRepository';
 import { loadBillsBetween } from '@/db/billsRepository';
 import { billsStillDue, periodDays } from '@/utils/bills';
+import { loadCardsData } from '@/db/cardsRepository';
+import { walletAmountText } from '@/utils/cardText';
+import { cardsStillDue } from '@/utils/creditCard';
 import { DomainError, unlessGone } from '@/db/errors';
 
 const currency = DEFAULT_CURRENCY;
@@ -78,6 +81,8 @@ export function WideHome() {
   // The wallet shown (0.7.0): chosen in the panel on the left; reads wait until the wallets are known.
   const wallets = useWallets();
   const { walletId, ready } = wallets;
+  const mainId = wallets.main?.id;
+  const cardList = useMemo(() => wallets.wallets.filter((w) => w.kind === 'card'), [wallets.wallets]);
   const countMoves = useAppStore((s) => s.countMoves);
   const load = useCallback(
     async (db: Db) => {
@@ -89,9 +94,11 @@ export function WideHome() {
         listMoves(db, { ...range, walletId }),
         loadBillsBetween(db, days.from, days.to),
       ]);
-      return { rows, moves, bills };
+      // The cards' statements due in the period come off the paying wallet's own "left" (0.15.0): the main one.
+      const cards = walletId !== undefined && walletId === mainId ? await loadCardsData(db, cardList, bills.bills) : [];
+      return { rows, moves, bills, cards };
     },
-    [key, startDay, walletId, ready],
+    [key, startDay, walletId, ready, mainId, cardList],
   );
   const { data: read, error, reload } = useDbQuery(load);
   const data = read?.rows;
@@ -104,13 +111,16 @@ export function WideHome() {
     // Bills not paid yet in this period come off "left" (0.14.0, §3).
     const bills = read?.bills;
     if (!bills) return base;
-    const due = billsStillDue(bills.bills, bills.payments, { key, startDay }, localDayKey(new Date()), {
+    const today = localDayKey(new Date());
+    const due = billsStillDue(bills.bills, bills.payments, { key, startDay }, today, {
       walletId: walletId ?? null,
       mainId: wallets.main?.id ?? null,
     });
-    return withBills(base, due);
+    return withBills(base, due + cardsStillDue(read?.cards ?? [], periodDays(key, startDay), today));
   }, [rows, key, startDay, countMoves, walletId, moved, read, wallets.main]);
   const balance = walletId ? (wallets.balances.get(walletId) ?? 0) : wallets.total;
+  // A credit card shows what it owes (0.15.0), with a way to its own screen.
+  const shownCard = wallets.current?.kind === 'card' && !wallets.isAll ? wallets.current : null;
   const nameOf = (id: Id) => {
     const w = wallets.wallets.find((x) => x.id === id);
     return w ? wallets.name(w) : t('wallet.main');
@@ -152,6 +162,11 @@ export function WideHome() {
               summary={summary}
               caption={caption}
               balance={balance}
+              card={
+                shownCard
+                  ? { owed: wallets.owed(shownCard), onOpen: () => router.push({ pathname: '/wallet/[id]', params: { id: shownCard.id } }) }
+                  : null
+              }
               moveLine={
                 walletId
                   ? !countMoves && (moved.in || moved.out)
@@ -230,11 +245,14 @@ function SummaryCard({
   summary: s,
   caption,
   balance,
+  card,
   moveLine,
 }: {
   summary: PeriodSummary;
   caption: string;
   balance: number;
+  /** A credit card is shown (0.15.0): what it owes instead of a balance, and its screen. */
+  card: { owed: number; onOpen: () => void } | null;
   /** What moved this period (shown when moves aren't counted, or between all wallets). */
   moveLine: { in: number; out: number } | { between: number } | null;
 }) {
@@ -246,6 +264,7 @@ function SummaryCard({
         <AppText variant="label" tone="muted" style={{ flex: 1 }}>
           {caption}
         </AppText>
+        {card ? <Button label={t('card.open')} kind="soft" size="sm" icon="card-outline" onPress={card.onOpen} /> : null}
         <AmountsToggle />
         <DetailsPill />
       </View>
@@ -253,7 +272,9 @@ function SummaryCard({
         accessible
         accessibilityLabel={[
           caption,
-          `${t('home.summary.balance')}: ${spoken(balance, s.currency)}`,
+          card
+            ? `${t('card.owedNow')}: ${spoken(Math.max(0, card.owed), s.currency)}`
+            : `${t('home.summary.balance')}: ${spoken(balance, s.currency)}`,
           `${t('home.summary.spent')}: ${spoken(s.spent, s.currency)}`,
           `${t('home.summary.income')}: ${spoken(s.income, s.currency)}`,
           s.income > 0
@@ -268,9 +289,19 @@ function SummaryCard({
           .join('. ')}
         style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: spacing.xl, rowGap: spacing.md }}
       >
-        <Stat label={t('home.summary.balance')} big>
+        <Stat label={card ? t('card.owedNow') : t('home.summary.balance')} big>
           <AmountText variant="display" style={BIG} numberOfLines={1}>
-            {(f) => (balance < 0 ? `\u2212${f(-balance, s.currency)}` : f(balance, s.currency))}
+            {(f) =>
+              card
+                ? card.owed > 0
+                  ? f(card.owed, s.currency)
+                  : card.owed < 0
+                    ? t('card.holds', { amount: f(-card.owed, s.currency) })
+                    : t('card.noDebt')
+                : balance < 0
+                  ? `\u2212${f(-balance, s.currency)}`
+                  : f(balance, s.currency)
+            }
           </AmountText>
         </Stat>
         <Divider />
@@ -389,8 +420,13 @@ function QuickEntry({ amountRef, wallets }: { amountRef: React.RefObject<TextInp
   const [move, setMove] = useState(false);
   const [pickedWallet, setPickedWallet] = useState<Id | null>(null);
   const [pickedTo, setPickedTo] = useState<Id | null>(null);
-  const walletId = pickedWallet ?? wallets.current?.id ?? wallets.main?.id ?? null;
-  const toWalletId = pickedTo && pickedTo !== walletId ? pickedTo : (wallets.wallets.find((w) => w.id !== walletId)?.id ?? null);
+  // A move never leaves a credit card (0.15.0): from a card's view it goes from the main wallet into the card.
+  const isCardId = (id: Id | null) => wallets.wallets.find((w) => w.id === id)?.kind === 'card';
+  const shownCard = wallets.current?.kind === 'card' ? wallets.current.id : null;
+  const picked = pickedWallet ?? wallets.current?.id ?? wallets.main?.id ?? null;
+  const walletId = move && isCardId(picked) ? (wallets.main?.id ?? null) : picked;
+  const toWalletId =
+    pickedTo && pickedTo !== walletId ? pickedTo : ((move ? shownCard : null) ?? wallets.wallets.find((w) => w.id !== walletId)?.id ?? null);
   const canMove = wallets.wallets.length > 1;
   const [digits, setDigits] = useState('');
   const [categoryId, setCategoryId] = useState<Id | null>(null);
@@ -566,7 +602,7 @@ function QuickEntry({ amountRef, wallets }: { amountRef: React.RefObject<TextInp
           {move || canMove ? (
             <WalletSelect
               label={move ? t('move.from') : kind === 'INCOME' ? t('tx.wallet.into') : t('tx.wallet.payFrom')}
-              wallets={wallets.wallets}
+              wallets={move ? wallets.wallets.filter((w) => w.kind !== 'card') : wallets.wallets}
               value={walletId}
               onChange={(id) => {
                 setPickedWallet(id);
@@ -584,6 +620,7 @@ function QuickEntry({ amountRef, wallets }: { amountRef: React.RefObject<TextInp
                 size="lg"
                 label={t('move.swap')}
                 onPress={() => {
+                  if (isCardId(toWalletId)) return;
                   setPickedWallet(toWalletId);
                   setPickedTo(walletId);
                 }}
@@ -761,7 +798,8 @@ function Row({
   const c = theme.colors;
   const { t, lang } = useT();
   const name = categoryName(item.category, lang);
-  const income = item.kind === 'INCOME';
+  // A refund (0.15.0) shows "+" too, and says so under its category.
+  const income = item.kind === 'INCOME' || item.refund === true;
   const tool = (icon: IconName, label: string, onPress: () => void, color: string = c.textMuted) => (
     <Touchable
       onPress={onPress}
@@ -804,9 +842,9 @@ function Row({
             <AppText variant="label" numberOfLines={1}>
               {name}
             </AppText>
-            {walletLabel ? (
+            {walletLabel || item.refund ? (
               <AppText variant="caption" tone="muted" numberOfLines={1}>
-                {walletLabel}
+                {[item.refund ? t('tx.row.refund') : null, walletLabel ?? null].filter(Boolean).join(' · ')}
               </AppText>
             ) : null}
           </View>
@@ -970,13 +1008,17 @@ function FilterPanel({ search, wallets }: { search: TransactionSearch; wallets: 
 function WalletList({ wallets }: { wallets: WalletsState }) {
   const { theme } = useTheme();
   const c = theme.colors;
-  const { t } = useT();
+  const translator = useT();
+  const { t } = translator;
   const { visible } = useAmounts();
   const shown = (amount: number, reveal: boolean) => {
     const f = visible && reveal ? formatMoney : maskMoney;
     return amount < 0 ? `−${f(-amount, currency)}` : f(amount, currency);
   };
-  const row = (key: string, on: boolean, name: string, badge: React.ReactNode, amount: number, onPress: () => void) => (
+  // A card reads what it owes (0.15.0).
+  const amountOf = (w: Wallet, reveal: boolean) =>
+    walletAmountText(w, wallets.balances.get(w.id) ?? 0, wallets.owed(w), (n) => shown(n, reveal), translator);
+  const row = (key: string, on: boolean, name: string, badge: React.ReactNode, amountLine: string, onPress: () => void) => (
     <Touchable
       key={key}
       onPress={onPress}
@@ -999,7 +1041,7 @@ function WalletList({ wallets }: { wallets: WalletsState }) {
           {name}
         </AppText>
         <AppText variant="caption" tone="muted" numberOfLines={1}>
-          {shown(amount, wallets.isAll || on)}
+          {amountLine}
         </AppText>
       </View>
       {on ? <Icon name="checkmark" size={16} color={c.primaryText} /> : null}
@@ -1016,7 +1058,7 @@ function WalletList({ wallets }: { wallets: WalletsState }) {
           !wallets.isAll && wallets.current?.id === w.id,
           wallets.name(w),
           <CategoryBadge icon={w.icon} tint={w.tint} size={26} />,
-          wallets.balances.get(w.id) ?? 0,
+          amountOf(w, wallets.isAll || (!wallets.isAll && wallets.current?.id === w.id)),
           () => wallets.select(w.id),
         ),
       )}
@@ -1028,7 +1070,7 @@ function WalletList({ wallets }: { wallets: WalletsState }) {
         <View style={{ width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.track }}>
           <Icon name="layers-outline" size={15} color={c.text} />
         </View>,
-        wallets.total,
+        shown(wallets.total, wallets.isAll),
         () => wallets.select('all'),
       )}
       <View style={{ flexDirection: 'row', gap: spacing.xs, marginTop: spacing.sm }}>

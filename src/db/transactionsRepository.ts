@@ -29,14 +29,19 @@ export interface TransactionInput {
   /** A bill's payment (0.14.0, §4): the bill and the due day ("YYYY-MM-DD") it pays. Only on create, like a share's. */
   billId?: Id;
   billDue?: string;
+  /** Money back (0.15.0): an expense that counts as minus. Absent: false; an edit sets it again. */
+  refund?: boolean;
+  /** An expense that pays a card's old debt (0.15.0): the card. Only on create. */
+  oldDebtCardId?: Id;
 }
 
 export const NOTE_MAX_LENGTH = 200;
 
 type TransactionRow = Database['public']['Tables']['transactions']['Row'];
-type JoinedRow = Omit<TransactionRow, 'user_id'> & { category: Omit<CategoryRow, 'user_id'> | null };
+type TransactionRead = Omit<TransactionRow, 'user_id' | 'old_debt_card_kind'>;
+type JoinedRow = TransactionRead & { category: Omit<CategoryRow, 'user_id'> | null };
 
-export const toTransaction = (r: Omit<TransactionRow, 'user_id'>): Transaction => ({
+export const toTransaction = (r: TransactionRead): Transaction => ({
   id: r.id,
   kind: r.kind === 'INCOME' ? 'INCOME' : 'EXPENSE',
   amount: Number(r.amount),
@@ -52,13 +57,15 @@ export const toTransaction = (r: Omit<TransactionRow, 'user_id'>): Transaction =
   share_months: r.share_months ?? null,
   bill_id: r.bill_id ?? null,
   bill_due: r.bill_due ?? null,
+  refund: r.refund === true,
+  old_debt_card_id: r.old_debt_card_id ?? null,
 });
 
 const toJoined = (r: JoinedRow): TransactionWithCategory | null => (r.category ? { ...toTransaction(r), category: toCategory(r.category) } : null);
 const joined = (rows: readonly JoinedRow[]) => rows.map(toJoined).filter((r): r is TransactionWithCategory => r !== null);
 
-const T_COLUMNS =
-  'id, kind, amount, currency, category_id, wallet_id, note, occurred_at, created_at, updated_at, share_member_id, share_months, bill_id, bill_due';
+export const T_COLUMNS =
+  'id, kind, amount, currency, category_id, wallet_id, note, occurred_at, created_at, updated_at, share_member_id, share_months, bill_id, bill_due, refund, old_debt_card_id';
 /** A transaction with its category embedded (through the one foreign key between them). */
 const JOINED = `${T_COLUMNS}, category:categories!transactions_category_fkey(${CATEGORY_COLUMNS})`;
 
@@ -83,6 +90,9 @@ export async function createTransaction(db: Db, input: TransactionInput): Promis
   if (bill && (input.kind !== 'EXPENSE' || !isId(input.billId) || !/^\d{4}-\d{2}-\d{2}$/.test(input.billDue ?? ''))) {
     throw new DomainError('bill.notFound');
   }
+  const refund = input.kind === 'EXPENSE' && input.refund === true;
+  const oldDebt = input.oldDebtCardId !== undefined;
+  if (oldDebt && (input.kind !== 'EXPENSE' || refund || bill || !isId(input.oldDebtCardId))) throw new DomainError('transaction.category');
   await assertExactTotal(db, input.amount);
   const now = new Date().toISOString();
   const row = must(
@@ -96,6 +106,8 @@ export async function createTransaction(db: Db, input: TransactionInput): Promis
         ...(input.walletId ? { wallet_id: input.walletId } : null),
         ...(share ? { share_member_id: input.shareMemberId, share_months: input.shareMonths } : null),
         ...(bill ? { bill_id: input.billId, bill_due: input.billDue } : null),
+        ...(refund ? { refund } : null),
+        ...(oldDebt ? { old_debt_card_id: input.oldDebtCardId } : null),
         note,
         occurred_at: input.occurredAt,
         created_at: now,
@@ -125,7 +137,9 @@ export async function updateTransaction(db: Db, id: Id, input: TransactionInput)
         // Only income can pay a share: an expense isn't a payment any more, so its months open again.
         ...(input.kind === 'EXPENSE' ? { share_member_id: null, share_months: null } : null),
         // Only an expense can pay a bill (0.14.0): income doesn't, so its due day opens again.
-        ...(input.kind === 'INCOME' ? { bill_id: null, bill_due: null } : null),
+        ...(input.kind === 'INCOME' ? { bill_id: null, bill_due: null, old_debt_card_id: null } : null),
+        // Only an expense is a refund (0.15.0); one that pays a card's old debt never is.
+        refund: input.kind === 'EXPENSE' && input.refund === true && !before.old_debt_card_id,
         note,
         occurred_at: input.occurredAt,
         updated_at: new Date().toISOString(),
@@ -241,10 +255,25 @@ export async function putTransaction(db: Db, t: Transaction): Promise<void> {
         share_months: t.share_months ?? null,
         bill_id: t.bill_id ?? null,
         bill_due: t.bill_due ?? null,
+        refund: t.refund === true,
+        old_debt_card_id: t.old_debt_card_id ?? null,
       },
       { onConflict: 'id' },
     ),
   );
+}
+
+/** Expenses that paid a card's old debt (0.15.0): every card's, or one card's. Few rows: a card's old debt is paid once or a few times. */
+export async function listOldDebtPayments(db: Db, cardId?: Id): Promise<{ card_id: Id; amount: number; occurred_at: string }[]> {
+  if (cardId !== undefined && !isId(cardId)) return [];
+  const rows = await fetchAll((from, to) => {
+    let q = db.from('transactions').select('id, old_debt_card_id, amount, occurred_at').not('old_debt_card_id', 'is', null);
+    if (cardId !== undefined) q = q.eq('old_debt_card_id', cardId);
+    return q.order('occurred_at').order('id').range(from, to);
+  });
+  return rows
+    .filter((r): r is typeof r & { old_debt_card_id: string } => r.old_debt_card_id !== null)
+    .map((r) => ({ card_id: r.old_debt_card_id, amount: Number(r.amount), occurred_at: iso(r.occurred_at) }));
 }
 
 /** Whether the account has logged anything at all. */

@@ -32,6 +32,10 @@ export interface Transaction {
   bill_id?: Id | null;
   /** …and the due day it pays, "YYYY-MM-DD". */
   bill_due?: string | null;
+  /** Money back (0.15.0): an expense that counts as minus in spending and plus in the balance. Absent: false. */
+  refund?: boolean;
+  /** An expense that pays a card's old debt (0.15.0, "utang lama"): the card. Absent or null: an ordinary one. */
+  old_debt_card_id?: Id | null;
 }
 
 export type BillFrequency = 'weekly' | 'biweekly' | 'monthly' | 'yearly';
@@ -60,6 +64,14 @@ export interface Bill {
   /** Set when it ended: nothing is due after that day. */
   ended_at: string | null;
   created_at: string;
+  /**
+   * An installment (0.15.0, cicilan): the price and the number of months; `amount` is a month's part. Null for an
+   * ordinary bill. It ends after the last part.
+   */
+  installment_total?: number | null;
+  installment_months?: number | null;
+  /** A card bill (0.15.0): its due days up to this day ("YYYY-MM-DD") are recorded, never again. */
+  recorded_through?: string | null;
 }
 
 /** A transaction that pays a bill's due day. */
@@ -153,6 +165,29 @@ export interface Wallet {
   /** ISO UTC: the balance counts what happened from here on. NULL = not set yet (everything counts). */
   balance_since: string | null;
   archived_at: string | null;
+  created_at: string;
+  /** 'card' (0.15.0): a credit card, whose balance goes below zero (what it owes). Chosen once. */
+  kind: WalletKind;
+  /** A card's statement day, 1–31 (a shorter month's last day); null for a wallet. */
+  statement_day: number | null;
+  /** A card's days from the statement to the due date (1–60); null for a wallet. */
+  due_after_days: number | null;
+  /** A card's limit, rupiah; null: none. */
+  card_limit: number | null;
+  /** What a card owed when it was added ("utang lama"); 0 for a wallet. */
+  opening_debt: number;
+}
+
+export type WalletKind = 'wallet' | 'card';
+
+/** A card's statement as the bank printed it (0.15.0, "match the statement"). */
+export interface CardStatement {
+  id: Id;
+  wallet_id: Id;
+  /** The statement day, "YYYY-MM-DD". */
+  closes: string;
+  /** The total the bank printed (below zero when the card held money). */
+  printed: number;
   created_at: string;
 }
 

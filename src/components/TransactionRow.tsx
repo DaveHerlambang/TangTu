@@ -25,15 +25,19 @@ interface TransactionRowProps {
   actions?: readonly { key: string; label: string; onPress: () => void }[];
 }
 
-/** One transaction (§4): badge · headline (the note if there is one — "subject first" — else the category) · time · amount. */
+/**
+ * One transaction (§4): badge · headline (the note if there is one — "subject first" — else the category) · time · amount.
+ * A refund (0.15.0) shows "+" and says "Refund": money back that lowers its category's spending, not income.
+ */
 export function TransactionRow({ item, onPress, onLongPress, walletLabel, actions = [] }: TransactionRowProps) {
   const styles = useThemedStyles(makeStyles);
   const { t, lang } = useT();
   const name = categoryName(item.category, lang);
   const time = formatTime(new Date(item.occurred_at));
-  const amount = item.kind === 'INCOME' ? `+${formatMoney(item.amount, item.currency)}` : formatMoney(item.amount, item.currency);
+  const plus = item.kind === 'INCOME' || item.refund === true;
+  const amount = plus ? `+${formatMoney(item.amount, item.currency)}` : formatMoney(item.amount, item.currency);
   const headline = item.note || name;
-  const sub = [item.note ? name : null, walletLabel ?? null, time].filter(Boolean).join(' · ');
+  const sub = [item.refund ? t('tx.row.refund') : null, item.note ? name : null, walletLabel ?? null, time].filter(Boolean).join(' · ');
   return (
     <Touchable
       onPress={onPress}
@@ -56,7 +60,7 @@ export function TransactionRow({ item, onPress, onLongPress, walletLabel, action
       </View>
       <AppText
         variant="heading"
-        tone={item.kind === 'INCOME' ? 'success' : 'default'}
+        tone={plus ? 'success' : 'default'}
         numberOfLines={1}
         style={{ flexShrink: 0, maxWidth: '45%' }}
         adjustsFontSizeToFit

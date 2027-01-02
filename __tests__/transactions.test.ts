@@ -12,6 +12,7 @@ import {
   getTransaction,
   listTransactions,
   NOTE_MAX_LENGTH,
+  repeatInput,
   toTransaction,
   type TransactionInput,
 } from '@/db/transactionsRepository';
@@ -54,6 +55,35 @@ describe('transactions', () => {
     const input = { kind: 'EXPENSE' as const, amount: 1, currency: 'IDR' as const, categoryId: testId(1), occurredAt: at(2026, 10, 1) };
     assert.equal(cleanTransaction({ ...input, note: '  kopi   susu  ' }, { kind: 'EXPENSE' }).note, 'kopi susu');
     assert.equal(cleanTransaction({ ...input, note: 'x'.repeat(NOTE_MAX_LENGTH + 50) }, { kind: 'EXPENSE' }).note.length, NOTE_MAX_LENGTH);
+  });
+  test('Again keeps the wallet and money back, and drops the note and what the original paid (0.15.1)', () => {
+    const card = testId(50);
+    const row = {
+      ...toTransaction({
+        id: testId(1),
+        kind: 'EXPENSE',
+        amount: 75_000,
+        currency: 'IDR',
+        category_id: testId(2),
+        wallet_id: card,
+        note: 'kopi',
+        occurred_at: at(2026, 12, 1),
+        created_at: at(2026, 12, 1),
+        updated_at: at(2026, 12, 1),
+        share_member_id: null,
+        share_months: null,
+        bill_id: testId(3),
+        bill_due: '2026-12-01',
+        refund: false,
+        old_debt_card_id: null,
+      }),
+    };
+    const now = new Date(2027, 0, 2, 9);
+    const same = { kind: 'EXPENSE', amount: 75_000, currency: 'IDR', categoryId: testId(2), note: '', occurredAt: now.toISOString() };
+    assert.deepEqual(repeatInput(row, false, now), { ...same, walletId: card, refund: false });
+    assert.equal(repeatInput({ ...row, refund: true }, false, now).refund, true);
+    // An archived wallet takes nothing new: no wallet, so the database uses the main one.
+    assert.deepEqual(repeatInput(row, true, now), { ...same, refund: false });
   });
   test('a row from the database comes back in the app\'s shape (ISO dates, a known currency, a number amount)', () => {
     const t = toTransaction({

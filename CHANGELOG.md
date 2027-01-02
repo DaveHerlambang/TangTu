@@ -5,6 +5,16 @@ Versioning rules live in [`docs/SPEC.md`](docs/SPEC.md) §10. Add an entry here 
 
 ---
 
+## 0.15.1 — 2027-01-02
+
+**FIXED**
+- "Again" put every copy in the main wallet, so repeating a card purchase lowered the main wallet instead of adding to
+  the card, and repeating a refund recorded a normal expense. The copy now keeps the wallet and the refund mark; from an
+  archived wallet it goes to the main one. Copies made before this release are not changed.
+
+**UNDER THE HOOD**
+- `repeatInput` in `transactionsRepository.ts` (tested) decides what a copy carries; no migration.
+
 ## 0.15.0 — 2026-12-30
 
 **NEW**

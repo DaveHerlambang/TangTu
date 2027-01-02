@@ -8,7 +8,8 @@ import { Button } from '@/components/Button';
 import { CategoryBadge } from '@/components/CategoryBadge';
 import { SwipeActions, type SwipeAction } from '@/components/SwipeActions';
 import { TransactionRow } from '@/components/TransactionRow';
-import { createTransaction, deleteTransaction, putTransaction } from '@/db/transactionsRepository';
+import { createTransaction, deleteTransaction, putTransaction, repeatInput } from '@/db/transactionsRepository';
+import { getWallet } from '@/db/walletsRepository';
 import { useDb } from '@/hooks/useDbQuery';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/store/useAppStore';
@@ -45,17 +46,11 @@ export function useTransactionActions() {
 
   const label = (r: TransactionWithCategory) => ({ amount: formatMoney(r.amount, r.currency), category: categoryName(r.category, lang) });
 
-  /** Again: the same amount, currency and category, now (§5). */
+  /** Again: the same amount, currency, category and wallet, now (§5). */
   const again = async (r: TransactionWithCategory) => {
     try {
-      const id = await createTransaction(db, {
-        kind: r.kind,
-        amount: r.amount,
-        currency: r.currency,
-        categoryId: r.category_id,
-        note: '',
-        occurredAt: new Date().toISOString(),
-      });
+      const wallet = await getWallet(db, r.wallet_id);
+      const id = await createTransaction(db, repeatInput(r, !wallet || wallet.archived_at !== null));
       invalidate();
       showToast({
         message: t('toast.tx.added', label(r)),

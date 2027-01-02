@@ -25,6 +25,36 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: readonly ReleaseNotes[] = [
   {
+    version: '0.15.1',
+    date: '2027-01-02',
+    en: {
+      summary: '"Again" now records in the same wallet as the original.',
+      sections: [
+        {
+          heading: 'fixed',
+          items: [
+            'Repeating a transaction with "Again" always used your main wallet. It now uses the original\'s wallet or card; if that wallet is archived, your main wallet.',
+            'Repeating money back stays money back instead of becoming a normal expense.',
+            'Copies you already made are not changed. If one landed in the wrong wallet, open it and pick the right wallet.',
+          ],
+        },
+      ],
+    },
+    id: {
+      summary: '"Lagi" kini mencatat di dompet yang sama dengan transaksi aslinya.',
+      sections: [
+        {
+          heading: 'fixed',
+          items: [
+            'Mengulang transaksi dengan "Lagi" selalu memakai dompet utama. Sekarang memakai dompet atau kartu aslinya; kalau dompet itu sudah diarsipkan, dompet utama.',
+            'Uang kembali yang diulang tetap uang kembali, bukan menjadi pengeluaran biasa.',
+            'Salinan yang sudah kamu buat tidak berubah. Kalau ada yang masuk ke dompet yang salah, buka transaksinya lalu pilih dompet yang benar.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '0.15.0',
     date: '2026-12-30',
     en: {

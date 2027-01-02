@@ -716,7 +716,7 @@ the kind can't change; Delete confirms, then offers Undo.
   markers (§11), so the next account starts clean.
 - **No nagging:** no budget-exceeded notifications, no streaks, no red shaming. Over budget is shown
   calmly ("Rp 50.000 over", in `text`, not `danger`).
-- **Swipe left** on a row → **Again** (log the same amount and category now) · **Edit** · **Delete**;
+- **Swipe left** on a row → **Again** (log the same amount and category in the same wallet now) · **Edit** · **Delete**;
   **long-press** → a small sheet with the same actions (TracKar's notes pattern).
   Scrolling always wins (0.9.0): a swipe starts only after 15 pt sideways before 10 pt up or down, a scroll that starts
   on a row scrolls the list, only one row is open at a time, and an open row closes when the list scrolls or the row is
@@ -1530,7 +1530,9 @@ Still open:
   picked, future included.
 - **"+ New"** on the category grid opens the category editor; the new category is selected on return.
   Editing a transaction whose category was archived keeps that category on its grid.
-- **Again** logs the same kind, amount, currency and category, now, without the note.
+- **Again** logs the same kind, amount, currency, category and wallet, now, without the note (the wallet since 0.15.1;
+  before, every copy went to the main wallet). Money back stays money back. Links to what the original paid (a share's
+  months, a bill's day, a card's old debt) are not copied. From an archived wallet the copy goes to the main wallet.
 - **One totals function** (`src/utils/summary.ts` `summarize`): spent / income / left, top category and
   daily average count the default currency only; `count` counts every transaction in the period. Daily
   average = spent ÷ days so far in the current period (all days of a past one).
@@ -2279,3 +2281,12 @@ Still open:
   expo-doctor 20/20, npm 10 `ci --dry-run`, `expo export` for Android and the web (no dev tools, no secret key), and
   the two-devices race on test account B against the real project. **Not verified:** the screens on a phone or in a
   browser.
+
+**0.15.1 (2027-01-02): "Again" keeps the wallet.**
+
+- Found while auditing the UI: `again` never passed the wallet (missed since wallets came in 0.7.0), so every copy
+  landed in the main wallet; for a card purchase that lowered the wrong balance. Refunds lost their mark the same way.
+  A fix only, no migration: PATCH. Copies made before are left alone (the owner can move them by editing).
+- Read as (flagged to the owner): from an archived wallet the copy goes to the main wallet, as before.
+- Verified: typecheck, 395 tests, lint, expo-doctor, npm 10 `ci --dry-run`, `expo export` for Android and the web (no
+  dev tools, no secret key). **Not verified:** on a phone or in a browser.

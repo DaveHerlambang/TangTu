@@ -120,6 +120,24 @@ export async function createTransaction(db: Db, input: TransactionInput): Promis
   return row.id;
 }
 
+/**
+ * What "Again" writes (§5): the same kind, amount, currency, category and wallet, now, without the note. Money back
+ * stays money back. What the original paid (a share's months, a bill's day, a card's old debt) was paid once, so those
+ * links are not copied. An archived wallet takes nothing new: the copy goes to the main wallet (no `walletId`).
+ */
+export function repeatInput(r: Transaction, walletArchived: boolean, now: Date = new Date()): TransactionInput {
+  return {
+    kind: r.kind,
+    amount: r.amount,
+    currency: r.currency,
+    categoryId: r.category_id,
+    ...(walletArchived ? null : { walletId: r.wallet_id }),
+    note: '',
+    occurredAt: now.toISOString(),
+    refund: r.refund,
+  };
+}
+
 export async function updateTransaction(db: Db, id: Id, input: TransactionInput): Promise<void> {
   const before = await getTransaction(db, id);
   if (!before) throw new DomainError('transaction.notFound');
